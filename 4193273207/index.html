@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RFA List 자동취합기</title>
+<style>
+  :root{--navy:#10214b;--blue:#1428a0;--bg:#f2f4f9;--line:#e2e6f0;--text:#1b2233;--sub:#667089;--ok:#14845a;--red:#c0152f;--amber:#8a5a00}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Pretendard","맑은 고딕",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:14px;flex:none}
+  #brand{cursor:pointer;display:flex} #logo{max-height:34px;max-width:200px}
+  .title{border-left:1px solid var(--line);padding-left:14px;font-weight:700;font-size:18px}
+  .spacer{flex:1}
+  button,.btn{font:inherit;font-weight:600;padding:7px 14px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--text);cursor:pointer;white-space:nowrap}
+  button:hover,.btn:hover{border-color:#a9b3cc}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  button.big{width:100%;padding:10px;font-size:16px}
+  button.small,.btn.small{font-size:13.5px;padding:3px 10px}
+  button:disabled{opacity:.4;cursor:default}
+  input,select{font:inherit;color:var(--text)}
+  main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,1fr) minmax(420px,1.5fr) minmax(300px,1fr);gap:14px;padding:14px 20px 18px}
+  .col{display:flex;flex-direction:column;gap:14px;min-height:0}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;overflow:auto;min-height:0}
+  .panel.grow{flex:1}
+  h2{font-size:17px;margin:0 0 8px;display:flex;align-items:center;gap:8px;min-height:28px}
+  h2 em{font-style:normal;background:var(--blue);color:#fff;border-radius:6px;font-size:13px;padding:1px 8px}
+  h2 small{font-weight:400;font-size:14px;color:var(--sub);margin-left:auto}
+  .slot{border:1px dashed #bcc5db;border-radius:11px;padding:6px 10px;margin-bottom:6px}
+  .slot.over{border-color:var(--blue);background:#eef1fd}
+  .slot.filled{border-style:solid;border-color:#b9ddcc;background:#f4fbf7}
+  .slot .top{display:flex;align-items:center;gap:6px} .slot .top b{flex:1}
+  .files{display:flex;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:4px 0 0}
+  .files:empty{margin:0}
+  .files li{display:flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:7px}
+  .files button{border:0;background:transparent;font-weight:400;font-size:13px;padding:0 6px}
+  .files .open{text-decoration:underline;text-underline-offset:3px}
+  .hint{font-size:13.5px;color:var(--sub);margin:6px 0}
+  .skipped{color:var(--red);font-weight:600}
+  #msg{color:var(--red);font-weight:600;white-space:pre-wrap}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .stats div{background:var(--bg);border-radius:10px;padding:6px 4px;text-align:center}
+  .stats b{display:block;font-size:22px;line-height:1.3} .stats span{font-size:13px;color:var(--sub)}
+  .stats .err b{color:var(--red)} .stats .chk b{color:var(--amber)}
+  .empty{color:var(--sub);text-align:center;padding:16px 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+  .chip{font-size:13.5px;padding:3px 10px;border-radius:99px;border:2px solid transparent}
+  .chip.err{background:#ffe3e7;color:var(--red)} .chip.chk{background:#fff3cc;color:var(--amber)}
+  .chip.done{background:#eef0f5;color:#8a93a8} .chip.on,.chip.on:hover{border-color:var(--navy)}
+  .tag{font-size:13.5px;font-weight:700;padding:2px 10px;border-radius:6px}
+  .err{background:#ffc7ce} .chk{background:#ffeb9c} .chg{background:#ddebf7}
+  .stats .err,.stats .chk{background:var(--bg)}
+  .headline{font-size:22px;font-weight:700;margin:10px 0 2px}
+  .where{margin:0;color:var(--sub)}
+  .why{background:var(--bg);border-radius:10px;padding:10px 12px}
+  .choice{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px;padding:10px 14px;text-align:left;white-space:normal}
+  .choice b{font-size:17px} .choice small{color:var(--sub);font-weight:400;text-align:right}
+  .choice.current{border-color:var(--blue);background:#f3f5ff}
+  .manual{display:flex;gap:6px;margin-bottom:12px} .manual input{flex:1;border:1px solid var(--line);border-radius:9px;padding:7px 12px}
+  .steps{list-style:none;padding:0;margin:10px 0}
+  .steps li{padding:9px 12px;border-radius:10px;margin-bottom:6px;background:var(--bg);color:var(--sub);display:flex;justify-content:space-between;gap:10px}
+  .steps li.run{box-shadow:0 0 0 2px var(--blue);color:var(--text)}
+  .steps li.done{background:#f4fbf7;color:var(--text)} .steps li.done b::before{content:"✓ ";color:var(--ok)}
+  .check{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+  .check input{width:18px;height:18px;flex:none}
+  .fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:10px 0}
+  .fields input{border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%;min-width:0}
+  #pad{width:100%;aspect-ratio:5/2;border:1.5px dashed #a9b3cc;border-radius:10px;touch-action:none;cursor:crosshair;display:block;background:#fff}
+  #state{font-weight:600;color:var(--blue);margin:8px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 16px;border-radius:99px;z-index:30}
+  dialog{width:min(1180px,96vw);max-height:88vh;border:0;border-radius:16px;padding:18px;box-shadow:0 20px 60px rgba(16,33,75,.3)}
+  dialog[open]{display:flex;flex-direction:column;gap:10px}
+  dialog::backdrop{background:rgba(16,33,75,.4)}
+  dialog h3{margin:0;font-size:17px}
+  .sheetwrap{overflow:auto;flex:1;min-height:0;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%}
+  th{position:sticky;top:0;background:#f7f8fc;font-size:13px;color:var(--sub);text-align:left;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:2px 4px;border-bottom:1px solid var(--line)}
+  td input,td select{border:1px solid transparent;border-radius:6px;background:transparent;width:100%;min-width:76px;padding:3px}
+  td input:focus{border-color:var(--blue);background:#fff;outline:none}
+  .tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  @media (max-width:1100px){body{height:auto;overflow:auto}main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <span id="brand" title="눌러서 공식 로고 파일로 바꾸기">
+    <img id="logo" alt="회사 로고" hidden>
+    <!-- 화면용 시안. 공식 CI 파일이 아니며 확인서에는 들어가지 않는다. -->
+    <svg id="wordmark" width="186" height="34" viewBox="0 0 186 34" role="img" aria-label="삼성물산 건설부문">
+      <text x="0" y="24" font-family="'맑은 고딕',sans-serif" font-weight="800" font-size="21" letter-spacing="-0.5" fill="#1428a0">삼성물산</text>
+      <rect x="91" y="8" width="1.5" height="19" fill="#c5cbdb"/>
+      <text x="100" y="23" font-family="'맑은 고딕',sans-serif" font-weight="600" font-size="15" fill="#3c4560">건설부문</text>
+    </svg>
+  </span>
+  <input type="file" id="logofile" accept="image/png,image/jpeg,image/svg+xml" hidden>
+  <span class="title">RFA List 자동취합기</span>
+  <span class="spacer"></span>
+  <button id="demo" class="primary">▶ 예시 데이터로 시연</button>
+</header>
+
+<main>
+  <div class="col">
+    <section class="panel">
+      <h2><em>1</em>입력 <small><button id="clear" class="small">비우기</button></small></h2>
+      <div id="slots"></div>
+      <p class="hint">파일 없이 <b>직접 입력</b>해도 됩니다. 파일 이름을 누르면 내용을 고칩니다.</p>
+      <button id="run" class="primary big" disabled>취합하기</button>
+      <div id="msg"></div>
+    </section>
+    <section class="panel grow">
+      <h2><em>2</em>초안 요약</h2>
+      <div id="summary" class="empty">취합하면 결과가 표시됩니다.</div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel grow">
+      <h2><em>3</em>미확인 <small><span id="progress"></span> <button id="undo" class="small" hidden>↩ 되돌리기</button></small></h2>
+      <div class="chips" id="chips"></div>
+      <div id="card"></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel grow">
+      <h2><em>4</em>사람 확인·승인</h2>
+      <label class="check"><input type="checkbox" id="ab" disabled><b>A/B 분류를 확인했습니다</b></label>
+      <div class="fields">
+        <input id="org" placeholder="소속 *" autocomplete="off"><input id="name" placeholder="성명 *" autocomplete="off"><input id="role" placeholder="직책" autocomplete="off">
+      </div>
+      <canvas id="pad" width="500" height="200" aria-label="서명란"></canvas>
+      <div id="state"></div>
+      <button id="report" class="primary big" disabled>발주처 보고용 저장</button>
+      <p class="hint"><button id="erase" class="small">서명 지우기</button></p>
+      <p class="hint">발송은 사람이 직접 합니다. 에이전트는 승인·발송하지 않습니다.</p>
+    </section>
+  </div>
+</main>
+
+<dialog id="editor">
+  <h3 id="etitle"></h3>
+  <p class="hint">칸을 눌러 고치세요. 엑셀에서 여러 칸을 복사해 붙여 넣을 수도 있습니다.</p>
+  <div class="sheetwrap"><table><thead><tr id="ehead"></tr></thead><tbody id="ebody"></tbody></table></div>
+  <div class="row"><button id="eadd">+ 행 추가</button><span class="spacer"></span><button id="ecancel">취소</button><button id="esave" class="primary">저장</button></div>
+</dialog>
+
+<dialog id="table">
+  <div class="row tabs" id="tabs"></div>
+  <p class="hint"><span class="tag err">빨강</span> 오류 <span class="tag chk">노랑</span> 확인 필요 <span class="tag chg">파랑</span> 지난주에서 바뀜 · 시트를 바꾸면 A/B 분류를 다시 확인해야 합니다.</p>
+  <div class="sheetwrap"><table><thead><tr id="head"></tr></thead><tbody id="grid"></tbody></table></div>
+  <div class="row"><button id="add">+ 행 추가</button><button id="work">취합용 초안 저장</button><label><input type="checkbox" id="detail"> 보고용에 상세 내역 포함</label><span class="spacer"></span><button id="closeTable" class="primary">닫기</button></div>
+</dialog>
+<div id="toast" hidden></div>
+
+<script id="core">
+const SHEETS = [['A','변경점 A'],['D','전자승인 완료(변경점 B)'],['S','시공사 자체관리(변경점 B)']];
+const COLS = ['관리번호','현장','내용','사유','금액','발생일','승인여부'];
+const SITES = ['FAB','SUP','복합동'];
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+/* ---------- 엑셀 읽기 ---------- */
+async function unzip(buf){
+  const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let e = buf.length - 22;
+  while (e >= 0 && v.getUint32(e,true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('xlsx 파일이 아니거나 암호가 걸려 있습니다.');
+  const files = {};
+  let p = v.getUint32(e+16,true);
+  for (let i = 0, n = v.getUint16(e+10,true); i < n; i++){
+    const method = v.getUint16(p+10,true), size = v.getUint32(p+20,true), nl = v.getUint16(p+28,true),
+          xl = v.getUint16(p+30,true), cl = v.getUint16(p+32,true), off = v.getUint32(p+42,true);
+    const name = dec.decode(buf.subarray(p+46, p+46+nl));
+    const start = off + 30 + v.getUint16(off+26,true) + v.getUint16(off+28,true);
+    let data = buf.subarray(start, start+size);
+    if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    files[name] = dec.decode(data);
+    p += 46 + nl + xl + cl;
+  }
+  return files;
+}
+const unesc = s => s.replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (m,k) =>
+  k[0]==='#' ? String.fromCodePoint(k[1]==='x'||k[1]==='X' ? parseInt(k.slice(2),16) : +k.slice(1))
+             : {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[k.toLowerCase()]);
+const attr = (tag,name) => { const m = tag.match(new RegExp('(?:^|\\s)'+name+'="([^"]*)"')); return m ? unesc(m[1]) : ''; };
+const elements = (xml,tag) => [...xml.matchAll(new RegExp('<(?:\\w+:)?'+tag+'(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</(?:\\w+:)?'+tag+'>)','g'))].map(m => ({a:m[1]||'', body:m[2]||''}));
+const textOf = xml => elements(xml.replace(/<(?:\w+:)?rPh[\s>][\s\S]*?<\/(?:\w+:)?rPh>/g,''),'t').map(t => unesc(t.body)).join('');
+
+async function readXlsx(buf){
+  const f = await unzip(buf);
+  const shared = elements(f['xl/sharedStrings.xml']||'','si').map(s => textOf(s.body));
+  const rels = {};
+  for (const r of elements(f['xl/_rels/workbook.xml.rels'],'Relationship')){
+    const t = attr(r.a,'Target');
+    rels[attr(r.a,'Id')] = t.startsWith('/') ? t.slice(1) : 'xl/'+t;
+  }
+  return elements(f['xl/workbook.xml'],'sheet').map(s => {
+    const rows = [];
+    for (const row of elements(f[rels[attr(s.a,'r:id')]]||'','row')){
+      const cells = [];
+      for (const c of elements(row.body,'c')){
+        let col = 0; for (const ch of attr(c.a,'r').replace(/\d/g,'')) col = col*26 + ch.charCodeAt(0) - 64;
+        const type = attr(c.a,'t'), raw = (elements(c.body,'v')[0]||{}).body;
+        let val = '';
+        if (type === 's') val = shared[+raw] || '';
+        else if (type === 'inlineStr') val = textOf(c.body);
+        else if (raw !== undefined) val = (type === 'str' || type === 'e') ? unesc(raw) : +raw;
+        cells[col ? col-1 : cells.length] = val;
+      }
+      rows[(+attr(row.a,'r') || rows.length+1) - 1] = cells;
+    }
+    return {name: attr(s.a,'name'), rows: Array.from(rows, r => Array.from(r||[], c => c ?? ''))};
+  });
+}
+
+/* ---------- 값 정리 ---------- */
+const clean = v => String(v ?? '').trim();
+const squash = v => clean(v).replace(/\s/g,'');
+function toAmount(v){
+  if (typeof v === 'number') return v;
+  const s = clean(v).replace(/[,\s원₩]/g,'');
+  return /^-?\d+(\.\d+)?$/.test(s) ? +s : clean(v);
+}
+function toDate(v){
+  if (typeof v === 'number') return new Date(Math.round((v-25569)*86400000)).toISOString().slice(0,10);
+  const m = clean(v).match(/^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})\.?$/);
+  return m ? `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}` : clean(v);
+}
+function findHeader(rows, names){
+  for (let i = 0; i < Math.min(rows.length,10); i++){
+    const h = rows[i].map(squash);
+    const idx = names.map(n => h.findIndex(x => n === '승인여부' ? x.startsWith('승인') : x.startsWith(n) || (n === '금액' && x.endsWith('금액')) || (n === '상태' && x.includes('상태'))));
+    if (idx[0] >= 0 && idx.every(x => x >= 0)) return {row:i, idx};
+  }
+  return null;
+}
+function parseList(sheets, file){
+  const out = [], found = new Set();
+  for (const s of sheets){
+    if (!s.rows.some(r => r.some(c => clean(c) !== ''))) continue;
+    const n = squash(s.name);
+    if (n === '확인서' || n === '확인목록' || n === '원본위치') continue;
+    const key = n.includes('자체관리') ? 'S' : n.includes('전자승인') ? 'D' : n.includes('변경점A') ? 'A' : null;
+    if (!key) throw new Error(`${file}: 알 수 없는 시트 "${s.name}"`);
+    const h = findHeader(s.rows, COLS);
+    if (!h) throw new Error(`${file} / ${s.name}: 열 이름(${COLS.join(', ')})을 찾지 못했습니다.`);
+    found.add(key);
+    for (const [k,r] of s.rows.slice(h.row+1).entries()){
+      const v = h.idx.map(i => clean(r[i]) === '미확인' ? '' : r[i] ?? '');
+      if (v.every(c => clean(c) === '')) continue;
+      out.push({sheet:key, file, at:{sheet:s.name, line:h.row+2+k, idx:h.idx}, v: v.map((c,i) => i===4 ? toAmount(c) : i===5 ? toDate(c) : clean(c))});
+    }
+  }
+  const missing = SHEETS.filter(([k]) => !found.has(k)).map(x => x[1]);
+  if (missing.length) throw new Error(`${file}: 시트가 없습니다 → ${missing.join(', ')}`);
+  return out;
+}
+function parseMap(sheets, column, file){
+  for (const s of sheets){
+    const h = findHeader(s.rows, ['관리번호', column]);
+    if (!h) continue;
+    const map = new Map(), dup = new Set();
+    map.at = new Map();
+    for (const [k,r] of s.rows.slice(h.row+1).entries()){
+      const no = clean(r[h.idx[0]]); if (!no) continue;
+      const val = column === '금액' ? toAmount(r[h.idx[1]]) : clean(r[h.idx[1]]);
+      if (map.has(no) && map.get(no) !== val) dup.add(no);
+      map.set(no, val);
+      map.at.set(no, `${file} › ${s.name}!${String.fromCharCode(65+h.idx[1])}${h.row+2+k}`);
+    }
+    if (dup.size) throw new Error(`${file}: 같은 관리번호에 다른 ${column} 값이 있습니다 → ${[...dup].join(', ')}`);
+    return map;
+  }
+  throw new Error(`${file}: "관리번호"와 "${column}" 열을 찾지 못했습니다.`);
+}
+
+/* ---------- 취합 ---------- */
+const fmt = (v,i) => i === 4 && typeof v === 'number' ? v.toLocaleString('ko-KR') : (v === '' ? '(빈칸)' : String(v));
+const sheetName = k => SHEETS.find(s => s[0] === k)[1];
+const sig = rows => rows.map(r => JSON.stringify([r.sheet, r.v])).sort().join();
+
+function merge({base, teams, cpms, agreed}){
+  const model = {rows:[], fixed:[], kept:new Set(), log:[], cpms, agreed, hasBase:!!base, nextId:1, sources:{base, teams}};
+  const addRow = (sheet, v, olds, src) => { const o = {id:model.nextId++, sheet, v:[...v], olds, src, skip:new Set()}; model.rows.push(o); return o; };
+  const nos = [...new Set([...(base||[]), ...teams.flatMap(t => t.rows)].map(r => r.v[0]).filter(Boolean))];
+
+  for (const no of nos){
+    const b = (base||[]).filter(r => r.v[0] === no);
+    const changed = [], deleted = [], seen = new Set();
+    for (const t of teams){
+      const mine = t.rows.filter(r => r.v[0] === no);
+      if (base && sig(mine) === sig(b)) continue;
+      if (!mine.length){ if (base && b.length) deleted.push(t.name); continue; }
+      if (!seen.has(sig(mine))){ seen.add(sig(mine)); changed.push({name:t.name, rows:mine}); }
+    }
+    let result, conflict = null;
+    if (changed.length > 1){
+      /* 값을 고르지 않는다: 지난주 값을 두고, 지난주에 없던 건은 모두 나열 */
+      result = b.length ? b : changed.flatMap(c => c.rows);
+      conflict = changed;
+    } else result = changed.length ? changed[0].rows : b;
+    const out = result.map(r => addRow(r.sheet, r.v, b, r));
+    if (conflict){
+      const cols = COLS.map((c,i) => i).filter(i => new Set(conflict.map(c => c.rows[0].v[i])).size > 1);
+      const col = cols.length ? cols[0] : null;
+      cols.forEach(i => out[0].skip.add(i));
+      const detail = conflict.map(c => `${c.name}: ${c.rows.map(r => col === null ? sheetName(r.sheet) : fmt(r.v[col],col)).join(', ')}`).join(' / ');
+      const hint = col === 4 && agreed && agreed.has(no) ? ` / 협의 금액: ${fmt(agreed.get(no),4)}` : '';
+      model.fixed.push({level:'오류', no, type:'수정 충돌', text:`${col === null ? '시트' : COLS[col]}을(를) 서로 다르게 수정 → ${detail}${hint}. ${b.length ? '지난주 값을 그대로 두었습니다.' : '모두 나열했습니다.'}`, row:out[0], col});
+    }
+    if (deleted.length) model.fixed.push({level:'확인', no, type:'건 삭제', text:`${deleted.join(', ')}에서 지난주 건이 사라졌습니다. 취합용에는 남겨 두었습니다.`, row:out[0], col:null});
+  }
+  /* 관리번호가 빈 행도 빠뜨리지 않고 나열 */
+  const blankSeen = new Set();
+  for (const r of (base||[]).filter(r => !r.v[0])){ blankSeen.add(sig([r])); addRow(r.sheet, r.v, [r], r); }
+  for (const r of teams.flatMap(t => t.rows).filter(r => !r.v[0])){
+    if (blankSeen.has(sig([r]))) continue;
+    blankSeen.add(sig([r])); addRow(r.sheet, r.v, [], r);
+  }
+  return model;
+}
+
+/* 값이 나온 원본 셀. 원본에 없는 값은 지어내지 않고 그렇게 적는다 */
+function srcOf(m, o, i){
+  if (o.v[i] === '') return '미확인';
+  const s = o.src;
+  if (s && s.v[i] === o.v[i]) return `${s.file} › ${s.at.sheet}!${String.fromCharCode(65+s.at.idx[i])}${s.at.line}`;
+  if (i === 4 && m.agreed && m.agreed.get(o.v[0]) === o.v[4]) return m.agreed.at.get(o.v[0]);
+  return '사람이 정한 값';
+}
+
+/* 지난주 대비 바뀐 칸 */
+const isChanged = (m,o,i) => { if (!m.hasBase) return false; const old = o.olds.find(r => r.sheet === o.sheet); return !old || old.v[i] !== o.v[i]; };
+
+/* 현재 값으로 다시 검사한다. 사람이 고치면 해당 항목이 사라진다. */
+function check(m){
+  const issues = m.fixed.filter(i => m.rows.includes(i.row)).map(i => ({...i}));
+  const add = (level, no, type, text, row, col) => issues.push({level, no, type, text, row: row||null, col: col ?? null});
+  const {rows, cpms, agreed} = m;
+  const byNo = new Map();
+  for (const o of rows) if (o.v[0]) byNo.set(o.v[0], [...(byNo.get(o.v[0])||[]), o]);
+  for (const [no, list] of byNo) if (list.length > 1)
+    add('확인', no, '시트 중복', `같은 관리번호가 ${list.map(o => sheetName(o.sheet)).join(', ')}에 있습니다.`, list[0], null);
+
+  for (const o of rows){
+    const [no, site, , reason, amount, date, ok] = o.v;
+    o.v.forEach((v,i) => { if (v === '' && !o.skip.has(i)) add('확인', no, '빈칸', `${COLS[i]} 값이 없습니다.`, o, i); });
+    if (site && !SITES.includes(site)) add('확인', no, '현장 표기', `현장 "${site}"은(는) ${SITES.join(', ')}에 없습니다.`, o, 1);
+    if (amount !== '' && typeof amount !== 'number') add('오류', no, '금액 형식', `금액 "${amount}"을(를) 숫자로 읽지 못했습니다.`, o, 4);
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) add('확인', no, '날짜 형식', `발생일 "${date}"을(를) 날짜로 읽지 못했습니다.`, o, 5);
+    if (o.sheet === 'A' && reason && reason !== '공사 중단' && !o.skip.has(3))
+      add('확인', no, 'A시트 사유 확인', `변경점 A인데 사유가 "${reason}"입니다. A/B 분류를 확인해 주세요.`, o, 3);
+    if (!no) continue;
+    if (agreed && !o.skip.has(4) && typeof amount === 'number'){
+      if (!agreed.has(no)) add('확인', no, '협의 금액 없음', '협의 금액 파일에서 찾지 못했습니다.', o, 4);
+      else if (agreed.get(no) !== amount) add('오류', no, '금액 불일치', `취합 값 ${fmt(amount,4)} ≠ 협의 금액 ${fmt(agreed.get(no),4)}`, o, 4);
+    }
+    if (cpms){
+      const movedCopy = o.sheet === 'S' && byNo.get(no).some(x => x.sheet === 'D');
+      if (!cpms.has(no)) add('확인', no, 'CPMS에 없음', 'CPMS 목록에서 찾지 못했습니다.', o, 0);
+      else if (!movedCopy && !o.skip.has(6) && ok){
+        const st = cpms.get(no);
+        if ((st === '승인') !== (ok === '승인'))
+          add('오류', no, '승인 불일치', `취합 값은 "${ok}", CPMS는 "${st}"입니다.${st === '승인' && o.sheet === 'S' ? ' 전자승인 완료 시트로 옮겨야 합니다.' : ''}`, o, 6);
+      }
+    }
+  }
+  if (cpms) for (const [no, st] of cpms){
+    if (byNo.has(no)) continue;
+    const amt = agreed && agreed.has(no) ? `, 협의 금액 ${fmt(agreed.get(no),4)}` : '';
+    add('오류', no, '목록 누락', `CPMS에는 있으나(${st}${amt}) 취합 목록에 없습니다. 시공팀에 확인해 주세요.`);
+  }
+  for (const i of issues) i.key = [i.row ? i.row.id : i.no, i.type, i.col, i.text].join('|');
+  issues.sort((a,b) => (a.level === b.level ? 0 : a.level === '오류' ? -1 : 1) || a.no.localeCompare(b.no));
+  return issues;
+}
+
+/* 사람의 수정. 모두 수정내역에 남긴다. */
+const who = o => `${o.v[0] || '(번호 없음)'}`;
+function editCell(m, o, i, input){
+  const v = i === 4 ? toAmount(input) : i === 5 ? toDate(input) : clean(input);
+  if (v === o.v[i]) return false;
+  m.log.push({no:who(o), text:`${COLS[i]}: ${fmt(o.v[i],i)} → ${fmt(v,i)}`});
+  o.v[i] = v; o.skip.delete(i);
+  return true;
+}
+function moveRow(m, o, sheet){
+  m.log.push({no:who(o), text:`시트 이동: ${sheetName(o.sheet)} → ${sheetName(sheet)}`});
+  o.sheet = sheet;
+}
+function removeRow(m, o){
+  m.log.push({no:who(o), text:`행 삭제 (${sheetName(o.sheet)}: ${o.v.map(fmt).join(' | ')})`});
+  m.rows.splice(m.rows.indexOf(o), 1);
+}
+function insertRow(m, sheet, no){
+  const o = {id:m.nextId++, sheet, v:[no || '', '', '', '', '', '', ''], olds:[], skip:new Set()};
+  if (no && m.agreed && m.agreed.has(no)) o.v[4] = m.agreed.get(no);
+  m.rows.push(o);
+  m.log.push({no:no || '(번호 없음)', text:`행 추가 (${sheetName(sheet)})`});
+  return o;
+}
+
+/* ---------- 엑셀 쓰기 ---------- */
+const esc = s => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CRC = Array.from({length:256}, (_,n) => { for (let k=0;k<8;k++) n = n&1 ? 0xedb88320^(n>>>1) : n>>>1; return n>>>0; });
+function zip(files){
+  const parts = [], dir = []; let off = 0;
+  const head = (size, fields) => { const b = new Uint8Array(size), v = new DataView(b.buffer); for (const [p,n,x] of fields) n === 2 ? v.setUint16(p,x,true) : v.setUint32(p,x,true); return b; };
+  for (const [name, content] of files){
+    const n = enc.encode(name), d = typeof content === 'string' ? enc.encode(content) : content;
+    let c = 0xffffffff; for (const x of d) c = CRC[(c^x)&255] ^ (c>>>8); c = (c^0xffffffff)>>>0;
+    const local = head(30, [[0,4,0x04034b50],[4,2,20],[6,2,0x800],[12,2,33],[14,4,c],[18,4,d.length],[22,4,d.length],[26,2,n.length]]);
+    dir.push(head(46, [[0,4,0x02014b50],[4,2,20],[6,2,20],[8,2,0x800],[14,2,33],[16,4,c],[20,4,d.length],[24,4,d.length],[28,2,n.length],[42,4,off]]), n);
+    parts.push(local, n, d); off += 30 + n.length + d.length;
+  }
+  const size = dir.reduce((a,b) => a+b.length, 0);
+  const all = [...parts, ...dir, head(22, [[0,4,0x06054b50],[8,2,files.length],[10,2,files.length],[12,4,size],[16,4,off]])];
+  const out = new Uint8Array(all.reduce((a,b) => a+b.length, 0)); let p = 0;
+  for (const b of all){ out.set(b,p); p += b.length; }
+  return out;
+}
+const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const RNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const PR = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const FILL = {none:0, err:1, chk:2, chg:3, head:4};
+const LEGEND = [['err','빨강','오류: 원본(CPMS·협의 금액)과 다르거나 빠짐, 수정 충돌'],['chk','노랑','확인 필요: 빈칸, 중복, 삭제, A시트 사유 등'],['chg','파랑','지난주 취합본에서 바뀐 내용']];
+/* 스타일 번호 = 배경색*4 + 형식(0 글자, 1 금액, 2 날짜, 3 긴 글) */
+function styles(){
+  const color = ['FFFFC7CE','FFFFEB9C','FFDDEBF7','FFD9D9D9'];
+  const fills = '<fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    color.map(c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`).join('');
+  let xfs = '';
+  for (let f = 0; f < 5; f++) for (let k = 0; k < 4; k++)
+    xfs += `<xf numFmtId="${[0,3,164,0][k]}" fontId="${f===4?1:0}" fillId="${f?f+1:0}" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${k===3?' wrapText="1"':''}/></xf>`;
+  const side = n => `<${n} style="thin"><color rgb="FFBFBFBF"/></${n}>`;
+  return `${XML}<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font></fonts><fills count="6">${fills}</fills><borders count="2"><border/><border>${side('left')}${side('right')}${side('top')}${side('bottom')}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="20">${xfs}</cellXfs></styleSheet>`;
+}
+const ref = (col,line) => String.fromCharCode(65+col) + line;
+function cell(at, v, fill, kind){
+  const s = FILL[fill]*4;
+  if (kind === 2 && /^\d{4}-\d{2}-\d{2}$/.test(v)) return `<c r="${at}" s="${s+2}"><v>${Date.parse(v)/86400000+25569}</v></c>`;
+  if (typeof v === 'number') return `<c r="${at}" s="${s+(kind===1?1:0)}"><v>${v}</v></c>`;
+  return v === '' ? `<c r="${at}" s="${s}"/>` : `<c r="${at}" s="${s+(kind===3?3:0)}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+}
+/* lines: 행번호 → 그 행의 셀 XML. 표 옆 칸(범례·서명란)도 같은 행에 붙인다. */
+function sheetXml(header, widths, lines, last, extra){
+  lines.set(1, header.map((h,i) => cell(ref(i,1),h,'head',0)).join('') + (lines.get(1)||''));
+  const body = [...lines.keys()].sort((a,b) => a-b).map(n => `<row r="${n}">${lines.get(n)}</row>`).join('');
+  return `${XML}<worksheet xmlns="${NS}" xmlns:r="${RNS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths.map((w,i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:${ref(header.length-1, Math.max(last,1))}"/>${extra||''}</worksheet>`;
+}
+const append = (lines, n, xml) => lines.set(n, (lines.get(n)||'') + xml);
+
+/* report=false: 취합용(음영·메모·색상 안내·확인목록)  report=true: 발주처 보고용(서명) */
+/* 그림 한 장의 위치(0부터 센 열·행)와 크기 */
+const EMU = 9525;
+const picture = (id, name, col, row, w, h) => `<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${4*EMU}</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>${4*EMU}</xdr:rowOff></xdr:from><xdr:ext cx="${Math.round(w*EMU)}" cy="${Math.round(h*EMU)}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id+1}" name="${name}"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${id}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+
+/* 누가·언제·무엇을 확인했는지 */
+function confirmRows(m, info){
+  const issues = check(m);
+  return [
+    ['소속', info.org], ['성명', info.name], ['직책', info.role || '-'], ['확인 일시', info.when],
+    ['확인 대상', SHEETS.map(([k,n]) => `${n} ${m.rows.filter(o => o.sheet === k).length}건`).join('\n')],
+    ['확인 결과', `확인 후 그대로 둔 항목 ${issues.filter(i => m.kept.has(i.key)).length}건 · 사람이 수정한 내용 ${m.log.length}건 · 미처리 ${issues.filter(i => !m.kept.has(i.key)).length}건`],
+    ['A/B 분류 확인', info.ab ? '담당자가 확인함' : '-'], ...(info.note ? [['의견', info.note]] : []), ['확인 문구', '위 RFA 취합 내용을 확인하였습니다.'], ['상태', '서명 완료 (확정본)']
+  ];
+}
+function confirmSheet(m, {info, logo, detail}){
+  const rows = [];
+  const add = (cells, ht) => rows.push({cells, ht});
+  const line = () => rows.length + 1;
+  const pair = (a, b, ht) => add(cell('A'+line(), a, 'head', 0) + cell('B'+line(), b, 'none', 3), ht);
+  add(cell('A1','RFA 취합 확인서','head',0) + cell('B1','','head',0), 28);
+  add('', logo ? 48 : 8);
+  for (const [a,b] of confirmRows(m, info)) pair(a, b, a === '확인 대상' ? 48 : a === '확인 결과' || a === '의견' ? 32 : 20);
+  const signRow = rows.length;            /* 0부터 센 서명 행 */
+  pair('서명', '', 92);
+  if (detail){
+    const issues = check(m).filter(i => m.kept.has(i.key));
+    add('', 12);
+    pair('구분', '확인 내용', 20);
+    for (const i of issues) pair('그대로 둠', `${i.no || '(번호 없음)'} · ${i.type} · ${i.text}`, 30);
+    for (const x of m.log) pair('수정', `${x.no} · ${x.text}`, 30);
+  }
+  const body = rows.map((r,i) => `<row r="${i+1}" ht="${r.ht}" customHeight="1">${r.cells}</row>`).join('');
+  const xml = `${XML}<worksheet xmlns="${NS}" xmlns:r="${RNS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="2" width="80" customWidth="1"/></cols><sheetData>${body}</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><drawing r:id="rId1"/></worksheet>`;
+  return {xml, signRow};
+}
+
+function writeXlsx(m, {report=false, signature=null, logo=null, info=null, detail=false} = {}){
+  const issues = report ? [] : check(m);
+  const files = [], sheetNames = []; let types = '';
+  const rel = (id,type,target) => `<Relationship Id="rId${id}" Type="${RNS}/${type}" Target="${target}"/>`;
+  const addSheet = (name, xml) => { sheetNames.push(name); const i = sheetNames.length; files.push([`xl/worksheets/sheet${i}.xml`, xml]); types += `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`; return i; };
+  const lineOf = new Map();
+  for (const [k] of SHEETS) m.rows.filter(o => o.sheet === k).forEach((o,i) => lineOf.set(o, i+2));
+
+  for (const [key, name] of SHEETS){
+    const list = m.rows.filter(o => o.sheet === key);
+    const notes = new Map(), lines = new Map();
+    for (const o of list){
+      const line = lineOf.get(o), mine = issues.filter(i => i.row && i.row.id === o.id);
+      append(lines, line, o.v.map((v,c) => {
+        const hit = mine.filter(i => i.col === c || (i.col === null && c === 0));
+        const all = [...hit, ...mine.filter(i => i.col === null)];
+        const fill = report ? 'none' : all.some(i => i.level === '오류') ? 'err' : all.length ? 'chk' : isChanged(m,o,c) ? 'chg' : 'none';
+        if (hit.length) notes.set(ref(c,line), {c, line, text: hit.map(i => `[${i.type}] ${i.text}${m.kept.has(i.key) ? ' (확인 후 그대로 둠)' : ''}`).join('\n')});
+        return cell(ref(c,line), v === '' ? '미확인' : v, fill, c === 4 ? 1 : c === 5 ? 2 : 0);
+      }).join(''));
+    }
+    if (!report){
+      append(lines, 1, cell('I1','색상','head',0) + cell('J1','의미','head',0));
+      LEGEND.forEach(([fill,label,text],k) => append(lines, k+2, cell(ref(8,k+2),label,fill,0) + cell(ref(9,k+2),text,'none',0)));
+    }
+    const n = sheetNames.length + 1, rels = [];
+    let extra = '';
+    if (notes.size && !report){
+      extra += '<legacyDrawing r:id="rId2"/>';
+      rels.push(rel(1,'comments',`../comments${n}.xml`), rel(2,'vmlDrawing',`../drawings/vmlDrawing${n}.vml`));
+      files.push([`xl/comments${n}.xml`, `${XML}<comments xmlns="${NS}"><authors><author>취합기</author></authors><commentList>${[...notes].map(([at,x]) => `<comment ref="${at}" authorId="0"><text><r><t xml:space="preserve">${esc(x.text)}</t></r></text></comment>`).join('')}</commentList></comments>`]);
+      files.push([`xl/drawings/vmlDrawing${n}.vml`, `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"/>${[...notes.values()].map((x,i) => `<v:shape id="_x0000_s${n*1024+i+1}" type="#_x0000_t202" style="position:absolute;width:260pt;height:70pt;visibility:hidden" fillcolor="#ffffe1"><v:textbox/><x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>${x.line-1}</x:Row><x:Column>${x.c}</x:Column></x:ClientData></v:shape>`).join('')}</xml>`]);
+      types += `<Override PartName="/xl/comments${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>`;
+    }
+    if (rels.length) files.push([`xl/worksheets/_rels/sheet${n}.xml.rels`, `${XML}<Relationships xmlns="${PR}">${rels.join('')}</Relationships>`]);
+    const widths = [13,10,30,16,15,13,11];
+    if (!report) widths.push(3,10,58);
+    addSheet(name, sheetXml(COLS, widths, lines, list.length+1, extra));
+  }
+
+  if (!report){
+    const lines = new Map(); let links = '';
+    const table = [
+      ...issues.map(i => ({level:i.level, no:i.no, type:i.type, row:i.row, col:i.col, text:i.text, done: m.kept.has(i.key) ? '그대로 둠' : '미확인'})),
+      ...m.log.map(x => ({level:'수정', no:x.no, type:'사람 수정', row:null, col:null, text:x.text, done:'수정함'}))
+    ];
+    table.forEach((i,k) => {
+      const line = k+2, fill = i.level === '오류' ? 'err' : i.level === '확인' ? 'chk' : 'none';
+      const at = i.row ? ref(i.col ?? 0, lineOf.get(i.row)) : '';
+      const pos = i.row ? `${sheetName(i.row.sheet)} ${at}` : '-';
+      lines.set(line, [k+1, i.level, i.no || '(번호 없음)', i.type, pos, i.text, i.done].map((v,c) => cell(ref(c,line), v, c === 1 ? fill : 'none', c === 5 ? 3 : 0)).join(''));
+      if (i.row) links += `<hyperlink ref="E${line}" location="${esc(`'${sheetName(i.row.sheet)}'!${at}`)}" display="${esc(pos)}"/>`;
+    });
+    append(lines, 1, cell('I1','색상','head',0) + cell('J1','의미','head',0));
+    LEGEND.forEach(([fill,label,text],k) => append(lines, k+2, cell(ref(8,k+2),label,fill,0) + cell(ref(9,k+2),text,'none',0)));
+    addSheet('확인목록', sheetXml(['번호','구분','관리번호','유형','위치 (클릭하면 이동)','설명','처리'], [6,7,13,17,36,80,11,3,10,58], lines, table.length+1, links ? `<hyperlinks>${links}</hyperlinks>` : ''));
+
+    const from = [];
+    for (const o of m.rows){
+      const at = c => `${sheetName(o.sheet)} ${ref(c, lineOf.get(o))}`, no = o.v[0] || '(번호 없음)';
+      for (const c of [4,5,6]){
+        const map = c === 4 ? m.agreed : c === 6 ? m.cpms : null;
+        const other = c === 5 ? ['-', '-'] : map && map.has(o.v[0]) ? [map.get(o.v[0]), map.at.get(o.v[0])] : ['미확인', '미확인'];
+        from.push([no, COLS[c], o.v[c] === '' ? '미확인' : o.v[c], at(c), srcOf(m,o,c), ...other]);
+      }
+    }
+    for (const i of issues.filter(i => i.type === '목록 누락')) from.push([i.no, '결재상태', '미확인', '-', '미확인', m.cpms.get(i.no), m.cpms.at.get(i.no)]);
+    const at = new Map();
+    from.forEach((r,k) => at.set(k+2, r.map((v,c) => cell(ref(c,k+2), v, 'none', r[1] === '금액' && (c === 2 || c === 5) ? 1 : r[1] === '발생일' && c === 2 ? 2 : 0)).join('')));
+    addSheet('원본위치', sheetXml(['관리번호','항목','취합 값 (초안)','취합 위치','값의 원본 (파일 › 시트!셀)','대조 값 (협의 금액·CPMS)','대조 원본'], [13,10,16,36,58,22,52], at, from.length+1, ''));
+  }
+
+  if (signature && info){
+    const {xml, signRow} = confirmSheet(m, {info, logo, detail});
+    const n = addSheet('확인서', xml);
+    const pics = [], links = [];
+    const attach = (file, data, name, col, row, w, h) => {
+      const id = pics.length + 1;
+      files.push([`xl/media/${file}`, data]);
+      links.push(rel(id,'image',`../media/${file}`));
+      pics.push(picture(id, name, col, row, w, h));
+    };
+    attach('signature.png', signature, '서명', 1, signRow, 270, 108);
+    if (logo){ const k = Math.min(52/logo.height, 260/logo.width); attach('logo.png', logo.data, '로고', 1, 1, logo.width*k, logo.height*k); }
+    files.push([`xl/worksheets/_rels/sheet${n}.xml.rels`, `${XML}<Relationships xmlns="${PR}">${rel(1,'drawing','../drawings/confirm.xml')}</Relationships>`]);
+    files.push(['xl/drawings/confirm.xml', `${XML}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${RNS}">${pics.join('')}</xdr:wsDr>`]);
+    files.push(['xl/drawings/_rels/confirm.xml.rels', `${XML}<Relationships xmlns="${PR}">${links.join('')}</Relationships>`]);
+    types += '<Override PartName="/xl/drawings/confirm.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+  }
+
+  files.push(
+    ['[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${types}</Types>`],
+    ['_rels/.rels', `${XML}<Relationships xmlns="${PR}">${rel(1,'officeDocument','xl/workbook.xml')}</Relationships>`],
+    ['xl/workbook.xml', `${XML}<workbook xmlns="${NS}" xmlns:r="${RNS}"><sheets>${sheetNames.map((n,i) => `<sheet name="${esc(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${XML}<Relationships xmlns="${PR}">${sheetNames.map((n,i) => rel(i+1,'worksheet',`worksheets/sheet${i+1}.xml`)).join('')}${rel(99,'styles','styles.xml')}</Relationships>`],
+    ['xl/styles.xml', styles()]);
+  return zip(files);
+}
+
+/* files: {base:{name,data}|null, teams:[..], cpms, agreed} */
+async function run(files){
+  if (!files.teams.length) throw new Error('시공팀 파일을 넣어 주세요.');
+  const load = async f => readXlsx(f.data);
+  return merge({
+    base: files.base ? parseList(await load(files.base), files.base.name) : null,
+    teams: await Promise.all(files.teams.map(async f => ({name:f.name, rows: parseList(await load(f), f.name)}))),
+    cpms: files.cpms ? parseMap(await load(files.cpms), '상태', files.cpms.name) : null,
+    agreed: files.agreed ? parseMap(await load(files.agreed), '금액', files.agreed.name) : null
+  });
+}
+</script>
+
+<script id="demodata">
+/* ---- demo: 가짜 테스트 데이터 ---- */
+function book(sheets){
+  const PKG = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const files = sheets.map(([, rows], s) => [`xl/worksheets/sheet${s+1}.xml`, `${XML}<worksheet xmlns="${NS}"><sheetData>${rows.map((r,i) =>
+    `<row r="${i+1}">${r.map((v,c) => cell(ref(c,i+1), v, 'none', c === 4 ? 1 : c === 5 ? 2 : 0)).join('')}</row>`).join('')}</sheetData></worksheet>`]);
+  const rel = (id,type,target) => `<Relationship Id="rId${id}" Type="${RNS}/${type}" Target="${target}"/>`;
+  files.push(
+    ['[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${PKG}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${PKG}styles+xml"/>${sheets.map((_,i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${PKG}worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `${XML}<Relationships xmlns="${PR}">${rel(1,'officeDocument','xl/workbook.xml')}</Relationships>`],
+    ['xl/workbook.xml', `${XML}<workbook xmlns="${NS}" xmlns:r="${RNS}"><sheets>${sheets.map(([n],i) => `<sheet name="${esc(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${XML}<Relationships xmlns="${PR}">${sheets.map((_,i) => rel(i+1,'worksheet',`worksheets/sheet${i+1}.xml`)).join('')}${rel(99,'styles','styles.xml')}</Relationships>`],
+    ['xl/styles.xml', styles()]);
+  return zip(files);
+}
+function demoFiles(){
+  const out = [];
+  const works = [['내벽 마감 보수','개구부 마감 변경','방수층 재시공','가설 통로 보강'],
+                 ['케이블 트레이 보강','임시 전원 재설치','조명 배관 이설','접지선 추가'],
+                 ['배관 지지대 보강','덕트 경로 변경','보온재 재시공','점검구 추가']];
+  const reasonsB = ['설계 변경','발주처 요청','현장 여건','동선 변경'];
+  const no = n => 'RFA-T' + String(n).padStart(3,'0');
+  const date = (from, days) => new Date(Date.parse(from) + days*86400000).toISOString().slice(0,10);
+  const item = (n, sheet, ok) => ({no:no(n), sheet, v:[no(n), SITES[Math.floor(n/2)%3], works[(n-1)%3][n%4], sheet === 'A' ? '공사 중단' : reasonsB[n%4], 1000000+n*370000, date('2026-10-01', n), ok]});
+  const base = [];
+  for (let n = 1; n <= 49; n++) base.push(n <= 16 ? item(n,'A', n%4 === 2 ? '승인' : '미승인') : n <= 32 ? item(n,'D','승인') : item(n,'S','미승인'));
+  const cpms = new Map(), agreed = new Map();
+  for (const x of base){ cpms.set(x.no, x.v[6] === '승인' ? '승인' : '결재중'); agreed.set(x.no, x.v[4]); }
+  const copy = () => base.map(x => ({...x, v:[...x.v]}));
+  const [arch, elec, mech] = [copy(), copy(), copy()];
+  const get = (team, n) => team.find(x => x.no === no(n));
+  const add = (n, sheet, amount) => {
+    const x = item(n, sheet, '미승인'); x.v[5] = date('2026-12-17', n%5);
+    cpms.set(x.no, '결재중'); agreed.set(x.no, amount || x.v[4]); return x;
+  };
+  /* 건축 */
+  cpms.set(no(1),'승인'); get(arch,1).v[6] = '승인';
+  arch.push(add(50,'A'));
+  get(arch,4).v[6] = '승인';
+  const wrongReason = add(55,'A'); wrongReason.v[3] = '동선 변경'; arch.push(wrongReason);
+  get(arch,5).v[4] = 3050000;
+  /* 전기 */
+  cpms.set(no(35),'승인'); Object.assign(get(elec,35), {sheet:'D'}).v[6] = '승인';
+  elec.push(add(51,'S'));
+  const wrongAmount = add(53,'A',20160000); wrongAmount.v[4] = 21060000; elec.push(wrongAmount);
+  elec.splice(elec.findIndex(x => x.no === no(20)), 1);
+  const blank = add(56,'S'); blank.v[5] = ''; elec.push(blank);
+  get(elec,5).v[4] = 2900000; agreed.set(no(5), 2900000);
+  /* 설비 */
+  mech.push(add(52,'S'));
+  get(mech,3).v[4] = 3010000;
+  cpms.set(no(36),'승인');
+  cpms.set(no(39),'승인'); const moved = get(mech,39); mech.push({...moved, sheet:'D', v:[...moved.v.slice(0,6), '승인']});
+  add(54,'S');
+
+  const save = (name, sheets) => out.push({name, data: book(sheets)});
+  const three = rows => SHEETS.map(([k,n]) => [n, [COLS, ...rows.filter(x => x.sheet === k).sort((a,b) => a.no.localeCompare(b.no)).map(x => x.v)]]);
+  const table = (head, map) => [head, ...[...map].sort()];
+  save('지난주_취합본.xlsx', three(base));
+  save('시공팀_건축.xlsx', three(arch)); save('시공팀_전기.xlsx', three(elec)); save('시공팀_설비.xlsx', three(mech));
+  save('CPMS_목록.xlsx', [['CPMS', table(['관리번호','결재상태'], cpms)]]);
+  save('협의금액.xlsx', [['협의금액', table(['관리번호','금액'], agreed)]]);
+  return out;
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const btn = (textContent, onclick, className = '') => el('button', {textContent, onclick, className});
+const two = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`; };
+const bytes = url => Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
+const sleep = ms => new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : ms));
+const keepLocal = (k,v) => { try { localStorage.setItem(k,v); } catch {} };
+const getLocal = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const KINDS = [['base','지난주 취합본',/지난주|RFA_발주처보고용/],['team','시공팀 회신',/시공팀/],['cpms','CPMS 목록',/CPMS/i],['agreed','협의 금액',/협의/]];
+const kindName = k => KINDS.find(x => x[0] === k)[1];
+
+let model = null, files = [], history = [], current = null, tab = 'A', ink = 0, last = null, signedAt = '', logo = null, isDemo = false, busy = false, steps = null, typed = 0, editing = null;
+
+function toast(text){ const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(t.timer); t.timer = setTimeout(() => t.hidden = true, 2600); }
+
+/* ---------- 입력 ---------- */
+$('slots').append(...KINDS.map(([kind,label]) => {
+  const pick = el('input', {type:'file', accept:'.xlsx', multiple: kind === 'team', hidden:true});
+  pick.onchange = () => { addFiles(kind, [...pick.files]); pick.value = ''; };
+  const slot = el('div', {className:'slot'},
+    el('div', {className:'top'}, el('b',{textContent:label}),
+      el('label', {className:'btn small'}, '파일 선택', pick), btn('직접 입력', () => typeIn(kind), 'small')),
+    el('ul', {className:'files'}));
+  slot.dataset.kind = kind;
+  slot.ondragover = e => { e.preventDefault(); slot.classList.add('over'); };
+  slot.ondragleave = e => { if (!slot.contains(e.relatedTarget)) slot.classList.remove('over'); };
+  slot.ondrop = e => { e.preventDefault(); slot.classList.remove('over'); addFiles(kind, [...e.dataTransfer.files]); };
+  return slot;
+}));
+/* 칸 밖에 놓아도 브라우저가 파일을 열지 않게 한다 */
+window.ondragover = window.ondrop = e => e.preventDefault();
+
+function drawFiles(){
+  for (const slot of $('slots').children){
+    const mine = files.filter(f => f.kind === slot.dataset.kind);
+    slot.classList.toggle('filled', mine.length > 0);
+    slot.querySelector('ul').replaceChildren(...mine.map(f => {
+      const open = btn(f.name, () => edit(f), 'open'); open.title = '내용 보기·고치기';
+      const x = btn('×', () => { files.splice(files.indexOf(f),1); drawFiles(); }); x.ariaLabel = f.name + ' 빼기';
+      return el('li',{}, open, x);
+    }));
+  }
+  $('run').disabled = busy || !files.some(f => f.kind === 'team');
+}
+/* 올린 칸이 곧 파일 종류다. 시공팀만 여러 개를 받는다 */
+async function addFiles(kind, list){
+  list = list.filter(f => /\.xlsx$/i.test(f.name));
+  if (!list.length || busy) return;
+  if (isDemo){ files = []; isDemo = false; reset(); }
+  if (kind !== 'team'){ files = files.filter(f => f.kind !== kind); list = list.slice(0,1); }
+  for (const f of list){
+    const item = {name:f.name, kind, data:new Uint8Array(await f.arrayBuffer())};
+    const same = files.findIndex(x => x.kind === kind && x.name === f.name);
+    same < 0 ? files.push(item) : files[same] = item;
+  }
+  $('msg').textContent = '';
+  drawFiles();
+}
+const dirty = () => model && !isDemo && model.log.length + model.kept.size > 0;
+const discardOk = () => !dirty() || confirm('지금까지 고친 내용과 판단이 사라집니다. 계속할까요?');
+$('clear').onclick = () => { if (busy || !discardOk()) return; files = []; isDemo = false; reset(); drawFiles(); };
+
+/* ---------- 직접 입력·수정 ---------- */
+const isList = kind => kind === 'base' || kind === 'team';
+const columns = kind => isList(kind) ? ['시트', ...COLS] : ['관리번호', kind === 'cpms' ? '결재상태' : '금액'];
+
+/* 파일 내용을 표의 행으로 읽는다 */
+async function rowsOf(f){
+  const sheets = await readXlsx(f.data);
+  if (isList(f.kind)) return parseList(sheets, f.name).map(r => [r.sheet, ...r.v]);
+  return [...parseMap(sheets, f.kind === 'cpms' ? '상태' : '금액', f.name)];
+}
+function editorRow(values){
+  return el('tr',{}, ...columns(editing.kind).map((c,i) => {
+    let field;
+    if (c === '시트'){
+      field = el('select',{ariaLabel:c}, ...SHEETS.map(([k,n]) => el('option',{value:k, textContent:n})));
+      field.value = values[i] || 'A';
+    } else field = el('input',{value: values[i] ?? '', ariaLabel:c});
+    field.onpaste = e => paste(e, i);
+    return el('td',{}, field);
+  }), el('td',{}, btn('×', e => e.target.closest('tr').remove(), 'small')));
+}
+/* 엑셀에서 복사한 여러 칸을 누른 칸부터 채운다 */
+function paste(e, col){
+  const text = e.clipboardData.getData('text').replace(/\r/g,'').replace(/\n+$/,'');
+  if (!/[\t\n]/.test(text)) return;
+  e.preventDefault();
+  let tr = e.target.closest('tr');
+  for (const line of text.split('\n')){
+    if (!tr) $('ebody').append(tr = editorRow([]));
+    line.split('\t').forEach((v,k) => {
+      const field = tr.children[col+k]?.querySelector('input,select');
+      if (!field) return;
+      if (field.tagName === 'SELECT'){ const s = SHEETS.find(x => x[1] === v.trim() || x[0] === v.trim()); if (s) field.value = s[0]; }
+      else field.value = v.trim();
+    });
+    tr = tr.nextElementSibling;
+  }
+}
+function openEditor(f, rows){
+  editing = f;
+  $('etitle').textContent = `${kindName(f.kind)} · ${f.name}`;
+  $('ehead').replaceChildren(...[...columns(f.kind), ''].map(t => el('th',{textContent:t})));
+  $('ebody').replaceChildren(...rows.map(editorRow));
+  $('editor').showModal();
+}
+async function edit(f){
+  if (busy) return;
+  try { openEditor(f, await rowsOf(f)); } catch (e) { $('msg').textContent = e.message; }
+}
+async function typeIn(kind){
+  if (busy) return;
+  const same = files.find(f => f.kind === kind);
+  if (kind !== 'team' && same) return edit(same);
+  const f = {kind, name: kind === 'team' ? `직접입력_회신${++typed}.xlsx` : `직접입력_${kindName(kind).replace(/ /g,'')}.xlsx`, data:null};
+  /* 시공팀은 지난주 전체에 고쳐서 회신하므로, 지난주 내용을 미리 채운다 */
+  const base = kind === 'team' && files.find(x => x.kind === 'base');
+  let rows = [[],[],[]];
+  try { if (base) rows = await rowsOf({...base, kind:'team'}); } catch (e) { $('msg').textContent = e.message; }
+  openEditor(f, rows);
+}
+$('eadd').onclick = () => { const tr = editorRow([]); $('ebody').append(tr); tr.scrollIntoView(); tr.querySelector('input').focus(); };
+$('ecancel').onclick = () => $('editor').close();
+$('esave').onclick = () => {
+  const kind = editing.kind, first = isList(kind) ? 1 : 0;
+  const rows = [...$('ebody').children].map(tr => [...tr.querySelectorAll('input,select')].map(x => x.value.trim()))
+    .filter(r => r.slice(first).some(v => v !== ''));
+  if (!rows.length) return toast('입력한 내용이 없습니다.');
+  if (!discardOk()) return;
+  const sheets = isList(kind)
+    ? SHEETS.map(([k,n]) => [n, [COLS, ...rows.filter(r => r[0] === k).map(r => r.slice(1).map((v,i) => i === 4 ? toAmount(v) : i === 5 ? toDate(v) : v))]])
+    : [[kindName(kind), [columns(kind), ...rows.map(r => kind === 'agreed' ? [r[0], toAmount(r[1])] : r)]]];
+  editing.data = book(sheets);
+  /* 고친 파일은 원본이 아니므로 이름을 바꿔 원본위치에 드러나게 한다 */
+  if (files.includes(editing) && !/직접입력|화면수정/.test(editing.name)) editing.name = editing.name.replace(/\.xlsx$/i, '(화면수정).xlsx');
+  if (!files.includes(editing)) files.push(editing);
+  $('editor').close(); reset(); drawFiles(); toast('저장했습니다. 취합하기를 누르세요.');
+};
+
+/* ---------- 실행 ---------- */
+function reset(){
+  model = null; history = []; current = null; steps = null; clearSign(); $('ab').checked = false; $('msg').textContent = '';
+  render();
+}
+async function start(){
+  reset(); busy = true; drawFiles(); $('demo').disabled = true;
+  try {
+    const by = k => files.filter(f => f.kind === k);
+    const result = await run({base: by('base')[0] || null, teams: by('team'), cpms: by('cpms')[0] || null, agreed: by('agreed')[0] || null});
+    const found = check(result), n = (...types) => found.filter(i => types.includes(i.type)).length;
+    const fresh = result.rows.filter(o => !o.olds.length).length;
+    const edited = result.rows.filter(o => o.olds.length && COLS.some((c,i) => isChanged(result,o,i))).length;
+    steps = [
+      ['파일 읽기', `파일 ${files.length}개`],
+      ['지난주와 비교', result.hasBase ? `신규 ${fresh} · 변경 ${edited} · 삭제 ${n('건 삭제')}` : '지난주 파일 없음'],
+      ['값 검사', `${n('빈칸','시트 중복','A시트 사유 확인','현장 표기','날짜 형식','금액 형식','수정 충돌')}건 발견`],
+      ['CPMS 대조', result.cpms ? `${n('목록 누락','승인 불일치','CPMS에 없음')}건 발견` : '파일 없음'],
+      ['협의 금액 대조', result.agreed ? `${n('금액 불일치','협의 금액 없음')}건 발견` : '파일 없음']]
+      .map(([label,text]) => ({label, text, state:''}));
+    for (const s of steps){
+      s.state = 'run'; drawReview([]);
+      await sleep(isDemo ? 600 : 150);
+      s.state = 'done';
+    }
+    drawReview([]); await sleep(isDemo ? 700 : 0);
+    model = result;
+  } catch (e) { $('msg').textContent = e.message; }
+  steps = null; busy = false; $('demo').disabled = false; drawFiles(); render();
+}
+$('run').onclick = () => { if (discardOk()) start(); };
+$('demo').onclick = async () => {
+  if (!discardOk()) return;
+  files = demoFiles().map(f => ({...f, kind: KINDS.find(k => k[2].test(f.name))[0]}));
+  isDemo = true; drawFiles(); await start();
+};
+
+/* ---------- 되돌리기 ---------- */
+/* 결과를 바꾸는 일은 모두 이 함수를 거친다 */
+function act(fn, message){
+  const rows = model.rows.map(o => [o, {sheet:o.sheet, v:[...o.v], skip:new Set(o.skip)}]);
+  const before = {rows, kept:new Set(model.kept), log:[...model.log], ab:$('ab').checked};
+  const layout = () => model.rows.map(o => o.id + o.sheet).join(), was = layout();
+  fn();
+  history.push(before);
+  if (layout() !== was) $('ab').checked = false;   /* 분류가 바뀌면 A/B를 다시 확인 */
+  clearSign(); render(); if ($('table').open) drawTable();
+  if (message) toast(message);
+}
+$('undo').onclick = () => {
+  const s = history.pop(); if (!s) return;
+  model.rows = s.rows.map(([o,state]) => Object.assign(o, state));
+  model.kept = s.kept; model.log = s.log; $('ab').checked = s.ab;
+  clearSign(); render(); toast('되돌렸습니다.');
+};
+
+/* ---------- 화면 ---------- */
+const openIssues = () => model ? check(model).filter(i => !model.kept.has(i.key)) : [];
+function render(){
+  const issues = model ? check(model) : [];
+  $('undo').hidden = !history.length; $('ab').disabled = !model;
+  drawSummary(); drawReview(issues); ready();
+}
+function drawSummary(){
+  const box = $('summary');
+  if (!model){ box.className = 'empty'; box.textContent = '취합하면 결과가 표시됩니다.'; return; }
+  box.className = '';
+  const open = openIssues();
+  const stat = (n, label, className = '') => el('div',{className}, el('b',{textContent:n}), el('span',{textContent:label}));
+  const total = model.rows.reduce((a,o) => a + (typeof o.v[4] === 'number' ? o.v[4] : 0), 0);
+  const skipped = [!model.hasBase && '지난주 비교', !model.cpms && 'CPMS 대조', !model.agreed && '협의 금액 대조'].filter(Boolean);
+  box.replaceChildren(
+    el('p',{className:'hint skipped', hidden: !skipped.length, textContent:`파일이 없어 생략한 검사: ${skipped.join(', ')}`}),
+    el('div',{className:'stats'},
+      stat(model.rows.length, '전체'),
+      stat(model.rows.filter(o => COLS.some((c,i) => isChanged(model,o,i))).length, '바뀜'),
+      stat(open.filter(i => i.level === '오류').length, '오류', 'err'),
+      stat(open.filter(i => i.level !== '오류').length, '확인', 'chk')),
+    el('p',{className:'hint', textContent:`금액 합계 ${total.toLocaleString('ko-KR')}원 (VAT 미포함)`}),
+    btn('전체 목록 보기', () => openTable(), 'big'));
+}
+
+/* 원본별 값을 모아, 같은 값끼리 묶는다 */
+function candidates(i){
+  const o = i.row, c = i.col, groups = new Map();
+  if (!o || !c || i.type === 'A시트 사유 확인') return [];
+  const add = (v, from) => { if (v === '' || v === undefined) return; const g = groups.get(String(v)) || {v, from:[]}; if (!g.from.includes(from)) g.from.push(from); groups.set(String(v), g); };
+  const pick = rows => rows.filter(r => r.v[0] === o.v[0]).sort((a,b) => (b.sheet === o.sheet) - (a.sheet === o.sheet))[0];
+  const {base, teams} = model.sources;
+  const old = base && pick(base); if (old) add(old.v[c], '지난주');
+  for (const t of teams){ const r = pick(t.rows); if (r) add(r.v[c], t.name.replace(/\.xlsx$/i,'')); }
+  if (c === 4 && model.agreed?.has(o.v[0])) add(model.agreed.get(o.v[0]), '협의 금액');
+  if (c === 6 && model.cpms?.has(o.v[0])) add(model.cpms.get(o.v[0]) === '승인' ? '승인' : '미승인', `CPMS(${model.cpms.get(o.v[0])})`);
+  return [...groups.values()];
+}
+/* 처리한 뒤 다음 미확인 건으로 넘어간다 */
+function resolve(i, fn, message){
+  const order = check(model).map(x => x.key), at = order.indexOf(i.key);
+  act(fn, message);
+  const open = openIssues();
+  current = (open.find(x => order.indexOf(x.key) > at) || open[0] || {}).key || i.key;
+  drawReview(check(model));
+}
+function drawReview(issues){
+  const card = $('card'), open = issues.filter(i => !model?.kept.has(i.key)).length;
+  $('progress').textContent = model ? `남은 ${open}건` : '';
+  if (!model){
+    $('chips').replaceChildren();
+    card.className = steps ? '' : 'empty';
+    if (steps) card.replaceChildren(el('ul',{className:'steps'}, ...steps.map(s => el('li',{className:s.state}, el('b',{textContent:s.label}), el('span',{textContent: s.state === 'done' ? s.text : s.state ? '처리 중…' : ''})))));
+    else card.innerHTML = '<b>▶ 예시 데이터로 시연</b>을 누르거나,<br>왼쪽에 데이터를 넣고 <b>취합하기</b>를 누르세요.';
+    return;
+  }
+  const i = issues.find(x => x.key === current) || issues.find(x => !model.kept.has(x.key)) || issues[0];
+  current = i ? i.key : null;
+  $('chips').replaceChildren(...issues.map(x => {
+    const done = model.kept.has(x.key);
+    const b = btn(`${done ? '✓ ' : ''}${(x.no || '번호 없음').replace('RFA-','')}`, () => { current = x.key; drawReview(issues); },
+      `chip ${done ? 'done' : x.level === '오류' ? 'err' : 'chk'}${x.key === current ? ' on' : ''}`);
+    b.title = x.type;
+    return b;
+  }));
+  if (!i){ card.className = 'empty'; card.textContent = '✓ 확인할 항목이 없습니다. 오른쪽에서 승인하세요.'; return; }
+  card.className = '';
+  const o = i.row, key = i.key, kept = model.kept.has(key);
+  const parts = [
+    el('span',{className:`tag ${i.level === '오류' ? 'err' : 'chk'}`, textContent:i.level}),
+    el('div',{className:'headline', textContent:`${i.no || '(번호 없음)'} · ${i.type}`})];
+  if (o) parts.push(el('p',{className:'where', textContent:`${sheetName(o.sheet)} · ${fmt(o.v[1],1)} · ${fmt(o.v[2],2)}`}));
+  parts.push(el('p',{className:'why', textContent:i.text}));
+
+  const choice = (label, fn, primary) => btn(label, fn, 'choice' + (primary ? ' primary' : ''));
+  if (i.type === '건 삭제') parts.push(choice('삭제를 반영한다 (행 삭제)', () => resolve(i, () => removeRow(model,o), '행을 삭제했습니다.')));
+  else if (i.type === '시트 중복') for (const r of model.rows.filter(r => r.v[0] === i.no))
+    parts.push(choice(`${sheetName(r.sheet)} 행 삭제`, () => resolve(i, () => removeRow(model,r), '중복 행을 삭제했습니다.')));
+  else if (i.type === '목록 누락') for (const [k,n] of SHEETS)
+    parts.push(choice(`${n}에 행 추가`, () => { let row; resolve(i, () => row = insertRow(model,k,i.no), '행을 추가했습니다. 빈칸을 채워 주세요.'); openTable(row, 1); }));
+  else {
+    if (i.type === '승인 불일치' && o.sheet === 'S' && model.cpms.get(i.no) === '승인')
+      parts.push(choice('전자승인 완료로 이동하고 승인 처리', () => resolve(i, () => { moveRow(model,o,'D'); editCell(model,o,6,'승인'); }, '이동했습니다.'), true));
+    const choose = v => resolve(i, () => { editCell(model,o,i.col,v); if (i.type === '수정 충돌') model.kept.add(key); }, `${COLS[i.col]} 값을 정했습니다.`);
+    for (const g of candidates(i)){
+      const same = String(o.v[i.col]) === String(g.v);
+      const b = choice('', () => choose(String(g.v)));
+      b.append(el('b',{textContent:fmt(g.v,i.col)}), el('small',{textContent:g.from.join(' · ') + (same ? ' · 현재 값' : '')}));
+      if (same) b.classList.add('current');
+      parts.push(b);
+    }
+    if (o && i.col){
+      const input = el('input',{placeholder:`${COLS[i.col]} 직접 입력`, ariaLabel:'직접 입력'});
+      const apply = () => { if (input.value.trim()) choose(input.value); };
+      input.onkeydown = e => { if (e.key === 'Enter') apply(); };
+      parts.push(el('div',{className:'manual'}, input, btn('적용', apply)));
+    }
+  }
+  parts.push(btn(kept ? '판단 취소' : '그대로 두기', () => kept ? act(() => model.kept.delete(key), '판단을 취소했습니다.') : resolve(i, () => model.kept.add(key), '그대로 두었습니다.'), kept ? '' : 'primary'));
+  card.replaceChildren(...parts);
+}
+
+/* ---------- 전체 목록 ---------- */
+function drawTable(){
+  const issues = check(model);
+  $('tabs').replaceChildren(...SHEETS.map(([k,n]) =>
+    btn(`${n} (${model.rows.filter(o => o.sheet === k).length})`, () => { tab = k; drawTable(); }, k === tab ? 'on' : '')));
+  $('head').replaceChildren(...[...COLS,'시트',''].map(t => el('th',{textContent:t})));
+  $('grid').replaceChildren(...model.rows.filter(o => o.sheet === tab).map(o => {
+    const tds = o.v.map((v,i) => {
+      const hit = issues.filter(x => x.row === o && !model.kept.has(x.key) && (x.col === i || x.col === null));
+      const fill = hit.some(x => x.level === '오류') ? 'err' : hit.length ? 'chk' : isChanged(model,o,i) ? 'chg' : '';
+      const input = el('input',{value: i === 4 && typeof v === 'number' ? v.toLocaleString('ko-KR') : v, ariaLabel:`${o.v[0]} ${COLS[i]}`, title: hit.map(x => `[${x.type}] ${x.text}`).join('\n')});
+      input.dataset.row = o.id; input.dataset.col = i;
+      input.onchange = () => {
+        const next = i === 4 ? toAmount(input.value) : i === 5 ? toDate(input.value) : clean(input.value);
+        if (next !== o.v[i]) act(() => editCell(model,o,i,input.value));
+      };
+      return el('td',{className:fill}, input);
+    });
+    const mv = el('select',{ariaLabel:`${o.v[0]} 시트`}, ...SHEETS.map(([k,n]) => el('option',{value:k, textContent:n})));
+    mv.value = o.sheet; mv.onchange = () => act(() => moveRow(model,o,mv.value), '시트를 옮겼습니다.');
+    return el('tr',{}, ...tds, el('td',{}, mv), el('td',{}, btn('삭제', () => act(() => removeRow(model,o), '삭제했습니다. 되돌리기로 복구할 수 있습니다.'), 'small')));
+  }));
+}
+function openTable(row, col){
+  if (row) tab = row.sheet;
+  drawTable(); if (!$('table').open) $('table').showModal();
+  const t = row && $('grid').querySelector(`input[data-row="${row.id}"][data-col="${col}"]`);
+  if (t){ t.focus(); t.scrollIntoView({block:'center'}); }
+}
+$('closeTable').onclick = () => $('table').close();
+$('add').onclick = () => { let row; act(() => row = insertRow(model,tab,'')); openTable(row, 0); };
+
+/* ---------- 사람 확인·승인 ---------- */
+const filled = () => $('org').value.trim() && $('name').value.trim();
+function ready(){
+  const open = openIssues().length, ab = !!model && $('ab').checked, signed = ink >= 60;
+  $('state').textContent = !model ? '취합 후 승인할 수 있습니다.' : open ? `③에서 ${open}건을 먼저 처리하세요.` : !ab ? 'A/B 분류 확인에 체크하세요.' : !filled() ? '소속과 성명을 입력하세요.' : !signed ? '서명란에 마우스로 서명하세요.' : '✓ 승인 완료. 보고용을 저장할 수 있습니다.';
+  $('report').disabled = !(model && !open && ab && filled() && signed);
+}
+const pad = $('pad'), pen = pad.getContext('2d');
+const point = e => { const r = pad.getBoundingClientRect(); return [(e.clientX-r.left)*pad.width/r.width, (e.clientY-r.top)*pad.height/r.height]; };
+function clearSign(){ pen.clearRect(0,0,pad.width,pad.height); ink = 0; last = null; signedAt = ''; }
+pad.onpointerdown = e => {
+  if (!model || openIssues().length || !$('ab').checked || !filled()) return toast($('state').textContent);
+  last = point(e); try { pad.setPointerCapture(e.pointerId); } catch {}
+};
+pad.onpointermove = e => {
+  if (!last) return;
+  const p = point(e);
+  pen.lineWidth = 4; pen.lineCap = pen.lineJoin = 'round'; pen.strokeStyle = '#10214b';
+  pen.beginPath(); pen.moveTo(...last); pen.lineTo(...p); pen.stroke();
+  ink += Math.hypot(p[0]-last[0], p[1]-last[1]); last = p;
+};
+pad.onpointerup = pad.onpointercancel = () => { if (last){ const d = new Date(); signedAt = `${two(d.getHours())}:${two(d.getMinutes())}`; } last = null; ready(); };
+$('erase').onclick = () => { clearSign(); ready(); };
+$('ab').onchange = () => { clearSign(); ready(); };
+for (const id of ['org','name','role']){
+  $(id).value = getLocal('rfa.'+id);
+  $(id).oninput = () => { keepLocal('rfa.'+id, $(id).value); clearSign(); ready(); };
+}
+
+/* ---------- 저장 ---------- */
+function proof(){
+  if ($('report').disabled) return null;
+  return {signature: bytes(pad.toDataURL('image/png')), logo, detail: $('detail').checked,
+    info: {org:$('org').value.trim(), name:$('name').value.trim(), role:$('role').value.trim(), ab:$('ab').checked,
+      when:`${today()} ${signedAt}`}};
+}
+function download(kind, options){
+  const a = el('a',{href: URL.createObjectURL(new Blob([writeXlsx(model, options)], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})), download:`RFA_${kind}${isDemo ? '_시연' : ''}_${today()}.xlsx`});
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('work').onclick = () => download('취합용_초안', {});
+$('report').onclick = () => { const p = proof(); if (p) download('발주처보고용', {report:true, ...p}); };
+window.onbeforeunload = e => { if (dirty()) e.preventDefault(); };
+
+/* ---------- 로고: 상단 로고를 누르면 공식 파일로 바꾼다 ---------- */
+function showLogo(url){
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'), k = Math.min(1, 600/(img.width||600));
+    c.width = Math.round((img.width||600)*k); c.height = Math.round((img.height||150)*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const png = c.toDataURL('image/png');
+    logo = {data: bytes(png), width:c.width, height:c.height};
+    $('logo').src = png; $('logo').hidden = false; $('wordmark').style.display = 'none';
+    keepLocal('rfa.logo', png);
+  };
+  img.src = url;
+}
+$('brand').onclick = () => $('logofile').click();
+$('logofile').onchange = () => { const f = $('logofile').files[0]; if (!f) return; const r = new FileReader(); r.onload = () => showLogo(r.result); r.readAsDataURL(f); };
+if (getLocal('rfa.logo')) showLogo(getLocal('rfa.logo'));
+drawFiles(); render();
+</script>
+</body>
+</html>
