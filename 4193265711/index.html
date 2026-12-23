@@ -93,8 +93,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding-bottom:24px}
 <h2><b>4</b> 검토 결과</h2>
 <p id="randNote"></p>
 <div id="counts"></div>
-<p><small>이 결과는 <b>초안</b>입니다. 검토 담당(공무)이 확인한 뒤 최종 승인(실무자(프로))을 받아야 합니다. 검토기는 승인하거나 업체에 보내지 않습니다.</small></p>
-<p><button class="main" id="dlMarked">AI검토 열이 추가된 정산내역서 (초안)</button><button class="main" id="dlDetail">상세내용 파일 (이상·확인필요 + 수정내역, 초안)</button></p>
+<p><button class="main" id="dlMarked">AI검토 열이 추가된 정산내역서</button><button class="main" id="dlDetail">상세내용 파일 (이상·확인필요 + 수정내역)</button></p>
 <div class="scroll"><table id="preview"></table></div>
 </section>
 </main>
@@ -302,7 +301,7 @@ function records(kind){
 }
 
 function judge(row, master, opt){
-  const type = workType(row.name), res = {...row, type, status:"정상", notes:[], fixes:[], expected:"", formula:"", basis:"", rateBasis:""};
+  const type = workType(row.name), res = {...row, type, status:"정상", notes:[], fixes:[], expected:"", formula:"", basis:""};
   const issue = (status,note) => { res.notes.push(note); if(status==="이상"||res.status==="정상") res.status=status; };
   const fix = (field,label,after,why) => res.fixes.push({field,label,before:row[field],after,why});
 
@@ -324,7 +323,7 @@ function judge(row, master, opt){
     issue("확인필요","마스터에 같은 품명·규격이 서로 다른 값으로 여러 번 있음"); return res;
   }
   const m = hits[0];
-  res.basis = `${state.master.fileName} / ${state.master.book.sheets[state.master.sheet].name} 시트 / ${m.row}행 (원공률 ${m.rate}, 비고 ${m.note||"없음"})`;
+  res.basis = `${m.name} / ${m.spec} / ${m.unit} / ${m.rate} / ${m.note||"(비고 없음)"}`;
 
   /* 입력 오류 수정: 원본은 그대로 두고 사본에만 반영 */
   if(clean(m.unit)!==clean(row.unit)){
@@ -344,7 +343,6 @@ function judge(row, master, opt){
   const group = ratesFor(m.name, opt);
   if((type==="철거"||type==="재사용철거") && !group){ issue("확인필요","비율표에 없는 품목: 철거율을 알 수 없음"); return res; }
   if((type==="철거" && !isFinite(group.demo)) || (type==="재사용철거" && !isFinite(group.reuse))){ issue("확인필요",`비율표에 ${type}율이 비어 있음`); return res; }
-  if(type==="철거"||type==="재사용철거") res.rateBasis = `품셈_철거비율_확인.md / ${group.src||"화면 비율표"} (${type}율 ${fmt((type==="철거"?group.demo:group.reuse)*100)}%)`;
   const h = type==="철거" ? [] : list;           // 철거는 할증 전 원공률 기준
   const factor = h.reduce((a,x)=>a*(1+x.rate),1);
   const rate = type==="철거" ? group.demo : type==="재사용철거" ? group.reuse : 1;
@@ -374,7 +372,7 @@ function review(){
   for(const kind of ["master","submit"])
     for(const [key,title] of FIELDS[kind])
       if(!OPTIONAL.includes(key) && !state[kind].map[key]) throw new Error((kind==="master"?"마스터파일":"정산내역서")+`의 '${title}' 열을 골라 주세요.`);
-  const groups = [1,2,3,4,5].map(i=>({keys:$("k"+i).value.split(",").map(clean).filter(Boolean), demo:num($("d"+i).value)/100, reuse:num($("r"+i).value)/100, src:$("k"+i).closest("tr").cells[3].textContent.trim()}));
+  const groups = [1,2,3,4,5].map(i=>({keys:$("k"+i).value.split(",").map(clean).filter(Boolean), demo:num($("d"+i).value)/100, reuse:num($("r"+i).value)/100}));
   const opt = {groups};
   const master = records("master"), rows = records("submit");
   if(!master.length || !rows.length) throw new Error("읽은 품목이 없습니다. 시트와 제목 행 번호를 확인해 주세요.");
@@ -482,12 +480,12 @@ function markedBook(results){
 function detailBook(results){
   const list = results.filter(r=>r.status!=="정상");
   const n = v => isFinite(num(v)) ? num(v) : v;
-  const rows = [["원본 행번호","판정","품명","규격","단위","구분","제출 공률","검토 공률","계산식","마스터 원본 위치","비율·품셈 원본 위치","틀린 내용 / 확인할 내용","2차 점검 결과"],
-    ...list.map(r=>[r.row,r.status,r.name,r.spec,r.unit,r.type,n(r.rate),n(r.expected),r.formula,r.basis,r.rateBasis||"해당 없음",r.notes.join("\n"),""])];
+  const rows = [["원본 행번호","판정","품명","규격","단위","구분","제출 공률","검토 공률","계산식","마스터 근거","품셈 근거","틀린 내용 / 확인할 내용","2차 점검 결과"],
+    ...list.map(r=>[r.row,r.status,r.name,r.spec,r.unit,r.type,n(r.rate),n(r.expected),r.formula,r.basis,"미지원",r.notes.join("\n"),""])];
   const fixes = [["원본 행번호","항목","수정 전","수정 후","사유"],
     ...results.flatMap(r=>r.fixes.map(f=>[r.row,f.label,f.before,f.after,f.why]))];
   return newBook([
-    {name:"상세내용", rows, widths:[11,10,32,12,7,12,11,11,40,50,44,50,20], styleOf:i=>list[i-1].status==="이상"?2:3},
+    {name:"상세내용", rows, widths:[11,10,32,12,7,12,11,11,40,44,10,50,20], styleOf:i=>list[i-1].status==="이상"?2:3},
     {name:"수정내역", rows:fixes, widths:[11,10,32,32,20]}]);
 }
 
@@ -574,8 +572,8 @@ $("run").onclick = () => {
 };
 // 기준이나 열을 바꾸면 이전 결과를 내려받지 못하게 숨긴다
 document.addEventListener("change", e => { if(!e.target.matches("input[type=file]")) $("result").hidden=true; });
-$("dlMarked").onclick = () => { try{ save(markedBook(last.results), last.base+"_AI검토_초안.xlsx"); }catch(e){ $("error").textContent=e.message; } };
-$("dlDetail").onclick = () => save(detailBook(last.results), "(ai검토)"+last.base+"_상세내용_초안.xlsx");
+$("dlMarked").onclick = () => { try{ save(markedBook(last.results), last.base+"_AI검토.xlsx"); }catch(e){ $("error").textContent=e.message; } };
+$("dlDetail").onclick = () => save(detailBook(last.results), "(ai검토)"+last.base+"_상세내용.xlsx");
 </script>
 </body>
 </html>
