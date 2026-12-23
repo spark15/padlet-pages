@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>민원 사실확인·대응보고 도우미</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Malgun Gothic",sans-serif;background:#f2f4f7;color:#1d2733}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#1f3a5f;color:#fff}
+h1{font-size:17px;margin:0;margin-right:auto}
+h2{font-size:15px;margin:0 0 10px}
+main{display:grid;grid-template-columns:300px 1fr;gap:12px;padding:12px;max-width:1300px;margin:auto}
+section{background:#fff;border:1px solid #d5dbe3;border-radius:8px;padding:14px;min-width:0}
+.wide{grid-column:1/-1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;margin-bottom:8px;font-weight:bold}
+label.inline{display:inline;font-weight:normal;margin-right:12px}
+input,select,textarea{width:100%;font:inherit;padding:6px;border:1px solid #b9c2cf;border-radius:5px;background:#fff;color:inherit}
+input[type=checkbox]{width:auto}
+textarea{resize:vertical;min-height:58px}
+button,select.top{font:inherit;padding:6px 12px;border:1px solid #9aa7b8;border-radius:5px;background:#fff;color:#1d2733;cursor:pointer;width:auto}
+button.main{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
+table{width:100%;border-collapse:collapse}
+th,td{border-bottom:1px solid #e1e6ed;padding:5px;text-align:left;vertical-align:middle}
+tr.miss td{background:#fdecec}
+.st{white-space:nowrap;font-weight:bold;color:#1d7a46}
+tr.miss .st{color:#c0262d}
+#dday{font-weight:bold;margin-bottom:8px}
+.late{color:#c0262d}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.note{color:#5b6777;font-size:12.5px}
+dialog{width:min(820px,94vw);border:1px solid #9aa7b8;border-radius:8px;padding:14px}
+dialog textarea{height:62vh}
+@media(max-width:800px){main,.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>민원 사실확인·대응보고 도우미</h1>
+  <select class="top" id="sample" aria-label="가짜 사례 불러오기">
+    <option value="">가짜 사례 불러오기</option>
+    <option value="0">사례 1 · 새벽 소음</option>
+    <option value="1">사례 2 · 보도 파손</option>
+    <option value="2">사례 3 · 비산먼지</option>
+  </select>
+  <button id="new">새 건</button>
+  <button id="load">불러오기</button>
+  <button id="save">저장</button>
+  <button id="link">샘플_입력 연결</button>
+  <span id="xstat" role="status">엑셀 자동 저장: 연결 안 됨</span>
+  <input type="file" id="file" accept=".json" hidden>
+</header>
+
+<main>
+<section>
+  <h2>① 접수 정보</h2>
+  <label>제목<input id="title"></label>
+  <label>발신기관<input id="sender"></label>
+  <label>접수일<input type="date" id="received"></label>
+  <label>회신기한<input type="date" id="due"></label>
+  <div id="dday"></div>
+  <div style="margin-bottom:8px"><b>요청</b><br>
+    <label class="inline"><input type="checkbox" id="askCheck"> 확인</label>
+    <label class="inline"><input type="checkbox" id="askSolve"> 해결</label>
+  </div>
+  <label>민원 내용<textarea id="body"></textarea></label>
+  <div id="guess" class="note"></div>
+</section>
+
+<section>
+  <h2>② 확인할 사실</h2>
+  <table>
+    <thead><tr><th style="width:24%">항목</th><th>내용</th><th style="width:100px">근거</th><th style="width:64px">상태</th><th style="width:34px"></th></tr></thead>
+    <tbody id="facts"></tbody>
+  </table>
+  <div class="row">
+    <button id="add">+ 항목 추가</button>
+    <button id="ask" class="main">현장 확인요청 문구 만들기</button>
+  </div>
+  <p class="note">내용이 비어 있거나 근거가 '없음'이면 미확인으로 표시됩니다.</p>
+</section>
+
+<section class="wide">
+  <h2>③ 담당자 검토방향</h2>
+  <label>사실 확인 후, 어떤 방향으로 검토할지 적어 주세요
+    <textarea id="direction" rows="4" placeholder="예) 작업시간 조정은 수용, 방음판은 공사팀 협의 후 결정. 보상 요구에는 확답하지 않음"></textarea></label>
+  <p class="note">적은 내용은 검토의견과 보고서에 그대로 실립니다. 회신 공문에는 들어가지 않습니다. 법령과 대응방안 자동 작성은 이 글의 뜻을 해석하지 않으므로, 방향에 맞게 아래에서 고쳐 주세요.</p>
+</section>
+
+<section class="wide">
+  <h2>④ 법적 검토</h2>
+  <div class="row" style="margin:0 0 10px">
+    <button id="auto" class="main">검토의견 자동 작성</button>
+    <span class="note">민원 내용과 확인된 사실로 초안을 씁니다. 법령 원문과 적용 여부는 담당자가 확인해야 합니다.</span>
+  </div>
+  <label>관련 법령<textarea id="law" rows="4"></textarea></label>
+  <label>검토의견<textarea id="opinion" rows="16"></textarea></label>
+  <label>확인자<input id="checker" style="max-width:280px"></label>
+</section>
+
+<section class="wide">
+  <h2>⑤ 대응방안</h2>
+  <div class="row" style="margin:0 0 10px">
+    <button id="plan" class="main">대응방안 자동 작성</button>
+    <span class="note">민원 내용에 맞춘 검토안입니다. 시행 가능 여부를 확인하고 고친 뒤 쓰세요.</span>
+  </div>
+  <div class="two">
+    <label>현장에서 시행 (법적으로 가능한 조치)<textarea id="site"></textarea></label>
+    <label>관공서에 요청 (현장에서 할 수 없는 것)<textarea id="office"></textarea></label>
+  </div>
+  <label>유관부서 협의 내용<textarea id="consult"></textarea></label>
+  <div class="row">
+    <button id="report" class="main">보고서 초안 만들기</button>
+    <span class="note">이 파일은 외부와 통신하지 않습니다. 창을 닫기 전에 [저장]을 누르세요.</span>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle"></h2>
+  <textarea id="out"></textarea>
+  <div class="row"><button id="copy" class="main">복사</button><button id="close">닫기</button><span id="msg" class="note"></span></div>
+</dialog>
+
+<script id="xlsx">
+"use strict";
+// 외부 라이브러리 없이 xlsx(압축 파일)의 '입력' 시트에 한 줄을 쓴다. 다른 시트는 압축된 그대로 옮긴다.
+const XLSX_HEAD = ["건번호","발신기관","접수일","회신기한","분야","요청","민원 내용","언제","어디서","작업·장비","근거","이미 한 조치"];
+const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+
+function crc32(bytes) {
+  let c = ~0;
+  for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }
+  return ~c >>> 0;
+}
+
+function unzip(buf) {
+  const v = new DataView(buf), dec = new TextDecoder();
+  let end = buf.byteLength - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("엑셀 파일이 아닙니다.");
+  let p = v.getUint32(end + 16, true);
+  return Array.from({length: v.getUint16(end + 10, true)}, () => {
+    const nameLen = v.getUint16(p + 28, true), local = v.getUint32(p + 42, true), csize = v.getUint32(p + 20, true);
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const e = {name: dec.decode(new Uint8Array(buf, p + 46, nameLen)), method: v.getUint16(p + 10, true),
+               crc: v.getUint32(p + 16, true), size: v.getUint32(p + 24, true), data: new Uint8Array(buf, start, csize)};
+    p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    return e;
+  });
+}
+
+async function entryText(e) {
+  if (!e) return "";
+  if (e.method === 0) return new TextDecoder().decode(e.data);
+  const stream = new Blob([e.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Response(stream).text();
+}
+
+function zip(entries) {
+  const enc = new TextEncoder(), parts = [], dir = [];
+  let offset = 0;
+  const header = (size, fields) => {
+    const b = new Uint8Array(size), v = new DataView(b.buffer);
+    fields.forEach(([at, bytes, value]) => bytes === 2 ? v.setUint16(at, value, true) : v.setUint32(at, value, true));
+    return b;
+  };
+  for (const e of entries) {
+    const name = enc.encode(e.name);
+    const common = at => [[at, 2, 20], [at+2, 2, 0x800], [at+4, 2, e.method], [at+6, 4, 0x00210000],
+                          [at+10, 4, e.crc], [at+14, 4, e.data.length], [at+18, 4, e.size], [at+22, 2, name.length]];
+    parts.push(header(30, [[0, 4, 0x04034b50], ...common(4)]), name, e.data);
+    dir.push(header(46, [[0, 4, 0x02014b50], [4, 2, 20], ...common(6), [42, 4, offset]]), name);
+    offset += 30 + name.length + e.data.length;
+  }
+  const dirSize = dir.reduce((n, b) => n + b.length, 0);
+  const end = header(22, [[0, 4, 0x06054b50], [8, 2, entries.length], [10, 2, entries.length], [12, 4, dirSize], [16, 4, offset]]);
+  return new Blob([...parts, ...dir, end]);
+}
+
+const parseXml = text => new DOMParser().parseFromString(text, "application/xml");
+const tags = (node, name) => [...node.getElementsByTagNameNS(NS, name)];
+const colOf = ref => ref.replace(/\d+/g, "");
+
+// values: 건번호를 뺀 11칸. canReplace(id, 현재 행)가 참이면 그 행을 고치고, 아니면 새 줄을 붙인다.
+async function writeRow(buf, values, id, canReplace) {
+  const entries = unzip(buf);
+  const find = name => entries.find(e => e.name === name);
+  const book = parseXml(await entryText(find("xl/workbook.xml")));
+  const sheet = tags(book, "sheet").find(s => s.getAttribute("name") === "입력");
+  if (!sheet) throw new Error("'입력' 시트가 없습니다.");
+  const rid = sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+  const rels = parseXml(await entryText(find("xl/_rels/workbook.xml.rels")));
+  const target = [...rels.getElementsByTagName("Relationship")].find(r => r.getAttribute("Id") === rid).getAttribute("Target");
+  const entry = find(target.startsWith("/") ? target.slice(1) : "xl/" + target);
+  const shared = tags(parseXml(await entryText(find("xl/sharedStrings.xml")) || `<sst xmlns="${NS}"/>`), "si")
+    .map(si => tags(si, "t").filter(t => t.parentNode.localName !== "rPh").map(t => t.textContent).join(""));
+  const xml = parseXml(await entryText(entry));
+  const data = tags(xml, "sheetData")[0];
+  const read = row => {
+    const out = {};
+    tags(row, "c").forEach(c => {
+      const v = tags(c, "v")[0]?.textContent ?? "";
+      out[colOf(c.getAttribute("r"))] = c.getAttribute("t") === "s" ? shared[v]
+        : c.getAttribute("t") === "inlineStr" ? tags(c, "t").map(t => t.textContent).join("") : v;
+    });
+    return XLSX_HEAD.map((_, i) => out[String.fromCharCode(65 + i)] ?? "");
+  };
+  const rows = tags(data, "row").map(el => ({el, n: Number(el.getAttribute("r")), cells: read(el)}));
+  const head = rows.find(r => r.n === 1);
+  if (!head || head.cells.join("|") !== XLSX_HEAD.join("|"))
+    throw new Error("'입력' 시트의 첫 줄(머리글)이 샘플_입력과 다릅니다.");
+  const filled = rows.filter(r => r.cells.some(c => c !== ""));
+  let hit = filled.find(r => r.n > 1 && r.cells[0] === id && canReplace(id, r.cells));
+  // 발신기관·접수일·민원 내용이 같으면 같은 건으로 보고 두 번 쌓지 않는다
+  hit ||= filled.find(r => r.n > 1 && r.cells[1] === values[0] && r.cells[2] === values[1] && r.cells[6] === values[5]);
+  const newId = hit ? hit.cells[0]
+    : "S" + String(Math.max(0, ...filled.map(r => Number(/^S(\d+)$/.exec(r.cells[0])?.[1] || 0))) + 1).padStart(2, "0");
+  const n = hit ? hit.n : Math.max(...filled.map(r => r.n)) + 1;
+  const above = rows.find(r => r.n === (hit ? n : n - 1));
+  const row = xml.createElementNS(NS, "row");
+  row.setAttribute("r", n);
+  [newId, ...values].forEach((value, i) => {
+    const c = xml.createElementNS(NS, "c"), col = String.fromCharCode(65 + i);
+    c.setAttribute("r", col + n);
+    const style = above && tags(above.el, "c").find(x => colOf(x.getAttribute("r")) === col)?.getAttribute("s");
+    if (style) c.setAttribute("s", style);
+    c.setAttribute("t", "inlineStr");
+    const t = xml.createElementNS(NS, "t");
+    t.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+    t.textContent = value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+    c.appendChild(xml.createElementNS(NS, "is")).appendChild(t);
+    row.appendChild(c);
+  });
+  const old = rows.find(r => r.n === n);
+  if (old) data.replaceChild(row, old.el);
+  else data.insertBefore(row, rows.find(r => r.n > n)?.el || null);
+  const dim = tags(xml, "dimension")[0];
+  if (dim) dim.setAttribute("ref", `A1:L${Math.max(n, ...rows.map(r => r.n))}`);
+  const bytes = new TextEncoder().encode(new XMLSerializer().serializeToString(xml));
+  Object.assign(entry, {method: 0, data: bytes, size: bytes.length, crc: crc32(bytes)});
+  return {blob: zip(entries), id: newId};
+}
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TEXT = ["title","sender","received","due","body","direction","law","opinion","checker","site","office","consult"];
+const CHECKS = ["askCheck","askSolve"];
+const BASIS = ["없음","사진","인터뷰","일지","측정"];
+const COMMON = ["언제 (날짜·시간대)","어디서 (위치)","무슨 작업·장비","민원 내용과 일치 여부","이미 한 조치","이전 민원 이력"];
+const EXTRA = {
+  "소음": ["소음 측정값","작업 가능 시간 준수","방음시설 설치 상태"],
+  "비산먼지": ["살수 기록","세륜시설 가동","방진덮개 설치"],
+  "보행환경": ["파손·차단 범위","당 현장 작업과의 관련성","통행 안전조치"],
+  "도로오염": ["오염 구간","당 현장 차량과의 관련성","도로 청소 기록"],
+  "교통안전": ["통행 시간대와 운행 횟수","통학 동선과 차량 동선 겹침","신호수 배치","어린이 보호구역 여부","사고·아차사고 이력"]
+};
+let facts = [];
+let dirty = false;
+
+function syncFacts(topics) {
+  const labels = [...new Set(COMMON.concat(topics.flatMap(k => EXTRA[k])))];
+  const old = new Map(facts.map(f => [f.label, f]));
+  const next = labels.map(l => ({...(old.get(l) || {label:l, value:"", basis:"없음"}), custom:false}));
+  // 민원 내용이 바뀌어도 입력해 둔 내용은 남긴다
+  const kept = facts.filter(f => !labels.includes(f.label) && (f.custom || f.value))
+                    .map(f => ({...f, custom:true}));
+  facts = next.concat(kept);
+}
+
+const confirmed = f => f.value.trim() !== "" && f.basis !== "없음";
+
+function renderFacts() {
+  $("facts").replaceChildren(...facts.map((f, i) => {
+    const tr = document.createElement("tr");
+    const cells = [0,1,2,3,4].map(() => tr.appendChild(document.createElement("td")));
+    if (f.custom) {
+      const name = document.createElement("input");
+      name.value = f.label; name.placeholder = "항목 이름";
+      name.oninput = () => { f.label = name.value; dirty = true; };
+      cells[0].append(name);
+    } else cells[0].textContent = f.label;
+    const val = document.createElement("input");
+    val.value = f.value; val.setAttribute("aria-label", f.label + " 내용");
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", f.label + " 근거");
+    BASIS.forEach(b => sel.add(new Option(b, b)));
+    sel.value = f.basis;
+    const mark = () => {
+      tr.className = confirmed(f) ? "" : "miss";
+      cells[3].className = "st";
+      cells[3].textContent = confirmed(f) ? "확인" : "미확인";
+    };
+    val.oninput = () => { f.value = val.value; dirty = true; mark(); };
+    sel.onchange = () => { f.basis = sel.value; dirty = true; mark(); };
+    cells[1].append(val); cells[2].append(sel);
+    if (f.custom) {
+      const del = document.createElement("button");
+      del.textContent = "×"; del.title = "항목 삭제";
+      del.onclick = () => { facts.splice(i, 1); dirty = true; renderFacts(); };
+      cells[4].append(del);
+    }
+    mark();
+    return tr;
+  }));
+}
+
+function daysLeft(due, now = new Date()) {
+  if (!due) return null;
+  const [y,m,d] = due.split("-").map(Number);
+  return Math.round((Date.UTC(y, m-1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+}
+
+function renderDday() {
+  const n = daysLeft($("due").value);
+  $("dday").textContent = n === null ? "" : n > 0 ? `회신기한까지 ${n}일` : n === 0 ? "오늘이 회신기한" : `회신기한 ${-n}일 지남`;
+  $("dday").className = n !== null && n <= 2 ? "late" : "";
+}
+
+function getData() {
+  const d = {facts: facts.map(f => ({...f}))};
+  TEXT.forEach(k => d[k] = $(k).value);
+  CHECKS.forEach(k => d[k] = $(k).checked);
+  d.caseId = caseId;
+  return d;
+}
+
+function setData(d) {
+  TEXT.forEach(k => $(k).value = typeof d[k] === "string" ? d[k] : "");
+  CHECKS.forEach(k => $(k).checked = d[k] === true);
+  facts = (Array.isArray(d.facts) ? d.facts : []).map(f => ({
+    label: String(f.label ?? ""), value: String(f.value ?? ""),
+    basis: BASIS.includes(f.basis) ? f.basis : "없음", custom: f.custom === true
+  }));
+  syncFacts(matchFields($("body").value));
+  renderFacts(); renderDday();
+  lastAuto = lastLaw = lastSite = lastOffice = "";
+  const shown = matchFields($("body").value);
+  $("guess").textContent = shown.length ? `분야: ${shown.join(", ")} (민원 내용에서 자동 구분)` : "";
+  screenNo++;
+  caseId = typeof d.caseId === "string" ? d.caseId : "";
+  isSample = false;
+  dirty = false;
+}
+
+const or = (s, alt = "(미입력)") => s.trim() || alt;
+const requestText = d => [d.askCheck && "확인", d.askSolve && "해결"].filter(Boolean).join(" 및 ") || "(미선택)";
+
+function askText(d) {
+  const miss = d.facts.filter(f => !confirmed(f));
+  return [
+    `[확인요청] ${or(d.title)}`, "",
+    `발신: ${or(d.sender)} / 회신기한: ${or(d.due)}`,
+    `민원 내용: ${or(d.body)}`, "",
+    miss.length ? "아래 항목을 확인해 주시고, 사진·일지 등 근거를 함께 보내 주세요." : "미확인 항목이 없습니다.",
+    ...miss.map((f, i) => `${i+1}. ${or(f.label, "(항목명 없음)")}${f.value.trim() ? ` (현재: ${f.value.trim()}, 근거 필요)` : ""}`)
+  ].join("\n");
+}
+
+function reportText(d) {
+  const ok = d.facts.filter(confirmed), miss = d.facts.filter(f => !confirmed(f));
+  return [
+    `대외 민원 대응 보고 (초안) - ${or(d.title)}`, "",
+    "1. 접수 개요",
+    `  - 발신: ${or(d.sender)}`,
+    `  - 접수일: ${or(d.received)} / 회신기한: ${or(d.due)}`,
+    `  - 분야: ${matchFields(d.body).join(", ") || "미분류"}`,
+    `  - 요청 사항: ${requestText(d)}`,
+    `  - 민원 내용: ${or(d.body)}`, "",
+    "2. 사실 확인 결과",
+    " 가. 확인",
+    ...(ok.length ? ok.map(f => `  - ${f.label}: ${f.value.trim()} (근거: ${f.basis})`) : ["  - 없음"]),
+    " 나. 미확인",
+    ...(miss.length ? miss.map(f => `  - ${or(f.label, "(항목명 없음)")}: ${f.value.trim() ? f.value.trim() + " " : ""}(미확인)`) : ["  - 없음"]), "",
+    "3. 담당자 검토방향",
+    ...or(d.direction).split("\n").map(s => "  " + s), "",
+    "4. 법적 검토사항",
+    " 가. 관련 법령",
+    ...or(d.law).split("\n").map(s => "  " + s),
+    " 나. 검토의견",
+    ...or(d.opinion).split("\n").map(s => "  " + s),
+    `  - 확인자: ${or(d.checker, "(미확인)")}`, "",
+    "5. 대응방안",
+    ` 가. 현장 시행${d.site && d.site === lastSite ? " (자동 검토안 - 확정 전)" : ""}`,
+    ...or(d.site, "없음").split("\n").map(s => "  " + s),
+    ` 나. 관공서 요청${d.office && d.office === lastOffice ? " (자동 검토안 - 확정 전)" : ""}`,
+    ...or(d.office, "없음").split("\n").map(s => "  " + s), "",
+    "6. 유관부서 협의 내용",
+    `  ${or(d.consult)}`, "",
+    "7. 회신 공문 초안",
+    `  수신: ${or(d.sender)}`,
+    `  제목: ${or(d.title)} 관련 회신`,
+    "  1. 귀 기관의 무궁한 발전을 기원합니다.",
+    `  2. ${d.received || "(접수일)"} 접수한 위 건에 대하여 아래와 같이 회신합니다.`,
+    // 이전 민원 이력은 내부 참고용이라 회신 공문에는 넣지 않는다
+    `   가. 확인 결과: ${ok.some(f => f.label !== "이전 민원 이력") ? "" : "확인 중"}`,
+    ...ok.filter(f => f.label !== "이전 민원 이력").map(f => `      - ${f.label}: ${f.value.trim()}`),
+    // 외부 공문에는 내부용 근거 표시를 뺀다. 손대지 않은 자동 검토안은 약속처럼 보이지 않게 표시
+    `   나. 조치 계획${d.site && d.site === lastSite ? " (검토안 - 확정 후 이 표시 삭제)" : ""}`,
+    ...or(d.site, "검토 중").split("\n").filter(s => !/^\[[^\]]*\]$/.test(s)).map(s => "      " + (d.site === lastSite ? s.replace(/ \([^()]*\)$/, "") : s)),
+    ...(d.office.trim() ? ["   다. 협조 요청", ...d.office.trim().split("\n").filter(s => !/^\[[^\]]*\]$/.test(s)).map(s => "      " + (d.office === lastOffice ? s.replace(/ \([^()]*\)$/, "") : s))] : []),
+    "  끝.", "",
+    "────────────────────────────",
+    "[검토·결재]",
+    "  작성(담당자):            (서명)   일자:",
+    "  검토:                    (서명)   일자:",
+    "  결재(팀장):              (서명)   일자:"
+  ].join("\n");
+}
+
+// 법령 내용은 2026-12-23에 조사한 것. ver는 어디까지 확인했는지를 뜻한다.
+const LEGAL = {
+  "소음": {
+    laws: [
+      {name:"소음·진동관리법 제21조, 시행규칙 제20조·별표8 (생활소음 규제기준)", ver:"정부 생활법령 사이트 요약 확인, 별표 원문 미확인"},
+      {name:"소음·진동관리법 제22조 (특정공사 사전신고, 방음시설, 저감대책)", ver:"정부 생활법령 사이트 요약 확인, 조문 원문 미확인"},
+      {name:"소음·진동관리법 제23조 (기준 초과 시 조치명령, 공사중지 등)", ver:"정부 생활법령 사이트 요약 확인, 조문 원문 미확인"}
+    ],
+    points: [
+      {q:"특정공사 사전신고 대상인지, 신고했는지 (5일 이상 기계·장비 사용 및 규모 기준)", need:["무슨 작업·장비"]},
+      {q:"신고 대상이면 방음시설 설치와 저감대책 시행 여부", need:["방음시설 설치 상태"]},
+      {q:"발생 시간대의 규제기준 초과 여부", need:["언제 (날짜·시간대)","소음 측정값"]}
+    ],
+    ref: [
+      "공사장 생활소음 기준 dB(A) 이하 (아침·저녁 05~07시, 18~22시 / 주간 07~18시 / 야간 22~05시)",
+      "  · 주거지역 등: 아침·저녁 60, 주간 65, 야간 50",
+      "  · 그 밖의 지역: 아침·저녁 65, 주간 70, 야간 50",
+      "  · 작업시간·공휴일 보정은 미확인. 해당 부지의 지역 구분과 함께 별표8 원문 확인"
+    ],
+    risk: "기준을 초과하면 작업시간 조정, 방음시설 설치 등의 조치명령을 받을 수 있고, 불이행 시 공사중지까지 가능함"
+  },
+  "비산먼지": {
+    laws: [
+      {name:"대기환경보전법 제43조 (비산먼지 신고, 억제시설 설치·조치, 개선명령)", ver:"2009년 시행본 확인, 현행 원문 미확인"},
+      {name:"대기환경보전법 시행규칙 별표14 (세륜·살수·덮개 등 조치기준)", ver:"내용 미확인"}
+    ],
+    points: [
+      {q:"비산먼지 발생사업 신고 대상인지, 신고 내용대로 운영하는지", need:["무슨 작업·장비"]},
+      {q:"살수, 세륜, 덮개 등 억제 조치의 이행과 증빙", need:["살수 기록","세륜시설 가동","방진덮개 설치"]},
+      {q:"민원 지점의 먼지와 당 현장 작업의 관련성", need:["어디서 (위치)","민원 내용과 일치 여부"]}
+    ],
+    risk: "조치가 없거나 부적합하면 개선명령, 명령 불이행 시 사업 중지·사용 제한이 가능함"
+  },
+  "보행환경": {
+    laws: [
+      {name:"도로법 제75조 (도로 파손, 장애물 적치 등 금지행위)", ver:"2016년 시행본 요약 확인, 현행 원문 미확인"},
+      {name:"도로법 제31조·제36조 (도로 유지·관리 주체, 관리청이 아닌 자의 공사 허가)", ver:"2016년 시행본 요약 확인, 현행 원문 미확인"},
+      {name:"도로법 제61조 (도로점용 허가)", ver:"요약 확인, 원문 미확인"},
+      {name:"도로법 제91조 (원인자 비용부담)", ver:"내용 미확인"}
+    ],
+    points: [
+      {q:"파손·통행 지장의 원인이 당 현장 작업인지", need:["당 현장 작업과의 관련성"]},
+      {q:"보도를 점용 중이면 점용 허가 범위와 조건 준수 여부", need:["어디서 (위치)","파손·차단 범위"]},
+      {q:"임시 통행 안전조치 여부", need:["통행 안전조치"]}
+    ],
+    risk: "임시 안전조치와 별개로, 보도 정식 복구는 도로관리청의 허가·협의가 필요할 수 있음"
+  },
+  "도로오염": {
+    laws: [
+      {name:"도로법 제75조 (도로에 관한 금지행위)", ver:"2016년 시행본 요약 확인, 현행 원문 미확인"},
+      {name:"대기환경보전법 제43조 (수송 과정의 비산먼지 억제 조치)", ver:"2009년 시행본 확인, 현행 원문 미확인"}
+    ],
+    points: [
+      {q:"오염 원인이 당 현장 차량인지", need:["당 현장 차량과의 관련성","오염 구간"]},
+      {q:"세륜과 도로 청소 이행 및 증빙", need:["도로 청소 기록"]}
+    ],
+    risk: "당 현장이 원인이면 즉시 청소와 재발 방지 조치가 필요함"
+  },
+  "교통안전": {
+    laws: [
+      {name:"도로교통법 제12조 (어린이 보호구역, 보호구역일 때)", ver:"생활법령 요약 확인, 조문 원문 미확인"}
+    ],
+    points: [
+      {q:"통학·보행 동선과 공사차량 동선이 겹치는지, 분리와 신호수 배치가 되었는지", need:["통학 동선과 차량 동선 겹침","신호수 배치"]},
+      {q:"어린이 보호구역이면 속도 제한 등을 지키는지", need:["어린이 보호구역 여부"]}
+    ],
+    risk: "인명 사고 우려 사안은 사실 확인 전에도 임시 안전조치를 먼저 검토해야 함"
+  }
+};
+
+// 분야와 관계없이 모든 민원에 검토하는 법령
+const COMMON_LAWS = [
+  {name:"민법 제750조 (불법행위 손해배상)", ver:"일반 해설 확인, 조문 원문 미확인",
+   q:"당 현장의 고의·과실과 피해의 인과관계가 있어 손해배상 요구로 이어질 수 있는지"},
+  {name:"환경정책기본법 제44조 (환경오염 피해의 무과실책임)", ver:"판례 해설 확인, 조문 원문 미확인",
+   q:"소음·먼지 등 환경오염 피해라면 과실이 없어도 배상 책임이 문제될 수 있는지"},
+  {name:"도로교통법 제69조 (도로공사의 신고 및 안전조치)", ver:"법령해석 확인, 조문 원문 미확인",
+   q:"도로를 점용·차단하는 공사라면 경찰 신고와 안전조치를 했는지"}
+];
+const commonLaws = d => {
+  const topics = matchFields(d.body);
+  const envOk = !topics.length || topics.some(k => ["소음","비산먼지","도로오염"].includes(k));
+  return COMMON_LAWS.filter(l => envOk || !l.name.startsWith("환경정책기본법"));
+};
+const lawText = d => {
+  const seen = new Set();
+  const lines = list => list.filter(l => !seen.has(l.name.split(" (")[0]) && seen.add(l.name.split(" (")[0]))
+                            .map(l => `${l.name} [${l.ver}]`);
+  return matchFields(d.body).map(k => [k, LEGAL[k].laws]).concat([["공통", commonLaws(d)]])
+    .flatMap(([title, list]) => [`[${title}]`, ...lines(list)]).join("\n");
+};
+
+// 대응방안이 사실·절차·책임 면에서 괜찮은지 점검
+function reviewLines(d) {
+  const miss = d.facts.filter(f => !confirmed(f)).length;
+  const n = daysLeft(d.due);
+  return [
+    `- 회신기한: ${n === null ? "미입력. 기한 확인 필요" : n < 0 ? `${-n}일 지남. 발신기관에 지연 사유와 회신 예정일 안내 필요` : n === 0 ? "오늘" : `${n}일 남음`}`,
+    `- 사실: ${miss ? `미확인 ${miss}개. 확정 표현과 조치 약속은 확인 후에 할 것` : "확인 항목이 모두 채워짐. 근거 자료 첨부 여부 확인"}`,
+    `- 현장 시행: ${d.site.trim() ? "시행 권한, 비용, 일정, 담당자를 정해야 함" : "대응방안이 없음. 직접 작성 필요"}`,
+    `- 관공서 요청: ${d.office.trim() ? "요청 부서와 근거를 정해 협의 필요" : "없음. 도로 등 관리청 허가가 필요한 조치가 없는지 확인"}`,
+    "- 책임 표현: 책임 인정이나 보상 약속으로 읽히는 문구는 법무 검토 후 사용",
+    "- 도급 관계: 원도급·하도급 중 누가 신고·조치 의무자인지 확인",
+    "- 증빙: 조치 전후 사진, 일지, 측정기록을 보존 (분쟁조정·소송 대비)"
+  ];
+}
+
+function opinionText(d) {
+  const topics = matchFields(d.body);
+  const rules = topics.map(k => LEGAL[k]);
+  const find = label => d.facts.find(f => f.label === label);
+  const known = label => { const f = find(label); return !!f && confirmed(f); };
+  const ok = d.facts.filter(confirmed);
+  const missing = new Set();
+  const pointText = (p, i) => {
+    const lack = p.need.filter(n => !known(n));
+    lack.forEach(n => missing.add(n));
+    const have = p.need.filter(known).map(n => `${n}: ${find(n).value.trim()} (${find(n).basis})`);
+    return [
+      `  ${i+1}) ${p.q}`,
+      `     - 확인된 사실: ${have.length ? have.join(" / ") : "없음"}`,
+      `     - 판단: ${lack.length ? `유보 (${lack.join(", ")} 확인 필요)` : "담당자 검토 필요 (사실은 확인됨)"}`
+    ].join("\n");
+  };
+  const points = topics.flatMap(k => [`  [${k}]`, ...LEGAL[k].points.map(pointText),
+    ...(LEGAL[k].ref || []).map(s => "     " + s), `     유의: ${LEGAL[k].risk}.`]);
+  const head = ["[자동작성 초안 - 담당자 검토 전]", "", "가. 사안", `  ${or(d.body)} (${or(d.sender)}, 요청: ${requestText(d)})`, ""];
+  const allMiss = d.facts.filter(f => !confirmed(f));
+  const sections = [
+    ...(d.direction.trim() ? [["담당자 검토방향", d.direction.trim().split("\n").map(s => "  " + s)]] : []),
+    ["분야별 검토", points.length ? points
+      : ["  민원 내용에서 해당 기준을 찾지 못함. 아래 공통 검토를 하고, 개별 법령은 담당자가 추가해야 함.",
+         "  확인된 사실:", ...(ok.length ? ok.map(f => `  - ${f.label}: ${f.value.trim()}`) : ["  - 없음"])]],
+    ["공통 법적 검토", commonLaws(d).map(l => `  - ${l.name.split(" (")[0]}: ${l.q}`)],
+    ["대응방안 검토", reviewLines(d).map(s => "  " + s)],
+    ["종합의견 (잠정)", [
+      allMiss.length
+        ? `  사실 확인이 끝나지 않아 위반 여부와 책임 범위는 판단을 유보함.${missing.size ? ` 우선 확인 대상: ${[...missing].join(", ")}` : ""}`
+        : "  사실은 확인됨. 위반 여부와 책임은 법령 원문 대조 후 담당자가 판단해야 함.",
+    ]]
+  ];
+  return head.concat(sections.flatMap(([title, lines], i) => [`${"나다라마바사아"[i]}. ${title}`, ...lines, ""])).join("\n").trimEnd();
+}
+
+const KEYWORDS = {
+  "소음": ["소음","시끄","진동"],
+  "비산먼지": ["먼지","분진","비산"],
+  "보행환경": ["보도","보행","인도"],
+  "도로오염": ["토사","진흙","흙","도로 오염","차도 오염"],
+  "교통안전": ["통학","학교","어린이","공사차량","교통"]
+};
+const matchFields = text => Object.keys(KEYWORDS).filter(k => KEYWORDS[k].some(w => text.includes(w)));
+let lastAuto = "", lastLaw = "";   // 도구가 써 준 글. 손대지 않았으면 다시 써도 된다
+
+function classify() {
+  const found = matchFields($("body").value);
+  syncFacts(found); renderFacts();
+  $("guess").textContent = !$("body").value.trim() ? ""
+    : found.length ? `분야: ${found.join(", ")} (민원 내용에서 자동 구분)`
+    : "분야: 미분류. 법령과 대응방안을 직접 확인하세요.";
+}
+
+// [조치, 근거]. 근거의 확인 수준은 LEGAL의 ver를 따른다.
+const PLANS = {
+  "소음": {
+    site: [["작업 시간대 조정 및 소음 작업 분산","소음·진동관리법 제23조"],
+           ["작업 지점에 이동식 방음벽 설치 및 방음시설 점검","소음·진동관리법 제22조"],
+           ["저소음 장비 사용 검토","소음·진동관리법 제23조"],
+           ["작업 중 소음 측정 및 기록","소음·진동관리법 제21조 기준 확인용"]],
+    office: []
+  },
+  "비산먼지": {
+    site: [["작업 구간과 출입구 살수 및 살수 기록","대기환경보전법 제43조"],
+           ["세륜시설 가동 상태 점검","대기환경보전법 제43조"],
+           ["야적물·적재함 덮개 설치 확인","대기환경보전법 제43조"]],
+    office: [["공공도로 청소가 필요하면 협조 요청","협조 사항"]]
+  },
+  "보행환경": {
+    site: [["위험 구간 임시 안전조치 및 안내표지 설치","통행 안전"],
+           ["점용 중인 구간은 허가 범위와 통행로 확보 상태 점검","도로법 제61조"]],
+    office: [["보도 정식 복구는 도로관리청과 범위·허가 협의","도로법 제31조·제36조"]]
+  },
+  "도로오염": {
+    site: [["오염 구간 즉시 청소 및 전후 사진 기록","도로법 제75조"],
+           ["차량 세륜 후 출차 및 적재함 덮개 확인","대기환경보전법 제43조"]],
+    office: [["현장에서 처리할 수 없는 구간은 도로관리청에 협조 요청","협조 사항"]]
+  },
+  "교통안전": {
+    site: [["통학·보행 시간대 공사차량 진출입 조정 검토","통행 안전"],
+           ["진출입로 신호수 배치와 배치 일지·사진 기록","통행 안전"],
+           ["운전자 서행·일시정지 교육, 보행 동선과 차량 동선 분리","통행 안전"]],
+    office: [["어린이 보호구역 확인과 교통안전시설 보강 협의","도로교통법 제12조"]]
+  }
+};
+const planText = list => list.map(([what, basis]) => `- ${what} (${basis})`).join("\n");
+let lastSite = "", lastOffice = "";
+
+function fillPlan() {
+  const fields = matchFields($("body").value);
+  const grouped = key => {
+    const seen = new Set();
+    return fields.flatMap(k => {
+      const list = PLANS[k][key].filter(p => !seen.has(p[0]) && seen.add(p[0]));
+      return list.length ? [`[${k}]`, planText(list)] : [];
+    }).join("\n");
+  };
+  const mine = (id, last) => $(id).value.trim() !== "" && $(id).value !== last;
+  if (!mine("site", lastSite)) $("site").value = lastSite = grouped("site");
+  if (!mine("office", lastOffice)) $("office").value = lastOffice = grouped("office");
+}
+
+function fillLegal() {
+  const d = getData();
+  const mineOp = d.opinion.trim() && d.opinion !== lastAuto;
+  const mineLaw = d.law.trim() && d.law !== lastLaw && !/^[^\n]*\(원문 확인 필요\)$/.test(d.law.trim());
+  if (!mineLaw) $("law").value = lastLaw = lawText(d);
+  if (!mineOp) $("opinion").value = lastAuto = opinionText(getData());
+}
+
+function show(title, text) {
+  $("dlgTitle").textContent = title;
+  $("out").value = text;
+  $("msg").textContent = "";
+  $("dlg").showModal();
+}
+
+const SAMPLES = [
+  {title:"새벽 장비 소음 민원", sender:"C시청 환경과", received:"2026-11-02", due:"2026-11-09", askCheck:true, askSolve:true, field:"소음",
+   body:"새벽 6시대 장비 소음 발생, 확인 및 조치 요청", law:"소음·진동관리법 (원문 확인 필요)",
+   site:"작업 시작시간 조정, 이동식 방음판 설치", office:"",
+   facts:{"언제 (날짜·시간대)":["10-30 06:30","인터뷰"], "어디서 (위치)":["A현장 동측 경계","인터뷰"], "무슨 작업·장비":["B협력사 굴착기 1대","인터뷰"], "이미 한 조치":["없음","인터뷰"]}},
+  {title:"A현장 앞 보도 파손 민원", sender:"C시청 도로과", received:"2026-11-10", due:"2026-11-17", askSolve:true, field:"보행환경",
+   body:"A현장 앞 보도가 파손되어 통행이 불편함", law:"도로법 (원문 확인 필요)",
+   site:"보도 임시 복구, 안내표지 설치", office:"보도 정식 복구 범위 협의",
+   facts:{"언제 (날짜·시간대)":["11-08 확인","사진"], "어디서 (위치)":["A현장 남측 보도","사진"], "무슨 작업·장비":["자재차량 진출입","사진"], "이미 한 조치":["임시 안전판 설치","사진"]}},
+  {title:"차량 출입구 비산먼지 민원", sender:"D아파트 관리사무소", received:"2026-11-18", due:"2026-11-25", askCheck:true, field:"비산먼지",
+   body:"차량 출입구 주변 먼지 발생 여부 확인 요청", law:"대기환경보전법 (원문 확인 필요)",
+   site:"살수 횟수 확대, 세륜시설 확인", office:"주변 도로 청소 협조",
+   facts:{"언제 (날짜·시간대)":["11-17 오후","없음"], "어디서 (위치)":["A현장 서측 출입구","없음"], "무슨 작업·장비":["덤프 반출","없음"], "이미 한 조치":["살수 (증빙 없음)","없음"]}}
+];
+
+const okToDiscard = () => !dirty || confirm("저장하지 않은 입력이 있습니다. 버리고 계속할까요?");
+
+$("sample").onchange = e => {
+  const s = SAMPLES[e.target.value];
+  e.target.value = "";
+  if (!s || !okToDiscard()) return;
+  setData({...s, facts: Object.entries(s.facts).map(([label, [value, basis]]) => ({label, value, basis, custom:false}))});
+  isSample = true;
+};
+$("new").onclick = async () => {
+  if (!(await autoSave())) return;
+  if (okToDiscard()) { facts = []; setData({}); }
+};
+$("due").oninput = renderDday;
+$("add").onclick = () => { facts.push({label:"", value:"", basis:"없음", custom:true}); dirty = true; renderFacts(); };
+$("ask").onclick = () => show("현장 확인요청 문구", askText(getData()));
+$("report").onclick = () => {
+  classify(); fillPlan(); fillLegal();   // 검토의견이 대응방안을 인용하므로 대응방안이 먼저
+  show("보고서 초안 (한글에 붙여넣기)", reportText(getData()));
+  autoSave();
+};
+$("close").onclick = () => $("dlg").close();
+$("auto").onclick = () => {
+  const d = getData();
+  if (d.opinion.trim() && !confirm("이미 작성한 검토의견을 새로 씁니다. 계속할까요?")) return;
+  $("opinion").value = "";
+  fillLegal();
+  dirty = true;
+};
+$("body").onchange = classify;
+$("plan").onclick = () => {
+  classify();
+  if (!matchFields($("body").value).length) { alert("민원 내용에서 정해 둔 대응방안을 찾지 못했습니다. 직접 작성해 주세요."); return; }
+  const typed = ($("site").value.trim() && $("site").value !== lastSite) || ($("office").value.trim() && $("office").value !== lastOffice);
+  if (typed && !confirm("이미 작성한 대응방안을 새로 씁니다. 계속할까요?")) return;
+  $("site").value = $("office").value = "";
+  fillPlan();
+  dirty = true;
+};
+$("copy").onclick = () => {
+  $("out").select();
+  $("msg").textContent = document.execCommand("copy") ? "복사했습니다." : "Ctrl+C를 눌러 복사하세요.";
+};
+$("save").onclick = () => {
+  const d = getData();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], {type:"application/json"}));
+  a.download = `민원_${d.received || "날짜없음"}_${(d.title || "제목없음").replace(/[\\/:*?"<>|]/g, "_")}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  dirty = false;
+};
+// ── 샘플_입력.xlsx 자동 저장 ──
+let caseId = "", isSample = false, xlsxFile = null, saving = Promise.resolve();
+let screenNo = 0;   // 화면의 건이 바뀔 때마다 올린다
+const mySaved = new Set();   // 이번에 도구가 써 넣은 건번호
+const say = text => $("xstat").textContent = text;
+
+function rowValues(d) {
+  const fact = label => d.facts.find(f => f.label === label)?.value.trim() ?? "";
+  const bases = [...new Set(d.facts.filter(confirmed).map(f => f.basis))];
+  return [d.sender, d.received, d.due, matchFields(d.body).join(", "),
+          [d.askCheck && "확인", d.askSolve && "해결"].filter(Boolean).join("+"), d.body,
+          fact(COMMON[0]), fact(COMMON[1]), fact(COMMON[2]), bases.join(", ") || "없음", fact("이미 한 조치")]
+         .map(s => s.trim());
+}
+
+// 저장할 것이 없거나 성공하면 true. 화면이 바뀌기 전에 값을 먼저 떠 둔다.
+function autoSave() {
+  const d = getData(), sample = isSample, values = rowValues(d), at = screenNo;
+  if (!d.body.trim()) return Promise.resolve(true);
+  if (sample) { say("가짜 사례는 이미 들어 있어 저장하지 않습니다."); return Promise.resolve(true); }
+  if (!xlsxFile) { say("연결 안 됨: 엑셀에 저장되지 않았습니다. [샘플_입력 연결]을 누르세요."); return Promise.resolve(true); }
+  const shown = caseId;
+  return saving = saving.then(async () => {
+    try {
+      const buf = await (await xlsxFile.getFile()).arrayBuffer();
+      const {blob, id} = await writeRow(buf, values, shown, (no, row) => mySaved.has(no) || (row[1] === values[0] && row[2] === values[1]));
+      const out = await xlsxFile.createWritable();
+      await out.write(blob);
+      await out.close();
+      mySaved.add(id);
+      if (at === screenNo) caseId = id;
+      say(`${xlsxFile.name}에 ${id} 저장 (${new Date().toLocaleTimeString()})`);
+      return true;
+    } catch (err) {
+      say("엑셀 저장 실패");
+      alert(`엑셀에 저장하지 못했습니다. Excel에서 파일을 닫고 [저장]을 다시 누르세요.\n\n(${err.message})`);
+      return false;
+    }
+  });
+}
+
+$("link").onclick = async () => {
+  if (!window.showOpenFilePicker) { alert("이 브라우저는 파일 자동 저장을 지원하지 않습니다. Chrome이나 Edge에서 열어 주세요."); return; }
+  try {
+    const [handle] = await showOpenFilePicker({types:[{description:"엑셀", accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}}]});
+    if (await handle.requestPermission({mode:"readwrite"}) !== "granted") { say("쓰기 권한이 없어 연결하지 않았습니다."); return; }
+    xlsxFile = handle; mySaved.clear();
+    say(`${handle.name} 연결됨`);
+    autoSave();
+  } catch (err) {
+    if (err.name !== "AbortError") alert("연결하지 못했습니다. " + err.message);
+  }
+};
+$("save").addEventListener("click", () => autoSave());
+
+$("load").onclick = () => { if (okToDiscard()) $("file").click(); };
+$("file").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d || !Array.isArray(d.facts)) throw new Error("형식 오류");
+    facts = [];
+    setData(d);
+  } catch {
+    alert("이 도구에서 저장한 파일이 아니거나 손상되었습니다.");
+  }
+};
+document.querySelector("main").addEventListener("input", () => dirty = true);
+window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
+
+setData({});
+</script>
+</body>
+</html>
