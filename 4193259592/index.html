@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>월 기성 검토 보고</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --line: #e7e7e7; --axis: #c2c2c2;
+  --adjust: #257de0; --hold: #f47230; --match: #00b894; --unseen: #c2c2c2; --wash: #f1f1f1;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --line: #303030; --axis: #474747;
+    --adjust: #338ced; --hold: #e76624; --match: #00a888; --unseen: #6b6b6b; --wash: #262626;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 "돋움", Dotum, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-break: keep-all; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+h1 { font-size: 22px; }
+h2 { font-size: 17px; }
+h3 { font-size: 15px; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--adjust); outline-offset: 2px; }
+.sub { color: var(--ink-2); font-size: 14px; }
+.btn, select { background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 12px; }
+.btn:hover { background: var(--wash); }
+.btn:disabled { color: var(--ink-2); cursor: default; background: none; }
+.link { background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 4px; text-align: left; }
+.link:hover { text-decoration-color: currentColor; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+header h1 { margin-right: auto; }
+.views { display: flex; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
+.views button { border: 0; background: var(--surface); padding: 6px 16px; }
+.views button:focus-visible { outline-offset: -2px; }
+.views [aria-pressed=true] { background: var(--ink); color: var(--surface); }
+.status { margin-top: 4px; }
+.lead { font-size: 19px; line-height: 1.5; margin: 16px 0; max-width: 60em; }
+.lead b { white-space: nowrap; }
+
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 14px; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; margin-bottom: 12px; }
+.two { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+.two > section { min-width: 0; }
+.amounts { display: grid; grid-template-columns: repeat(2, auto) 1fr; gap: 14px 36px; align-content: space-between; }
+.amounts > .hero { grid-column: 1 / -1; }
+.amounts b { display: block; font-size: 22px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.amounts .hero b { font-size: 48px; }
+.amounts small { font-size: .55em; font-weight: 400; margin-left: 2px; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.adjust { background: var(--adjust); } .hold { background: var(--hold); } .match { background: var(--match); } .unseen { background: var(--unseen); }
+.legend { display: flex; gap: 16px; font-size: 14px; color: var(--ink-2); }
+
+.ring { display: flex; align-items: center; gap: 28px; }
+.ring svg { width: 160px; height: 160px; flex: none; }
+.ring circle { fill: none; stroke-width: 20; }
+.ring text { fill: var(--ink); font-size: 30px; font-weight: 600; text-anchor: middle; }
+.ring .cap { fill: var(--ink-2); font-size: 13px; font-weight: 400; }
+.ring table { width: auto; flex: 1; }
+.ring td { padding: 5px 4px; }
+
+.bar { display: grid; grid-template-columns: 128px 1fr; gap: 0 12px; align-items: center; width: 100%; padding: 5px 4px; border: 0; border-radius: 4px; background: none; text-align: left; }
+.bar:hover { background: var(--wash); }
+.bar .why { grid-column: 2; color: var(--ink-2); font-size: 13px; }
+.track { display: flex; align-items: center; gap: 2px; border-left: 1px solid var(--axis); padding-right: 104px; }
+.seg { height: 18px; min-width: 2px; }
+.seg.last { border-radius: 0 4px 4px 0; }
+.track span:last-child { margin-left: 8px; margin-right: -104px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.checks { padding-left: 20px; }
+.checks li { margin: 3px 0; }
+.sign { display: none; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+a { color: inherit; text-underline-offset: 3px; }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nw { white-space: nowrap; }
+td.text { min-width: 220px; }
+td.src { min-width: 200px; color: var(--ink-2); font-size: 13px; }
+.empty { color: var(--ink-2); padding: 10px 0; }
+
+dialog { position: fixed; inset: 0 0 0 auto; width: min(560px, 100vw); height: 100dvh; max-height: none; max-width: none; margin: 0; border: 0; border-left: 1px solid var(--line); padding: 0; background: var(--surface); color: var(--ink); overflow-y: auto; }
+dialog::backdrop { background: rgba(0, 0, 0, .35); }
+.bar-top { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar-top h2 { margin-right: auto; }
+.body { padding: 16px 20px 32px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 18px; }
+.facts b { display: block; font-weight: 600; white-space: nowrap; }
+.item { padding: 12px 0; border-top: 1px solid var(--line); }
+.item .top { display: flex; justify-content: space-between; gap: 12px; }
+.item p { font-size: 14px; }
+summary { cursor: pointer; padding: 12px 0; border-top: 1px solid var(--line); }
+#tip { position: fixed; z-index: 1; pointer-events: none; background: var(--ink); color: var(--surface); padding: 8px 12px; border-radius: 6px; font-size: 13px; white-space: pre; }
+
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); gap: 0; } .lead { font-size: 18px; } }
+@media (max-width: 520px) {
+  .amounts { grid-template-columns: 1fr 1fr; gap: 14px 12px; } .amounts > :empty { display: none; } .amounts b { font-size: 18px; } .amounts .hero b { font-size: 38px; }
+  .ring { gap: 14px; } .ring svg { width: 124px; height: 124px; } .bar { grid-template-columns: 104px 1fr; }
+}
+@page { size: A4 landscape; margin: 9mm; }
+@media print {
+  body { background: #fff; font-size: 12px; }
+  main { max-width: none; padding: 0; position: relative; }
+  .controls, dialog, #tip { display: none !important; }
+  /* 돋움은 굵은 글꼴이 없어 PDF에서 굵기가 사라진다. 테두리로 굵게 하면 복사할 때 숫자가 두 번 나오므로 크기와 진하기로 구분한다. */
+  h1, h2, b { color: #000; }
+  h1 { font-size: 21px; } h2 { font-size: 15px; }
+  .sub, .legend, table { font-size: 12px; }  /* 돋움은 12px보다 작으면 소수점이 붙어 보인다 */
+  .lead { font-size: 16px; margin: 8px 0 10px; }
+  .link { text-decoration: none; }
+  section { padding: 8px 14px; margin-bottom: 7px; break-inside: avoid; }
+  #detail section { break-inside: auto; } tr { break-inside: avoid; }
+  .two { grid-template-columns: 1.15fr 1fr; gap: 8px; }
+  .head { margin-bottom: 6px; }
+  .amounts { gap: 8px 36px; } .amounts b { font-size: 17px; } .amounts .hero b { font-size: 34px; }
+  .ring svg { width: 116px; height: 116px; } .ring td { padding: 3px 4px; }
+  .bar { padding: 2px 4px; } .bar .why { font-size: 10.5px; } .seg { height: 13px; }
+  .sign { display: flex; gap: 6px; position: absolute; top: 0; right: 0; }
+  .sign div { width: 130px; height: 48px; font-size: 11px; border: 1px solid var(--axis); border-radius: 4px; padding: 4px 8px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title"></h1>
+    <select id="month" class="controls" aria-label="기성월"></select>
+    <div class="views controls" role="group" aria-label="화면">
+      <button type="button" data-view="report">보고</button><button type="button" data-view="detail">상세</button>
+    </div>
+    <button type="button" class="btn controls" id="print">인쇄·PDF</button>
+  </header>
+  <p class="sub status" id="status"></p>
+
+  <div id="report">
+    <p class="lead" id="lead"></p>
+    <div class="two">
+      <section class="amounts" id="amounts" aria-label="금액 요약"></section>
+      <section>
+        <div class="head"><h2>일치율</h2><span class="sub">청구한 대로 인정된 항목의 비율</span></div>
+        <div class="ring" id="ring"></div>
+      </section>
+    </div>
+    <div class="two">
+      <section>
+        <div class="head"><h2>왜 조정·보류됐나</h2>
+          <div class="legend"><span><i class="key adjust"></i>조정</span><span><i class="key hold"></i>보류</span></div></div>
+        <div id="causes"></div>
+      </section>
+      <section>
+        <div class="head"><h2>금액이 큰 협력사</h2><span class="sub">조정·보류금액, 원</span></div>
+        <div id="topFirms"></div>
+        <p class="sub" id="rest"></p>
+      </section>
+    </div>
+    <section>
+      <div class="head"><h2>승인 전에 알아야 할 것</h2></div>
+      <ul class="checks" id="checks"></ul>
+    </section>
+    <div class="sign"><div>담당자 확인</div><div>공무팀장 승인</div></div>
+  </div>
+
+  <div id="detail">
+    <p class="sub" id="skipped" style="margin-top:12px"></p>
+    <section style="margin-top:14px">
+      <div class="head"><h2>전체 협력사 검토 내용</h2><span class="sub">업체 이름을 누르면 근거가 열립니다. 단위: 원</span></div>
+      <div class="scroll"><table id="firms"></table></div>
+    </section>
+    <section>
+      <div class="head"><h2 id="itemsTitle"></h2>
+        <label class="sub controls">보기 <select id="filter"></select></label></div>
+      <div class="scroll"><table id="items"></table></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="drawer" aria-labelledby="drawerTitle">
+  <div class="bar-top">
+    <h2 id="drawerTitle"></h2>
+    <button type="button" class="btn" id="prev">이전</button>
+    <button type="button" class="btn" id="next">다음</button>
+    <button type="button" class="btn" id="close">닫기</button>
+  </div>
+  <div class="body" id="drawerBody"></div>
+</dialog>
+<div id="tip" hidden></div>
+
+<script id="data" type="application/json">{"made": "2026-12-23 15:11", "note": "테스트용 가짜 데이터", "skipped": ["샘플_검토결과.xlsx", "샘플A_2026-12_검토결과.xlsx"], "results": [{"company": "협력사01", "month": "2026-11", "ppt": "협력사01_2026-11_검토.pptx", "warnings": 0, "labor": "불일치", "items": [{"code": "M-001", "name": "케이블트레이 W300", "status": "이상 없음", "claim": 1000000, "reviewed": 1000000, "accepted": 1000000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "배관 50A", "status": "조정", "claim": 720000, "reviewed": 630000, "accepted": 630000, "checked": true, "notes": "산출서 35 ≠ 내역서 40, 초과 청구 5m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "사각덕트 500x300", "status": "이상 없음", "claim": 6750000, "reviewed": 6750000, "accepted": 6750000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "배관 100A", "status": "보류", "claim": 6000000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 5행; 검토수량.xlsx 5행"}, {"code": "M-005", "name": "보온 25T", "status": "이상 없음", "claim": 4750000, "reviewed": 4750000, "accepted": 4750000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "밸브 100A", "status": "이상 없음", "claim": 30000000, "reviewed": 30000000, "accepted": 30000000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006); 검토수량.xlsx 7행"}, {"code": "코드 없음", "name": "배관 100A", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 5행(도면 DW-004)"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 396000, "reviewed": 396000, "accepted": 396000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 63000, "reviewed": 63000, "accepted": 63000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "조정", "claim": 449000, "reviewed": 409000, "accepted": 409000, "checked": false, "notes": "실납부액의 1/2(회사분) 초과", "cause": "간접비 기준 초과", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 88000, "reviewed": 88000, "accepted": 88000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 488000, "reviewed": 488000, "accepted": 488000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사01", "month": "2026-12", "ppt": "협력사01_2026-12_검토.pptx", "warnings": 0, "labor": "불일치", "items": [{"code": "M-001", "name": "배관 100A", "status": "조정", "claim": 3600000, "reviewed": 3360000, "accepted": 3360000, "checked": true, "notes": "초과 청구 8m, 2F 일부 구간 미시공", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 MP-101); 물량산출서.xlsx 3행(도면 MP-102); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "배관 50A", "status": "조정", "claim": 3600000, "reviewed": 3330000, "accepted": 3330000, "checked": true, "notes": "산출서 185 ≠ 내역서 200, 초과 청구 15m, 산출서 수량과 일치", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 4행(도면 MP-103); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "밸브 100A", "status": "이상 없음", "claim": 1500000, "reviewed": 1500000, "accepted": 1500000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 5행(도면 MP-101); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "배관 지지대 표준", "status": "미검토", "claim": 960000, "reviewed": 960000, "accepted": 960000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 6행(도면 MP-104)"}, {"code": "M-005", "name": "보온 25T", "status": "이상 없음", "claim": 1500000, "reviewed": 1600000, "accepted": 1500000, "checked": true, "notes": "검토수량이 청구보다 많음, 청구까지 인정", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 7행(도면 MP-105); 검토수량.xlsx 6행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "조정", "claim": 600000, "reviewed": 550000, "accepted": 550000, "checked": false, "notes": "실납부액의 1/2(회사분) 초과", "cause": "간접비 기준 초과", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "보류", "claim": 110000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "증빙 누락, 보류", "cause": "증빙 누락", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "조정", "claim": 300000, "reviewed": 270000, "accepted": 270000, "checked": false, "notes": "대장·안전팀 확인액 중 작은 값", "cause": "간접비 기준 초과", "source": "간접비.xlsx 6행"}]}, {"company": "협력사03", "month": "2026-11", "ppt": "협력사03_2026-11_검토.pptx", "warnings": 0, "labor": "불일치", "items": [{"code": "M-001", "name": "전선관 28C", "status": "이상 없음", "claim": 550000, "reviewed": 550000, "accepted": 550000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "도장 2회", "status": "이상 없음", "claim": 1800000, "reviewed": 1800000, "accepted": 1800000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "밸브 100A", "status": "조정", "claim": 16500000, "reviewed": 15000000, "accepted": 15000000, "checked": true, "notes": "초과 청구 10EA", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "사각덕트 500x300", "status": "이상 없음", "claim": 11700000, "reviewed": 11700000, "accepted": 11700000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "보온 25T", "status": "이상 없음", "claim": 5750000, "reviewed": 5750000, "accepted": 5750000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "배관 50A", "status": "조정", "claim": 3060000, "reviewed": 2880000, "accepted": 2880000, "checked": true, "notes": "산출서 160 ≠ 내역서 170, 초과 청구 10m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006); 검토수량.xlsx 7행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 438000, "reviewed": 438000, "accepted": 438000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 70000, "reviewed": 70000, "accepted": 70000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "조정", "claim": 433000, "reviewed": 393000, "accepted": 393000, "checked": false, "notes": "실납부액의 1/2(회사분) 초과", "cause": "간접비 기준 초과", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "보류", "claim": 87000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "증빙 누락, 보류", "cause": "증빙 누락", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 358000, "reviewed": 358000, "accepted": 358000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사03", "month": "2026-12", "ppt": "협력사03_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "케이블트레이 W300", "status": "이상 없음", "claim": 3800000, "reviewed": 3800000, "accepted": 3800000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "도장 2회", "status": "조정", "claim": 450000, "reviewed": 360000, "accepted": 360000, "checked": false, "notes": "산출서 40 ≠ 내역서 50, 초과 청구 10m2, 미검토(도면 확인 안 함)", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002)"}, {"code": "M-003", "name": "보온 25T", "status": "조정", "claim": 1000000, "reviewed": 875000, "accepted": 875000, "checked": true, "notes": "산출서 35 ≠ 내역서 40, 초과 청구 5m2", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "전선관 28C", "status": "이상 없음", "claim": 900000, "reviewed": 900000, "accepted": 900000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "사각덕트 500x300", "status": "미검토", "claim": 7650000, "reviewed": 7650000, "accepted": 7650000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005)"}, {"code": "M-006", "name": "배관 100A", "status": "조정", "claim": 3000000, "reviewed": 2700000, "accepted": 2700000, "checked": true, "notes": "초과 청구 10m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006); 검토수량.xlsx 7행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 362000, "reviewed": 362000, "accepted": 362000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 65000, "reviewed": 65000, "accepted": 65000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 626000, "reviewed": 626000, "accepted": 626000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "보류", "claim": 120000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "증빙 누락, 보류", "cause": "증빙 누락", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 237000, "reviewed": 237000, "accepted": 237000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사04", "month": "2026-11", "ppt": "협력사04_2026-11_검토.pptx", "warnings": 0, "labor": "불일치", "items": [{"code": "M-001", "name": "전선관 28C", "status": "조정", "claim": 350000, "reviewed": 300000, "accepted": 300000, "checked": true, "notes": "초과 청구 10m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "케이블트레이 W300", "status": "미검토", "claim": 2200000, "reviewed": 2200000, "accepted": 2200000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002)"}, {"code": "M-003", "name": "밸브 100A", "status": "이상 없음", "claim": 25500000, "reviewed": 25500000, "accepted": 25500000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "배관 100A", "status": "조정", "claim": 1800000, "reviewed": 1650000, "accepted": 1650000, "checked": false, "notes": "산출서 55 ≠ 내역서 60, 초과 청구 5m, 미검토(도면 확인 안 함)", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004)"}, {"code": "M-005", "name": "사각덕트 500x300", "status": "조정", "claim": 10350000, "reviewed": 10125000, "accepted": 10125000, "checked": true, "notes": "초과 청구 5m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "배관 50A", "status": "이상 없음", "claim": 1620000, "reviewed": 1620000, "accepted": 1620000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006); 검토수량.xlsx 7행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 434000, "reviewed": 434000, "accepted": 434000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 58000, "reviewed": 58000, "accepted": 58000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 402000, "reviewed": 402000, "accepted": 402000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 98000, "reviewed": 98000, "accepted": 98000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 414000, "reviewed": 414000, "accepted": 414000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사04", "month": "2026-12", "ppt": "협력사04_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "보온 25T", "status": "미검토", "claim": 2500000, "reviewed": 2500000, "accepted": 2500000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001)"}, {"code": "M-002", "name": "전선관 28C", "status": "미검토", "claim": 700000, "reviewed": 700000, "accepted": 700000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002)"}, {"code": "M-003", "name": "배관 100A", "status": "조정", "claim": 2100000, "reviewed": 1950000, "accepted": 1950000, "checked": true, "notes": "산출서 65 ≠ 내역서 70, 초과 청구 5m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "배관 50A", "status": "보류", "claim": 2160000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 5행; 검토수량.xlsx 5행"}, {"code": "M-005", "name": "밸브 100A", "status": "이상 없음", "claim": 24000000, "reviewed": 24000000, "accepted": 24000000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "케이블트레이 W300", "status": "미검토", "claim": 3600000, "reviewed": 3600000, "accepted": 3600000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006)"}, {"code": "코드 없음", "name": "배관 50A", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 5행(도면 DW-004)"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 353000, "reviewed": 353000, "accepted": 353000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 45000, "reviewed": 45000, "accepted": 45000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 535000, "reviewed": 535000, "accepted": 535000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 114000, "reviewed": 114000, "accepted": 114000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 220000, "reviewed": 220000, "accepted": 220000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사05", "month": "2026-11", "ppt": "협력사05_2026-11_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "배관 100A", "status": "조정", "claim": 4200000, "reviewed": 4050000, "accepted": 4050000, "checked": true, "notes": "초과 청구 5m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "사각덕트 500x300", "status": "이상 없음", "claim": 3600000, "reviewed": 3600000, "accepted": 3600000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "케이블트레이 W300", "status": "보류", "claim": 4200000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 4행; 검토수량.xlsx 4행"}, {"code": "M-004", "name": "보온 25T", "status": "이상 없음", "claim": 1250000, "reviewed": 1250000, "accepted": 1250000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "전선관 28C", "status": "이상 없음", "claim": 700000, "reviewed": 700000, "accepted": 700000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "배관 50A", "status": "미검토", "claim": 3060000, "reviewed": 3060000, "accepted": 3060000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006)"}, {"code": "코드 없음", "name": "케이블트레이 W300", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 4행(도면 DW-003)"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 538000, "reviewed": 538000, "accepted": 538000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 70000, "reviewed": 70000, "accepted": 70000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 647000, "reviewed": 647000, "accepted": 647000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 119000, "reviewed": 119000, "accepted": 119000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "조정", "claim": 243000, "reviewed": 213000, "accepted": 213000, "checked": false, "notes": "대장·안전팀 확인액 중 작은 값", "cause": "간접비 기준 초과", "source": "간접비.xlsx 6행"}]}, {"company": "협력사05", "month": "2026-12", "ppt": "협력사05_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "보온 25T", "status": "보류", "claim": 3000000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 2행; 검토수량.xlsx 2행"}, {"code": "M-002", "name": "사각덕트 500x300", "status": "이상 없음", "claim": 6750000, "reviewed": 6750000, "accepted": 6750000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "배관 50A", "status": "이상 없음", "claim": 4860000, "reviewed": 4860000, "accepted": 4860000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "도장 2회", "status": "보류", "claim": 900000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 5행"}, {"code": "M-005", "name": "전선관 28C", "status": "보류", "claim": 750000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 6행; 검토수량.xlsx 6행"}, {"code": "M-006", "name": "밸브 100A", "status": "보류", "claim": 7500000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 7행; 검토수량.xlsx 7행"}, {"code": "코드 없음", "name": "보온 25T", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 2행(도면 DW-001)"}, {"code": "코드 없음", "name": "도장 2회", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 5행(도면 DW-004)"}, {"code": "코드 없음", "name": "전선관 28C", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 6행(도면 DW-005)"}, {"code": "코드 없음", "name": "밸브 100A", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 7행(도면 DW-006)"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 459000, "reviewed": 459000, "accepted": 459000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 59000, "reviewed": 59000, "accepted": 59000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "조정", "claim": 671000, "reviewed": 631000, "accepted": 631000, "checked": false, "notes": "실납부액의 1/2(회사분) 초과", "cause": "간접비 기준 초과", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 106000, "reviewed": 106000, "accepted": 106000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 348000, "reviewed": 348000, "accepted": 348000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사06", "month": "2026-11", "ppt": "협력사06_2026-11_검토.pptx", "warnings": 0, "labor": "불일치", "items": [{"code": "M-001", "name": "도장 2회", "status": "미검토", "claim": 1620000, "reviewed": 1620000, "accepted": 1620000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001)"}, {"code": "M-002", "name": "전선관 28C", "status": "조정", "claim": 1300000, "reviewed": 1250000, "accepted": 1250000, "checked": false, "notes": "산출서 250 ≠ 내역서 260, 초과 청구 10m, 미검토(도면 확인 안 함)", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002)"}, {"code": "M-003", "name": "케이블트레이 W300", "status": "이상 없음", "claim": 4800000, "reviewed": 4800000, "accepted": 4800000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "배관 50A", "status": "조정", "claim": 1620000, "reviewed": 1440000, "accepted": 1440000, "checked": true, "notes": "산출서 80 ≠ 내역서 90, 초과 청구 10m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "배관 100A", "status": "이상 없음", "claim": 8100000, "reviewed": 8100000, "accepted": 8100000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "사각덕트 500x300", "status": "이상 없음", "claim": 4050000, "reviewed": 4050000, "accepted": 4050000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006); 검토수량.xlsx 7행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 314000, "reviewed": 314000, "accepted": 314000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 57000, "reviewed": 57000, "accepted": 57000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "조정", "claim": 641000, "reviewed": 601000, "accepted": 601000, "checked": false, "notes": "실납부액의 1/2(회사분) 초과", "cause": "간접비 기준 초과", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 113000, "reviewed": 113000, "accepted": 113000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 299000, "reviewed": 299000, "accepted": 299000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사06", "month": "2026-12", "ppt": "협력사06_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "배관 100A", "status": "조정", "claim": 5400000, "reviewed": 5100000, "accepted": 5100000, "checked": true, "notes": "초과 청구 10m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "밸브 100A", "status": "이상 없음", "claim": 24000000, "reviewed": 24000000, "accepted": 24000000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "도장 2회", "status": "조정", "claim": 1260000, "reviewed": 1170000, "accepted": 1170000, "checked": false, "notes": "산출서 130 ≠ 내역서 140, 초과 청구 10m2, 미검토(도면 확인 안 함)", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003)"}, {"code": "M-004", "name": "케이블트레이 W300", "status": "이상 없음", "claim": 2400000, "reviewed": 2400000, "accepted": 2400000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "보온 25T", "status": "이상 없음", "claim": 750000, "reviewed": 750000, "accepted": 750000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "전선관 28C", "status": "보류", "claim": 500000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 7행; 검토수량.xlsx 7행"}, {"code": "코드 없음", "name": "전선관 28C", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 7행(도면 DW-006)"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 495000, "reviewed": 495000, "accepted": 495000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 72000, "reviewed": 72000, "accepted": 72000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 544000, "reviewed": 544000, "accepted": 544000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 111000, "reviewed": 111000, "accepted": 111000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 350000, "reviewed": 350000, "accepted": 350000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사07", "month": "2026-11", "ppt": "협력사07_2026-11_검토.pptx", "warnings": 0, "labor": "불일치", "items": [{"code": "M-001", "name": "케이블트레이 W300", "status": "이상 없음", "claim": 3400000, "reviewed": 3400000, "accepted": 3400000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "밸브 100A", "status": "이상 없음", "claim": 31500000, "reviewed": 31500000, "accepted": 31500000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "배관 100A", "status": "미검토", "claim": 6600000, "reviewed": 6600000, "accepted": 6600000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003)"}, {"code": "M-004", "name": "배관 50A", "status": "이상 없음", "claim": 4680000, "reviewed": 4680000, "accepted": 4680000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "도장 2회", "status": "미검토", "claim": 1980000, "reviewed": 1980000, "accepted": 1980000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005)"}, {"code": "M-006", "name": "사각덕트 500x300", "status": "조정", "claim": 6300000, "reviewed": 6075000, "accepted": 6075000, "checked": true, "notes": "산출서 135 ≠ 내역서 140, 초과 청구 5m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006); 검토수량.xlsx 7행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 381000, "reviewed": 381000, "accepted": 381000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 50000, "reviewed": 50000, "accepted": 50000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 465000, "reviewed": 465000, "accepted": 465000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 83000, "reviewed": 83000, "accepted": 83000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "조정", "claim": 277000, "reviewed": 247000, "accepted": 247000, "checked": false, "notes": "대장·안전팀 확인액 중 작은 값", "cause": "간접비 기준 초과", "source": "간접비.xlsx 6행"}]}, {"company": "협력사07", "month": "2026-12", "ppt": "협력사07_2026-12_검토.pptx", "warnings": 0, "labor": "불일치", "items": [{"code": "M-001", "name": "도장 2회", "status": "이상 없음", "claim": 1080000, "reviewed": 1080000, "accepted": 1080000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "배관 100A", "status": "이상 없음", "claim": 3900000, "reviewed": 3900000, "accepted": 3900000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "밸브 100A", "status": "미검토", "claim": 15000000, "reviewed": 15000000, "accepted": 15000000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003)"}, {"code": "M-004", "name": "케이블트레이 W300", "status": "이상 없음", "claim": 800000, "reviewed": 800000, "accepted": 800000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "보온 25T", "status": "이상 없음", "claim": 3500000, "reviewed": 3500000, "accepted": 3500000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "사각덕트 500x300", "status": "조정", "claim": 9000000, "reviewed": 8550000, "accepted": 8550000, "checked": true, "notes": "초과 청구 10m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006); 검토수량.xlsx 7행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 499000, "reviewed": 499000, "accepted": 499000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 60000, "reviewed": 60000, "accepted": 60000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "조정", "claim": 653000, "reviewed": 613000, "accepted": 613000, "checked": false, "notes": "실납부액의 1/2(회사분) 초과", "cause": "간접비 기준 초과", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 99000, "reviewed": 99000, "accepted": 99000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 345000, "reviewed": 345000, "accepted": 345000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사08", "month": "2026-11", "ppt": "협력사08_2026-11_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "도장 2회", "status": "미검토", "claim": 180000, "reviewed": 180000, "accepted": 180000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001)"}, {"code": "M-002", "name": "케이블트레이 W300", "status": "이상 없음", "claim": 5600000, "reviewed": 5600000, "accepted": 5600000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "밸브 100A", "status": "조정", "claim": 13500000, "reviewed": 12000000, "accepted": 12000000, "checked": true, "notes": "산출서 80 ≠ 내역서 90, 초과 청구 10EA", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "배관 50A", "status": "이상 없음", "claim": 1080000, "reviewed": 1080000, "accepted": 1080000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "보온 25T", "status": "조정", "claim": 7000000, "reviewed": 6750000, "accepted": 6750000, "checked": false, "notes": "산출서 270 ≠ 내역서 280, 초과 청구 10m2, 미검토(도면 확인 안 함)", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005)"}, {"code": "M-006", "name": "배관 100A", "status": "조정", "claim": 1800000, "reviewed": 1500000, "accepted": 1500000, "checked": true, "notes": "초과 청구 10m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006); 검토수량.xlsx 7행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 525000, "reviewed": 525000, "accepted": 525000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 51000, "reviewed": 51000, "accepted": 51000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 402000, "reviewed": 402000, "accepted": 402000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 99000, "reviewed": 99000, "accepted": 99000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "조정", "claim": 288000, "reviewed": 258000, "accepted": 258000, "checked": false, "notes": "대장·안전팀 확인액 중 작은 값", "cause": "간접비 기준 초과", "source": "간접비.xlsx 6행"}]}, {"company": "협력사08", "month": "2026-12", "ppt": "협력사08_2026-12_검토.pptx", "warnings": 0, "labor": "불일치", "items": [{"code": "M-001", "name": "전선관 28C", "status": "조정", "claim": 1300000, "reviewed": 1250000, "accepted": 1250000, "checked": true, "notes": "초과 청구 10m", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "케이블트레이 W300", "status": "보류", "claim": 4800000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 3행; 검토수량.xlsx 3행"}, {"code": "M-003", "name": "도장 2회", "status": "이상 없음", "claim": 1170000, "reviewed": 1170000, "accepted": 1170000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "M-004", "name": "보온 25T", "status": "이상 없음", "claim": 5500000, "reviewed": 5500000, "accepted": 5500000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 5행; 물량산출서.xlsx 5행(도면 DW-004); 검토수량.xlsx 5행"}, {"code": "M-005", "name": "배관 50A", "status": "이상 없음", "claim": 4860000, "reviewed": 4860000, "accepted": 4860000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 6행; 물량산출서.xlsx 6행(도면 DW-005); 검토수량.xlsx 6행"}, {"code": "M-006", "name": "밸브 100A", "status": "조정", "claim": 37500000, "reviewed": 36750000, "accepted": 36750000, "checked": false, "notes": "산출서 245 ≠ 내역서 250, 초과 청구 5EA, 미검토(도면 확인 안 함)", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 7행; 물량산출서.xlsx 7행(도면 DW-006)"}, {"code": "코드 없음", "name": "케이블트레이 W300", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 3행(도면 DW-002)"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 53000, "reviewed": 53000, "accepted": 53000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 518000, "reviewed": 518000, "accepted": 518000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 138000, "reviewed": 138000, "accepted": 138000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 452000, "reviewed": 452000, "accepted": 452000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사09", "month": "2026-12", "ppt": "협력사09_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "우레탄방수 노출형", "status": "이상 없음", "claim": 8400000, "reviewed": 8400000, "accepted": 8400000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "시트방수 2mm", "status": "이상 없음", "claim": 4400000, "reviewed": 4400000, "accepted": 4400000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "코킹 실리콘", "status": "이상 없음", "claim": 1400000, "reviewed": 1400000, "accepted": 1400000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 600000, "reviewed": 600000, "accepted": 600000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 110000, "reviewed": 110000, "accepted": 110000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 300000, "reviewed": 300000, "accepted": 300000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사10", "month": "2026-12", "ppt": "협력사10_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "수성페인트 2회", "status": "조정", "claim": 7200000, "reviewed": 6900000, "accepted": 6900000, "checked": true, "notes": "초과 청구 50m2", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "에폭시 3mm", "status": "조정", "claim": 16000000, "reviewed": 15360000, "accepted": 15360000, "checked": true, "notes": "초과 청구 20m2", "cause": "물량 초과 청구", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "방청도장 1회", "status": "이상 없음", "claim": 1500000, "reviewed": 1500000, "accepted": 1500000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 600000, "reviewed": 600000, "accepted": 600000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 110000, "reviewed": 110000, "accepted": 110000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 300000, "reviewed": 300000, "accepted": 300000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사11", "month": "2026-12", "ppt": "협력사11_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "난간 H1200", "status": "이상 없음", "claim": 5100000, "reviewed": 5100000, "accepted": 5100000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "스틸그레이팅 I-32", "status": "이상 없음", "claim": 3800000, "reviewed": 3800000, "accepted": 3800000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "점검구 600x600", "status": "이상 없음", "claim": 900000, "reviewed": 900000, "accepted": 900000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "간접비", "name": "건강보험료", "status": "보류", "claim": 420000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "증빙 누락, 보류", "cause": "증빙 누락", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 600000, "reviewed": 600000, "accepted": 600000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "보류", "claim": 110000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "증빙 누락, 보류", "cause": "증빙 누락", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "보류", "claim": 300000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "증빙 누락, 보류", "cause": "증빙 누락", "source": "간접비.xlsx 6행"}]}, {"company": "협력사12", "month": "2026-12", "ppt": "협력사12_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "스프링클러헤드 72도", "status": "보류", "claim": 4500000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 2행; 검토수량.xlsx 2행"}, {"code": "M-002", "name": "소화배관 65A", "status": "이상 없음", "claim": 6120000, "reviewed": 6120000, "accepted": 6120000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "감지기 연기식", "status": "보류", "claim": 2340000, "reviewed": 0, "accepted": 0, "checked": true, "notes": "산출서 짝 없음", "cause": "항목 짝 미확정", "source": "기성내역서.xlsx 4행; 검토수량.xlsx 4행"}, {"code": "코드 없음", "name": "SP헤드 72℃", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 2행(도면 DW-001)"}, {"code": "코드 없음", "name": "연감지기 연기", "status": "보류", "claim": 0, "reviewed": 0, "accepted": 0, "checked": false, "notes": "내역서 짝 없음, 담당자 확정 필요", "cause": "항목 짝 미확정", "source": "물량산출서.xlsx 4행(도면 DW-003)"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 600000, "reviewed": 600000, "accepted": 600000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 110000, "reviewed": 110000, "accepted": 110000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 300000, "reviewed": 300000, "accepted": 300000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사13", "month": "2026-12", "ppt": "협력사13_2026-12_검토.pptx", "warnings": 2, "labor": "일치", "items": [{"code": "M-001", "name": "LED등기구 40W", "status": "이상 없음", "claim": 7200000, "reviewed": 7200000, "accepted": 7200000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "콘센트 2구", "status": "이상 없음", "claim": 1800000, "reviewed": 1800000, "accepted": 1800000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "전선 HFIX 2.5", "status": "이상 없음", "claim": 4500000, "reviewed": 4500000, "accepted": 4500000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 600000, "reviewed": 600000, "accepted": 600000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 110000, "reviewed": 110000, "accepted": 110000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 300000, "reviewed": 300000, "accepted": 300000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사14", "month": "2026-12", "ppt": "협력사14_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "자기질타일 600x600", "status": "미검토", "claim": 14700000, "reviewed": 14700000, "accepted": 14700000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001)"}, {"code": "M-002", "name": "도기질타일 300x600", "status": "미검토", "claim": 10080000, "reviewed": 10080000, "accepted": 10080000, "checked": false, "notes": "미검토(도면 확인 안 함)", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002)"}, {"code": "M-003", "name": "줄눈 3mm", "status": "이상 없음", "claim": 1080000, "reviewed": 1080000, "accepted": 1080000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 600000, "reviewed": 600000, "accepted": 600000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 110000, "reviewed": 110000, "accepted": 110000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 300000, "reviewed": 300000, "accepted": 300000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사15", "month": "2026-12", "ppt": "협력사15_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "석고보드 9.5T", "status": "이상 없음", "claim": 8800000, "reviewed": 8800000, "accepted": 8800000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "텍스 600x600", "status": "이상 없음", "claim": 9000000, "reviewed": 9000000, "accepted": 9000000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "걸레받이 H100", "status": "이상 없음", "claim": 2100000, "reviewed": 2100000, "accepted": 2100000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "조정", "claim": 600000, "reviewed": 500000, "accepted": 500000, "checked": false, "notes": "실납부액의 1/2(회사분) 초과", "cause": "간접비 기준 초과", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 110000, "reviewed": 110000, "accepted": 110000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "조정", "claim": 300000, "reviewed": 250000, "accepted": 250000, "checked": false, "notes": "대장·안전팀 확인액 중 작은 값", "cause": "간접비 기준 초과", "source": "간접비.xlsx 6행"}]}, {"company": "협력사16", "month": "2026-12", "ppt": "협력사16_2026-12_검토.pptx", "warnings": 0, "labor": "일치", "items": [{"code": "M-001", "name": "방화문 900x2100", "status": "이상 없음", "claim": 11520000, "reviewed": 11520000, "accepted": 11520000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "유리 24T", "status": "이상 없음", "claim": 11700000, "reviewed": 11700000, "accepted": 11700000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "하드웨어 문 1조", "status": "이상 없음", "claim": 1560000, "reviewed": 1560000, "accepted": 1560000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "간접비", "name": "건강보험료", "status": "보류", "claim": 420000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "전월 누계 미확인, 보류", "cause": "누계 확인 필요", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "보류", "claim": 54000, "reviewed": 0, "accepted": 0, "checked": false, "notes": "전월 누계 미확인, 보류", "cause": "누계 확인 필요", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 600000, "reviewed": 600000, "accepted": 600000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 110000, "reviewed": 110000, "accepted": 110000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 300000, "reviewed": 300000, "accepted": 300000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}, {"company": "협력사17", "month": "2026-12", "ppt": "협력사17_2026-12_검토.pptx", "warnings": 1, "labor": "불일치", "items": [{"code": "M-001", "name": "사각덕트 500x300", "status": "이상 없음", "claim": 7200000, "reviewed": 7200000, "accepted": 7200000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 2행; 물량산출서.xlsx 2행(도면 DW-001); 검토수량.xlsx 2행"}, {"code": "M-002", "name": "스파이럴덕트 D200", "status": "이상 없음", "claim": 3920000, "reviewed": 4200000, "accepted": 3920000, "checked": true, "notes": "검토수량이 청구보다 많음, 청구까지 인정", "cause": "", "source": "기성내역서.xlsx 3행; 물량산출서.xlsx 3행(도면 DW-002); 검토수량.xlsx 3행"}, {"code": "M-003", "name": "댐퍼 500x300", "status": "이상 없음", "claim": 1980000, "reviewed": 1980000, "accepted": 1980000, "checked": true, "notes": "", "cause": "", "source": "기성내역서.xlsx 4행; 물량산출서.xlsx 4행(도면 DW-003); 검토수량.xlsx 4행"}, {"code": "간접비", "name": "건강보험료", "status": "이상 없음", "claim": 420000, "reviewed": 420000, "accepted": 420000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 2행"}, {"code": "간접비", "name": "장기요양보험료", "status": "이상 없음", "claim": 54000, "reviewed": 54000, "accepted": 54000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 3행"}, {"code": "간접비", "name": "연금보험료", "status": "이상 없음", "claim": 600000, "reviewed": 600000, "accepted": 600000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 4행"}, {"code": "간접비", "name": "고용보험료", "status": "이상 없음", "claim": 110000, "reviewed": 110000, "accepted": 110000, "checked": false, "notes": "완납 확인, 청구 금액 근거 미확인", "cause": "", "source": "간접비.xlsx 5행"}, {"code": "간접비", "name": "안전관리비", "status": "이상 없음", "claim": 300000, "reviewed": 300000, "accepted": 300000, "checked": false, "notes": "", "cause": "", "source": "간접비.xlsx 6행"}]}], "list": [{"month": "2026-11", "company": "협력사01", "trade": "기계배관", "memo": ""}, {"month": "2026-11", "company": "협력사03", "trade": "기계", "memo": ""}, {"month": "2026-11", "company": "협력사04", "trade": "기계", "memo": ""}, {"month": "2026-11", "company": "협력사05", "trade": "설비", "memo": ""}, {"month": "2026-11", "company": "협력사06", "trade": "설비", "memo": ""}, {"month": "2026-11", "company": "협력사07", "trade": "기계", "memo": ""}, {"month": "2026-11", "company": "협력사08", "trade": "설비", "memo": ""}, {"month": "2026-12", "company": "협력사01", "trade": "기계배관", "memo": ""}, {"month": "2026-12", "company": "협력사02", "trade": "전기", "memo": "표준 양식이 아님, 열 연결안 확정 필요"}, {"month": "2026-12", "company": "협력사03", "trade": "기계", "memo": ""}, {"month": "2026-12", "company": "협력사04", "trade": "기계", "memo": ""}, {"month": "2026-12", "company": "협력사05", "trade": "설비", "memo": ""}, {"month": "2026-12", "company": "협력사06", "trade": "설비", "memo": ""}, {"month": "2026-12", "company": "협력사07", "trade": "기계", "memo": ""}, {"month": "2026-12", "company": "협력사08", "trade": "설비", "memo": ""}, {"month": "2026-12", "company": "협력사09", "trade": "방수", "memo": ""}, {"month": "2026-12", "company": "협력사10", "trade": "도장", "memo": ""}, {"month": "2026-12", "company": "협력사11", "trade": "금속", "memo": ""}, {"month": "2026-12", "company": "협력사12", "trade": "소방", "memo": ""}, {"month": "2026-12", "company": "협력사13", "trade": "전기", "memo": ""}, {"month": "2026-12", "company": "협력사14", "trade": "타일", "memo": ""}, {"month": "2026-12", "company": "협력사15", "trade": "수장", "memo": ""}, {"month": "2026-12", "company": "협력사16", "trade": "창호", "memo": ""}, {"month": "2026-12", "company": "협력사17", "trade": "덕트", "memo": ""}, {"month": "2026-12", "company": "협력사18", "trade": "철거", "memo": "간접비.xlsx: 파일 없음"}]}</script>
+<script>
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const won = v => Math.round(v).toLocaleString("ko-KR");
+const sum = (rows, f) => rows.reduce((t, r) => t + f(r), 0);
+const pct = (a, b) => b ? (a / b * 100).toFixed(1) + "%" : "-";
+const cut = i => i.claim - i.accepted;
+const byName = (a, b) => a.company.localeCompare(b.company, "ko");
+const byCut = (a, b) => cut(b) - cut(a) || byName(a, b);
+const PAIR = "항목 짝 미확정", KEY = { "이상 없음": "match", "조정": "adjust", "보류": "hold", "미검토": "unseen" };
+const ACTION = {
+  "항목 짝 미확정": "담당자가 산출서와 내역서의 짝을 확정해야 함",
+  "단위 다름": "협력사에 단위를 맞춘 자료를 다시 받아야 함",
+  "증빙 누락": "협력사에 증빙 제출을 요청해야 함",
+  "누계 확인 필요": "전월 누계 영수증을 확인해야 함",
+  "물량 초과 청구": "확인된 물량까지만 인정하는 안",
+  "간접비 기준 초과": "회사 납부분·확인액까지만 인정하는 안",
+  "기타 보류": "사유 확인 필요",
+};
+let now;  // 지금 기성월의 집계
+
+function el(tag, cls, ...kids) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...kids.map(k => k ?? "-"));
+  return e;
+}
+function button(cls, click, ...kids) { const b = el("button", cls, ...kids); b.type = "button"; b.onclick = click; return b; }
+function option(value, text) { const o = el("option", "", text); o.value = value; return o; }
+const chip = status => el("span", "nw", el("i", "key " + KEY[status]), status === "이상 없음" ? "일치" : status);
+function table(node, heads, rows, empty) {
+  if (!rows.length) { node.replaceChildren(el("caption", "empty", empty)); return; }
+  const cells = (tag, row) => el("tr", "", ...row.map((v, i) => el(tag, heads[i][1], v)));
+  node.replaceChildren(el("thead", "", cells("th", heads.map(h => h[0]))), el("tbody", "", ...rows.map(r => cells("td", r))));
+}
+
+// ---- 집계: 판정과 금액은 검토결과 엑셀 값이고, 여기서는 더하기와 세기만 한다 ----
+const orphan = i => i.notes.startsWith("내역서 짝 없음");  // 짝 없는 산출서 행. 내역서 쪽에서 이미 센다.
+const matchRate = items => pct(items.filter(i => i.status === "이상 없음" && !orphan(i)).length, items.filter(i => !orphan(i)).length);
+
+function firm(r) {
+  const items = r.items.map(i => ({ ...i, company: r.company }));
+  const of = s => sum(items.filter(i => i.status === s), cut);
+  const billed = items.filter(i => i.code !== "간접비" && !orphan(i));
+  const groups = {};
+  for (const i of items) if (i.cause && !orphan(i)) (groups[i.cause] ??= []).push(i.name);
+  const lines = Object.entries(groups).map(([name, list]) =>
+    `${name} ${list.length}건` + (/증빙|간접비/.test(name) ? `(${list.join(", ")})` : ""));
+  if (r.labor !== "일치") lines.push(`실투입인력 ${r.labor}`);
+  const unseen = items.filter(i => i.status === "미검토").length;
+  const state = lines.length ? "확인 필요" : unseen ? "미검토 있음" : "이상 없음";
+  if (unseen) lines.push(`미검토 ${unseen}건`);
+  return {
+    ...r, items, state, content: lines.join(", ") || "조정·보류 없음",
+    trade: DATA.list.find(l => l.month === r.month && l.company === r.company)?.trade || "",
+    claim: sum(items, i => i.claim), accepted: sum(items, i => i.accepted), adjust: of("조정"), hold: of("보류"),
+    direct: sum(billed, i => i.claim), drawn: sum(billed.filter(i => i.checked), i => i.claim),
+    blind: sum(billed.filter(i => !i.checked), i => i.accepted),
+  };
+}
+
+function collect(month) {
+  const firms = DATA.results.filter(r => r.month === month).map(firm).sort((a, b) => b.adjust + b.hold - a.adjust - a.hold || byName(a, b));
+  const done = new Set(firms.map(f => f.company));
+  const pending = DATA.list.filter(l => l.month === month && !done.has(l.company)).sort(byName);
+  const items = firms.flatMap(f => f.items), causes = {};
+  for (const i of items.filter(i => i.cause)) {
+    const c = causes[i.cause] ??= { name: i.cause, adjust: 0, hold: 0, items: [] };
+    c[i.status === "보류" ? "hold" : "adjust"] += cut(i);
+    if (!orphan(i)) c.items.push(i);
+  }
+  const t = k => sum(firms, f => f[k]);
+  return { month, firms, pending, items, causes: Object.values(causes).sort((a, b) => b.adjust + b.hold - a.adjust - a.hold),
+    claim: t("claim"), accepted: t("accepted"), adjust: t("adjust"), hold: t("hold"), direct: t("direct"), drawn: t("drawn"), blind: t("blind") };
+}
+
+// ---- 그림 ----
+function showTip(x, y, text) {
+  const t = $("tip");
+  t.textContent = text; t.hidden = false;
+  t.style.left = Math.max(8, Math.min(x + 14, innerWidth - t.offsetWidth - 8)) + "px";
+  t.style.top = Math.max(8, Math.min(y + 14, innerHeight - t.offsetHeight - 8)) + "px";
+}
+const hideTip = () => { $("tip").hidden = true; };
+
+function bars(node, rows) {
+  if (!rows.length) { node.replaceChildren(el("p", "empty", "조정·보류금액이 없습니다.")); return; }
+  const max = Math.max(...rows.map(r => r.adjust + r.hold));
+  node.replaceChildren(...rows.map(r => {
+    const parts = [["adjust", r.adjust], ["hold", r.hold]].filter(p => p[1] > 0);
+    const track = el("span", "track", ...parts.map(([cls, v], i) => {
+      const s = el("span", `seg ${cls}${i === parts.length - 1 ? " last" : ""}`);
+      s.style.width = v / max * 100 + "%";
+      return s;
+    }), el("span", "", won(r.adjust + r.hold)));
+    const row = button("bar", () => { hideTip(); r.click(); }, el("span", "", r.name), track, ...(r.why ? [el("span", "why", r.why)] : []));
+    const text = [r.name, ...parts.map(([c, v]) => `${c === "hold" ? "보류" : "조정"} ${won(v)}원`),
+      `전체 조정·보류의 ${pct(r.adjust + r.hold, now.adjust + now.hold)}`].join("\n");
+    row.setAttribute("aria-label", [text.replaceAll("\n", ", "), r.why, "근거 열기"].filter(Boolean).join(", "));
+    row.onmousemove = e => showTip(e.clientX, e.clientY, text);
+    row.onmouseleave = hideTip;
+    return row;
+  }));
+}
+
+function ring() {
+  const rows = now.items.filter(i => !orphan(i));
+  if (!rows.length) { $("ring").replaceChildren(el("p", "empty", "검토한 항목이 없습니다.")); return; }
+  const parts = Object.entries(KEY).map(([status, cls]) => ({ status, cls, items: rows.filter(i => i.status === status) }));
+  const svg = (tag, attrs, text) => {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text) e.textContent = text;
+    return e;
+  };
+  const label = p => `${p.status === "이상 없음" ? "일치" : p.status} ${p.items.length}건, ${pct(p.items.length, rows.length)}`;
+  const open = p => { hideTip(); openList(`${p.status === "이상 없음" ? "일치" : p.status} 항목`, p.items); };
+  const R = 68, around = 2 * Math.PI * R, shown = parts.filter(p => p.items.length), gap = shown.length > 1 ? 2 : 0;
+  const chart = svg("svg", { viewBox: "0 0 160 160", role: "img", "aria-label": parts.map(label).join(" / ") });
+  let start = 0;
+  for (const p of shown) {
+    const length = p.items.length / rows.length * around, seen = Math.max(length - gap, 1);
+    const arc = svg("circle", { cx: 80, cy: 80, r: R, stroke: `var(--${p.cls})`, transform: "rotate(-90 80 80)", style: "cursor:pointer",
+      "stroke-dasharray": `${seen} ${around - seen}`, "stroke-dashoffset": -start, "pointer-events": "stroke" });
+    arc.onmousemove = e => showTip(e.clientX, e.clientY, label(p));
+    arc.onmouseleave = hideTip;
+    arc.onclick = () => open(p);
+    chart.append(arc);
+    start += length;
+  }
+  chart.append(svg("text", { x: 80, y: 86 }, matchRate(rows)), svg("text", { x: 80, y: 106, class: "cap" }, `${rows.length}건 중 ${parts[0].items.length}건`));
+  const list = el("table", "");
+  list.append(el("tbody", "", ...parts.map(p => el("tr", "",
+    el("td", "nw", el("i", "key " + p.cls), button("link", () => open(p), p.status === "이상 없음" ? "일치" : p.status)),
+    el("td", "n", p.items.length + "건"), el("td", "n", pct(p.items.length, rows.length))))));
+  $("ring").replaceChildren(chart, list);
+}
+
+// ---- 보고 화면 ----
+const TOP = 5;
+function report() {
+  const cutAll = now.adjust + now.hold;
+  const b = v => el("b", "", won(v) + "원");
+  $("lead").replaceChildren(...(now.firms.length ? ["청구 ", b(now.claim), " 중 ", b(now.accepted), "을 인정하는 안입니다. ",
+    ...(now.hold ? ["보류 ", b(now.hold), "은 확인 결과에 따라 인정금액이 늘 수 있습니다."] : [])] : ["이 달의 검토 결과가 없습니다."]));
+
+  const tile = (name, v, cls, key) => el("div", cls, el("span", "sub", ...(key ? [el("i", "key " + key)] : []), name), el("b", "", won(v), el("small", "", "원")));
+  const hero = tile("조정·보류금액", cutAll, "hero");
+  hero.append(el("span", "sub", `청구금액의 ${pct(cutAll, now.claim)}`));
+  $("amounts").replaceChildren(hero, tile("협력사 청구금액", now.claim), tile("인정금액", now.accepted), el("div"),
+    tile("조정(인정하지 않는 안)", now.adjust, "", "adjust"), tile("보류(확인 후 결정)", now.hold, "", "hold"));
+  ring();
+
+  bars($("causes"), now.causes.filter(c => c.adjust + c.hold).map(c => ({ ...c, why: ACTION[c.name], click: () => openList(c.name, c.items, ACTION[c.name]) })));
+  const big = now.firms.filter(f => f.adjust + f.hold), top = big.slice(0, TOP), rest = big.slice(TOP);
+  bars($("topFirms"), top.map(f => ({ name: f.company, adjust: f.adjust, hold: f.hold, why: f.content, click: () => openFirm(f.company, big.map(x => x.company)) })));
+  $("rest").textContent = rest.length ? `그 밖의 ${rest.length}곳 합계 ${won(sum(rest, f => f.adjust + f.hold))}원` : "";
+
+  // 한 장에 들어가도록 이름은 일부만 쓴다. 전체는 상세 화면에 있다.
+  const few = list => list.slice(0, 4).join(", ") + (list.length > 4 ? ` 외 ${list.length - 4}곳` : "");
+  const names = list => [...list.slice(0, 8).flatMap((f, i) => [i ? ", " : "", button("link", () => openFirm(f.company, list.map(x => x.company)), f.company)]),
+    list.length > 8 ? ` 외 ${list.length - 8}곳` : ""];
+  const reasons = {};
+  for (const p of now.pending) (reasons[p.memo || "검토 시작 전"] ??= []).push(p.company);
+  const labor = now.firms.filter(f => f.labor !== "일치").sort(byName), checks = [];
+  if (now.pending.length) checks.push(["검토 전인 협력사가 ", el("b", "", `${now.pending.length}곳`), " 있고, 위 금액에 들어 있지 않습니다. ",
+    Object.entries(reasons).map(([why, list]) => `${few(list)}(${why})`).join(", ")]);
+  if (now.blind) checks.push(["인정금액 중 ", b(now.blind), `은 도면으로 확인하지 않은 값입니다. 직접비 청구금액의 ${pct(now.drawn, now.direct)}를 도면으로 확인했습니다.`]);
+  if (labor.length) checks.push(["실투입인력이 출력일보와 PMIS에서 다르거나 확인되지 않은 협력사: ", ...names(labor)]);
+  $("checks").replaceChildren(...(checks.length ? checks : [["따로 확인할 것이 없습니다."]]).map(c => el("li", "", ...c)));
+}
+
+// ---- 상세 화면 ----
+function detail() {
+  const order = [...now.firms].sort(byName).map(f => f.company);
+  table($("firms"), [["협력사", "nw"], ["공종", "nw"], ["상태", "nw"], ["청구", "n"], ["인정", "n"], ["조정", "n"], ["보류", "n"],
+    ["일치율", "n"], ["도면 검토", "n"], ["검토 내용", "text"], ["투입인력", "nw"], ["경고", "n"], ["PPT", "nw"]],
+    [...now.firms, ...now.pending].sort(byName).map(f => f.items
+      ? [button("link", () => openFirm(f.company, order), f.company), f.trade || "-", f.state, won(f.claim), won(f.accepted), won(f.adjust), won(f.hold),
+        matchRate(f.items), pct(f.drawn, f.direct), f.content, f.labor, f.warnings + "건", ppt(f, "열기")]
+      : [f.company, f.trade || "-", "검토 전", "-", "-", "-", "-", "-", "-", f.memo || "검토 전", "-", "-", "-"]), "이 달의 검토 결과가 없습니다.");
+  const before = $("filter").value, causes = now.causes.map(c => c.name);
+  $("filter").replaceChildren(option("", "조정·보류 전체"), ...causes.map(n => option(n, n)), option("미검토", "미검토"), option("전체", "모든 항목"));
+  $("filter").value = [...causes, "미검토", "전체"].includes(before) ? before : "";
+  itemTable();
+}
+function itemTable() {
+  const v = $("filter").value;
+  const rows = now.items.filter(i => v === "전체" || (v === "미검토" ? i.status === v : v ? i.cause === v : i.cause)).sort(byCut);
+  $("itemsTitle").textContent = `항목 ${rows.length}건`;
+  table($("items"), [["협력사", "nw"], ["판정", "nw"], ["구분", "nw"], ["항목", "nw"], ["청구(원)", "n"], ["인정(원)", "n"], ["차이(원)", "n"], ["사유", "text"], ["출처", "src"]],
+    rows.map(i => [i.company, chip(i.status), i.code, i.name, ...(orphan(i) ? ["-", "-", "-"] : [i.claim, i.accepted, cut(i)].map(won)), i.notes || "-", i.source || "-"]),
+    "해당하는 항목이 없습니다.");
+}
+function ppt(f, text) {
+  if (!f.ppt) return "-";
+  const a = el("a", "", text);
+  a.href = encodeURIComponent(f.ppt);
+  a.setAttribute("aria-label", `${f.company} PPT 열기`);
+  return a;
+}
+
+// ---- 근거 창 ----
+let order = [], at = 0;
+function itemCard(i, withFirm) {
+  const amount = orphan(i) ? "내역서 짝 없음" : cut(i) ? `-${won(cut(i))}원` : `${won(i.accepted)}원`;
+  return el("div", "item", el("div", "top", el("h3", "", (withFirm ? i.company + " " : "") + i.name), el("span", "nw n", amount)),
+    el("p", "", chip(i.status), orphan(i) ? "" : ` · 청구 ${won(i.claim)} → 인정 ${won(i.accepted)}`),
+    ...(i.notes ? [el("p", "", i.notes)] : []), el("p", "sub", `출처: ${i.source || "미확인"}`));
+}
+function openDrawer(title, ...body) {
+  $("drawerTitle").textContent = title;
+  $("drawerBody").replaceChildren(...body);
+  $("prev").hidden = $("next").hidden = !order.length;
+  $("prev").disabled = at <= 0;
+  $("next").disabled = at >= order.length - 1;
+  if (!$("drawer").open) $("drawer").showModal();
+  $("drawer").scrollTop = 0;
+}
+function openList(title, items, note) {
+  order = [];
+  const rows = [...items].sort(byCut);
+  const total = sum(rows, cut);
+  openDrawer(title, el("p", "", `${rows.length}건, ${new Set(rows.map(i => i.company)).size}개사` + (total ? `, 조정·보류 ${won(total)}원` : "")),
+    ...(note ? [el("p", "sub", note)] : []), el("div", "", ...rows.map(i => itemCard(i, true))));
+  $("drawerBody").firstChild.style.marginBottom = "4px";
+}
+function openFirm(company, list) {
+  order = list; at = list.indexOf(company);
+  const f = now.firms.find(f => f.company === company);
+  const fact = (name, value) => el("div", "", el("span", "sub", name), el("b", "", value));
+  const todo = f.items.filter(i => i.cause || i.status === "미검토").sort(byCut), fine = f.items.filter(i => !todo.includes(i));
+  const more = el("details", "", el("summary", "", `일치 항목 ${fine.length}건`), ...fine.map(i => itemCard(i)));
+  openDrawer(f.trade ? `${company} (${f.trade})` : company, el("p", "", `${f.state}: ${f.content}`),
+    el("div", "facts", fact("청구", won(f.claim)), fact("인정", won(f.accepted)), fact("조정·보류", won(f.adjust + f.hold)),
+      fact("일치율", matchRate(f.items)), fact("도면 검토", pct(f.drawn, f.direct)), fact("투입인력", f.labor)),
+    ...(f.ppt ? [el("p", "", ppt(f, "이 협력사 PPT 열기"))] : []),
+    el("div", "", ...todo.map(i => itemCard(i))), ...(fine.length ? [more] : []));
+}
+const step = d => { if (order[at + d]) openFirm(order[at + d], order); };
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("close").onclick = () => $("drawer").close();
+$("drawer").onclick = e => { if (e.target === $("drawer")) $("drawer").close(); };
+$("drawer").onkeydown = e => { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); };
+
+// ---- 화면 전환: 주소에 남겨 새로고침해도 그대로 보인다 ----
+const months = [...new Set([...DATA.results, ...DATA.list].map(r => r.month))].sort().reverse();
+const [view0, month0] = location.hash.slice(1).split("/");
+let view = view0 === "detail" ? "detail" : "report";
+$("month").append(...months.map(m => option(m, `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`)));
+if (months.includes(month0)) $("month").value = month0;
+
+function show() {
+  $("report").hidden = view !== "report";
+  $("detail").hidden = view !== "detail";
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === view);
+  try { history.replaceState(null, "", `#${view}/${$("month").value}`); } catch { /* 주소를 못 바꾸는 미리보기 화면 */ }
+}
+function load() {
+  now = collect($("month").value);
+  const name = $("month").selectedOptions[0].textContent;
+  $("title").textContent = `${name} 기성 검토 보고 (초안)`;
+  document.title = `${now.month} 기성 검토 보고`;
+  const done = now.firms.length, all = done + now.pending.length;
+  $("status").textContent = [DATA.note, `협력사 ${all}곳 중 ${done}곳 검토`, `공무팀장 승인 전`, `${DATA.made} 작성`].filter(Boolean).join(" · ");
+  report(); detail(); show();
+}
+$("skipped").textContent = DATA.skipped.length ? `금액이나 기성월이 없어 제외한 결과 ${DATA.skipped.length}개: ${DATA.skipped.join(", ")}` : "";
+$("month").onchange = load;
+$("filter").onchange = itemTable;
+$("print").onclick = () => print();
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; show(); scrollTo(0, 0); };
+load();
+</script>
+</body>
+</html>
