@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>계약 검토판</title>
+<style>
+:root{
+  --ink:#16212e; --sub:#546273; --line:#d5dce4; --bg:#eef1f5; --card:#fff; --accent:#1f4e78; --accent-soft:#e3edf6;
+  --hi:#b3261e; --hi-bg:#fbe3e0; --mid:#8a5a00; --mid-bg:#fdefc8; --low:#2b5f8a; --low-bg:#e0edf8;
+  --clash:#5b3f93; --clash-bg:#ebe4f7; --ok:#2f6b3a; --ok-bg:#e2f1e4; --ask:#8c2f5b; --ask-bg:#f8e0ec; --human:#fffbe6; --human-line:#e2d08a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Pretendard","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #6aa5d8;outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--ink);color:#fff;padding:14px 24px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+header h1{font-size:19px;margin:0}
+.file{color:#c3cedb;font-size:14px;flex:1;min-width:180px}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:7px 14px;font-weight:600;font-size:14px}
+.btn:hover{background:var(--accent-soft)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.main:hover{background:#173c5d}
+.btn:disabled{opacity:.5;cursor:default}
+header .btn.main{border-color:#6f93b3}
+body>nav{background:#fff;border-bottom:1px solid var(--line);padding:0 24px;display:flex;gap:4px;overflow-x:auto}
+body>nav button{border:0;background:none;padding:12px 14px;font-weight:600;color:var(--sub);border-bottom:3px solid transparent;white-space:nowrap}
+body>nav button[aria-selected=true]{color:var(--accent);border-color:var(--accent)}
+.notice{margin:16px 24px 0;padding:10px 14px;border-radius:6px;background:var(--accent-soft);font-size:14px}
+.notice.err{background:var(--hi-bg);color:var(--hi)}
+main{padding:16px 24px 48px}
+.prog{padding:14px 16px;border-bottom:1px solid var(--line)}
+.prog b{font-size:20px}
+.bar{height:6px;background:var(--bg);border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.filters{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.filters button{border:1px solid var(--line);background:#fff;border-radius:14px;font-size:13px;padding:2px 10px}
+.filters button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.list{overflow:auto;margin:0;padding:0;list-style:none}
+.list button{width:100%;border:0;border-bottom:1px solid var(--bg);background:none;text-align:left;padding:10px 16px;display:flex;gap:10px;align-items:center}
+.list button:hover{background:#f6f8fa}
+.list button[aria-current=true]{background:var(--accent-soft);box-shadow:inset 4px 0 var(--accent)}
+.list span.nm{flex:1}
+.list .done{color:var(--ok);font-size:13px;font-weight:700}
+.tag{display:inline-block;border-radius:4px;padding:1px 8px;font-size:13px;font-weight:700;white-space:nowrap}
+.t상{background:var(--hi-bg);color:var(--hi)}.t중{background:var(--mid-bg);color:var(--mid)}.t하{background:var(--low-bg);color:var(--low)}
+.t충돌{background:var(--clash-bg);color:var(--clash)}.t확인{background:var(--ask-bg);color:var(--ask)}.t변경,.t이상{background:var(--ok-bg);color:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:14px}
+.card h2{font-size:21px;margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.card h3{font-size:15px;margin:0 0 10px}
+.meta{color:var(--sub);font-size:14px;margin:4px 0 0}
+.lead{margin:12px 0 0}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cmp>div,.pair>div{border:1px solid var(--line);border-radius:6px;padding:12px 14px;min-width:0}
+.cmp h4,.pair h4{margin:0 0 6px;font-size:13px;color:var(--sub)}
+.cl{margin:0 0 8px}.cl:last-child{margin:0}
+.art{font-weight:700;white-space:nowrap}
+.doc{display:block;font-size:13px;color:var(--sub)}
+.old{color:#d00000;font-weight:700}.new{color:#0033cc;font-weight:700}
+.refs{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.none{color:var(--sub)}
+.imp{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.imp dt{font-size:13px;color:var(--sub);font-weight:700}.imp dd{margin:2px 0 0}
+dl{margin:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pre{white-space:pre-wrap}
+.flag{background:var(--ask-bg);color:var(--ask);font-weight:700;border-radius:4px;padding:0 5px}
+.calc{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+label.f{display:block;font-size:13px;font-weight:700;color:var(--sub)}
+input[type=text],select,textarea{width:100%;border:1px solid #aeb9c5;border-radius:6px;padding:7px 10px;background:#fff;font-weight:400;font-size:15px;margin-top:3px}
+textarea{min-height:92px;resize:vertical;line-height:1.6}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:12px 0}
+.chk input{width:18px;height:18px;margin-top:4px}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.msg{color:var(--hi);font-weight:600;font-size:14px}
+.stamp{color:var(--ok);font-weight:700}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f3f6f9;white-space:nowrap}
+td.long{min-width:180px}
+.doc-page{max-width:1080px;margin:0 auto}.doc-page.sum{max-width:1360px}
+.doc-page h2{font-size:21px;margin:0 0 12px}.doc-page h3{font-size:16px;margin:24px 0 8px}
+.flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.flow li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#fff}
+.flow li.me{background:var(--human);border-color:var(--human-line)}
+.flow b{display:block}.flow small{color:var(--sub);font-size:13px}
+.no{margin:0;padding-left:20px}
+@media(max-width:1100px){.flow{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:860px){header,body>nav,main{padding-left:14px;padding-right:14px}.notice{margin:12px 14px 0}.cmp,.pair,.imp{grid-template-columns:minmax(0,1fr)}.calc,.flow{grid-template-columns:1fr 1fr}}
+@media print{td.long{min-width:0}header,body>nav,.notice,.noprint{display:none!important}body,main{background:#fff;padding:0}.card{border:0;padding:0}.wrap{overflow:visible}table{font-size:11px}@page{size:A4 landscape;margin:12mm}}
+.review{display:grid;grid-template-columns:230px minmax(0,1fr) 340px;gap:16px;align-items:start}
+.side,.panel{position:sticky;top:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+nav.side{background:var(--card);padding:0;gap:0;overflow:hidden}
+nav.side button{border-bottom:0;color:inherit;font-weight:400;white-space:normal}
+nav.side .filters button{padding:2px 10px}
+nav.side .filters button[aria-pressed=true]{color:#fff}
+nav.side .list button{padding:10px 14px;border-bottom:1px solid var(--bg)}
+.list{flex:1;min-height:0}
+.wait{color:var(--mid);font-size:13px;font-weight:700;white-space:nowrap}
+.keys{margin:0;padding:8px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--sub)}
+kbd{font:600 11px/1 inherit;font-family:inherit;border:1px solid var(--line);border-radius:3px;padding:1px 5px;background:var(--bg)}
+.evi h2:focus,.slide h2:focus{outline:none}
+.evi .imp{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.panel{background:var(--human);border-color:var(--human-line)}
+.pin{overflow:auto;padding:4px 16px;flex:1;min-height:0}
+.pin section{padding:12px 0;border-bottom:1px solid var(--human-line)}.pin section:last-child{border:0}
+.panel h3{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.panel h4{margin:8px 0 4px;font-size:13px;color:var(--sub)}
+.cnt{font-size:13px;color:var(--sub);font-weight:600}
+.hint{margin:0;font-size:13px;color:var(--sub)}
+.foot{border-top:1px solid var(--human-line);padding:12px 16px;background:#fff8d2}
+.foot .act{margin-top:8px}.foot .btn.main{flex:1}
+.foot p{margin:8px 0}
+.left{font-size:13px;color:var(--sub)}.left.ready{color:var(--ok);font-weight:700}
+.link{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;font-weight:600}
+.ns{display:flex;flex-direction:column;gap:4px}
+.n{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border:1px solid #cfc08a;border-radius:6px;background:#fff;padding:5px 10px}
+.n small{color:var(--sub);font-size:12px;text-align:right}
+.n b::before{content:"";display:inline-block;width:14px;height:14px;border:1.5px solid #8d99a6;border-radius:3px;margin-right:8px;vertical-align:-2px;font-size:12px;line-height:12px;text-align:center}
+.n[aria-pressed=true]{background:var(--ok-bg);border-color:#9cc5a4}
+.n[aria-pressed=true] b::before{content:"✓";background:var(--ok);border-color:var(--ok);color:#fff}
+.num{border:0;border-bottom:2px dotted var(--mid);background:#fff6d6;padding:0 2px;border-radius:2px 2px 0 0}
+.num[aria-pressed=true]{background:var(--ok-bg);border-bottom:2px solid var(--ok)}
+.num.hot{outline:3px solid #6aa5d8}
+.num:disabled{cursor:default}
+.opt{display:flex;gap:8px;align-items:center;border:1px solid #cfc08a;border-radius:6px;background:#fff;padding:6px 10px;cursor:pointer}
+.opt input{margin:0;width:16px;height:16px;flex:none}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft);font-weight:700}
+.opt:has(input:disabled){cursor:default;opacity:.75}
+.opt:has(input:focus-visible){outline:3px solid #6aa5d8;outline-offset:1px}.opt input:focus-visible{outline:none}
+.vs{display:grid;grid-template-columns:3fr 4fr 4fr;gap:5px}.vs .opt{padding:6px;gap:5px;font-size:14px;white-space:nowrap}
+.as{display:flex;flex-direction:column;gap:6px}
+#altbox{margin-top:6px}.btn.sm{font-size:13px;padding:3px 10px}
+textarea.low{min-height:52px}
+.panel label.f{margin-top:10px}.foot label.f{margin-top:0;display:flex;align-items:center;gap:10px;white-space:nowrap}.foot label.f input{margin:0;padding:5px 10px}
+.chk{margin:12px 0 0;font-size:14px}
+.unsaved{font-size:13px;font-weight:700;color:#ffd978}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:11px 18px;display:flex;gap:16px;align-items:center;box-shadow:0 6px 24px rgba(10,20,30,.3);max-width:calc(100vw - 28px);z-index:9}
+#toast button{border:0;background:none;color:#9fd0ff;font-weight:700;padding:0;white-space:nowrap}
+.meet{max-width:1240px;margin:0 auto}
+.steps{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.dots{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.dots button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 12px;font-size:14px}
+.dots button[aria-current=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.dots .done{color:var(--ok);font-weight:700}.dots [aria-current=true] .done{color:#fff}
+.slide{background:#fff;border:1px solid var(--line);border-radius:8px;padding:30px 36px;font-size:18px}
+.slide h2{font-size:32px;line-height:1.35;margin:0;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.slide h2 .tag{font-size:18px;padding:3px 14px}
+.slide h2.big{margin:6px 0 24px}
+.slide h3{font-size:16px;color:var(--accent);margin:0 0 6px}
+.slide p{margin:0 0 14px}
+.slide .chg{font-size:21px;margin:12px 0 22px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-bottom:8px}
+.eff>div{display:grid;grid-template-columns:52px 1fr;margin-bottom:8px}.eff dt{font-weight:700;color:var(--sub)}.eff dd{margin:0}
+.tally>div{display:grid;grid-template-columns:190px 1fr;padding:12px 0;border-top:1px solid var(--line)}
+.tally dt{display:flex;gap:12px;align-items:center}.tally dd{margin:0}.tally .tag{font-size:16px}
+.open{margin-top:20px}.open ul{margin:0;padding-left:22px}
+.slide details{border-top:1px solid var(--line);padding:12px 0;font-size:16px}
+.slide summary{cursor:pointer;font-weight:700;color:var(--accent)}.slide details .cmp{margin-top:12px}
+.decide{background:var(--human);border:1px solid var(--human-line);border-radius:8px;padding:16px 20px;margin-top:8px}
+.ds{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ds .opt{padding:9px 16px;font-size:17px}
+.decide .hint{margin:8px 0 0}
+.slide table{font-size:16px}
+.turn{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.turn .btn{min-width:110px;padding:10px 18px;font-size:16px}
+body.present header,body.present>nav,body.present .notice{display:none}
+@media(max-width:1180px){.review{grid-template-columns:minmax(0,1fr) 320px}nav.side{position:static;grid-column:1/-1;max-height:230px}.keys{display:none}nav.side .prog{padding:10px 14px}nav.side .list{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px}nav.side .list button{border:1px solid var(--line);border-radius:6px;padding:5px 10px}nav.side .list button[aria-current=true]{box-shadow:none;border-color:var(--accent);font-weight:700}.evi .cmp,.evi .pair,.evi .imp{grid-template-columns:1fr}.evi .calc{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.review{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}.two{grid-template-columns:1fr;gap:12px}.slide{padding:20px 18px;font-size:16px}.slide h2{font-size:24px}.slide .chg{font-size:18px}.tally>div{grid-template-columns:1fr;gap:4px}}
+@media print{#toast{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>계약 검토판</h1>
+  <span class="file" id="fname"></span>
+  <input type="file" id="pick" accept=".xlsx" hidden aria-label="검토결과 엑셀 파일">
+  <span class="unsaved" id="unsaved" role="status" hidden>저장하지 않은 내용 있음</span>
+  <button class="btn" id="open">검토결과 열기</button>
+  <button class="btn main" id="save">엑셀로 저장</button>
+</header>
+<nav role="tablist">
+  <button role="tab" data-tab="review">조항 검토</button>
+  <button role="tab" data-tab="missing">없는 조항</button>
+  <button role="tab" data-tab="meeting">팀장 협의</button>
+  <button role="tab" data-tab="summary">팀장 요약</button>
+  <button role="tab" data-tab="guide">업무 흐름과 기준</button>
+</nav>
+<div class="notice" id="notice" role="status"></div>
+<main id="main"></main>
+<div id="toast" role="status" hidden></div>
+
+<script id="sample" type="application/json">{"rows": [{"번호": "1, 2", "항목": "지체상금", "새 초안 문서": "계약서 본문, 특수조건", "이전 버전 원문": "[계약서 본문] 제12조: 시공사가 준공기한을 지키지 못하면 지연 1일당 계약금액의 0.05%를 지급한다. 다만, 그 총액은 계약금액의 10%를 초과하지 아니한다.\n[특수조건] 미확인", "새 초안 원문": "[계약서 본문] 제14조: 시공사가 준공기한을 지키지 못하면 지연 1일당 계약금액의 0.1%를 지급한다.\n[특수조건] 제2조: 지연배상금의 총액은 계약금액의 20%를 한도로한다.", "유사 PJT 원문": "[유사 PJT-B] 제11조: 지체상금은 1일당 계약금액의 0.05%로 하며 계약금액의 10%를 한도로 한다.\n[유사 PJT-C] 제13조: 지체상금은 1일당 계약금액의 0.1%로 하며 계약금액의 10%를 한도로 한다.", "바뀐 내용": "1일 요율이 0.05%에서 0.1%로 올랐다. 본문의 상한 10% 단서가 삭제되고, 특수조건에 상한 20%가 새로 들어왔다.", "조항 번호": "이전: 제12조\n새 초안: 제14조, 제2조", "입력 파일 행": "2행, 3행", "원본 쪽수": "[계약서 본문] 이전 2쪽 / 새 초안 2쪽 / PJT-B 1쪽 / PJT-C 1쪽\n[특수조건] 새 초안 1쪽 / PJT-B 1쪽 / PJT-C 1쪽", "현재 적용 내용": "[계약서 본문] 제14조: 시공사가 준공기한을 지키지 못하면 지연 1일당 계약금액의 0.1%를 지급한다.\n[특수조건] 제2조: 지연배상금의 총액은 계약금액의 20%를 한도로한다.", "판정 초안": "상", "판정 이유": "본문은 요율만, 특수조건은 상한만 정해 서로 보완하므로 합쳐서 '1일 0.1%, 상한 20%'로 보았다. 상한이 10%를 초과하고, 요율과 상한 모두 이전 버전과 유사 PJT-B(0.05%, 10%)보다 불리하다. 유사 PJT-C는 요율(0.1%)은 같으나 상한은 10%다. 본문이 우선하므로(본문 제3조) 상한이 없는 본문만 적용된다고 다툴 여지가 있다.\n[규칙 확인] 지체상금 상한이 20%로 최대금액이 계약금액의 10%를 초과할 수 있음. '상' 기준에 해당", "금액 영향": "미확인(계약금액·지연 일수 출처 없음). 1일 부담액과 최대 부담액이 모두 늘어나는 방향이다.", "공기 영향": "준공기한 자체의 변경은 없다. 지연 시 하루당 부담이 커진다.", "책임 영향": "지체 책임의 최대치가 계약금액의 10%에서 20%로 늘어난다. 특수조건의 상한이 부정되면 상한이 없어질 수 있고, 책임한도 조항도 삭제되어 이를 막을 조항이 없다.", "대안 1안": "본문 제14조: 시공사가 준공기한을 지키지 못하면 지연 1일당 계약금액의 0.05%를 지급한다. 다만, 그 총액은 계약금액의 10%를 초과하지 아니한다. / 특수조건 제2조: 지연배상금의 총액은 계약서 본문 제14조에 따라 계약금액의 10%를 한도로 한다. (출처: 1번 행 이전 버전)", "대안 2안": "본문 제14조: 시공사가 준공기한을 지키지 못하면 지연 1일당 계약금액의 0.1%를 지급한다. 다만, 그 총액은 계약금액의 10%를 초과하지 아니한다. / 특수조건 제2조: 지연배상금의 총액은 계약서 본문 제14조에 따라 계약금액의 10%를 한도로 한다. (출처: 1번 행 유사 PJT-C)", "헷징 방법": "상한을 본문에 직접 적어 문서 간 다툼을 없앤다. 공정 여유를 확보하고, 발주처 사유로 인한 지연은 기록과 공기 연장 청구로 지체 일수에서 뺀다. 협력사 계약에도 지체 책임을 나눠 반영한다.", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}, {"번호": "3", "항목": "대금 지급 조건", "새 초안 문서": "계약서 본문", "이전 버전 원문": "제8조: 발주처는 시공사의 청구일로부터 30일 이내에 기성대금을지급한다.", "새 초안 원문": "제10조: 발주처는 시공사의 청구일로부터 60일 이내에 기성대금을 지급한다.", "유사 PJT 원문": "[유사 PJT-B] 제7조: 발주처는 청구일로부터 45일 이내에 대금을 지급한다.\n[유사 PJT-C] 제9조: 발주처는 청구일로부터 30일 이내에 대금을 지급한다.", "바뀐 내용": "기성대금 지급기한이 청구일로부터 30일 이내에서 60일 이내로 늘었다.", "조항 번호": "이전: 제8조\n새 초안: 제10조", "입력 파일 행": "4행", "원본 쪽수": "이전 1쪽 / 새 초안 2쪽 / PJT-B 1쪽 / PJT-C 1쪽", "현재 적용 내용": "제10조: 발주처는 시공사의 청구일로부터 60일 이내에 기성대금을 지급한다.", "판정 초안": "중", "판정 이유": "지급기한이 이전 버전보다 길어졌고, 유사 PJT-B(45일)와 유사 PJT-C(30일)보다도 불리하다.", "금액 영향": "미확인(기성 금액·금융비용 출처 없음). 대금 회수가 늦어져 자금 부담이 늘어나는 방향이다.", "공기 영향": "직접 영향은 없다. 자금이 부족하면 자재·협력사 투입이 늦어질 수 있다.", "책임 영향": "직접 영향은 없다. 지연이자 조항도 삭제되어 지급이 늦어져도 시공사가 계약상 이자를 요구할 근거가 약하다.", "대안 1안": "발주처는 시공사의 청구일로부터 30일 이내에 기성대금을 지급한다. (출처: 3번 행 이전 버전)", "대안 2안": "발주처는 시공사의 청구일로부터 45일 이내에 기성대금을 지급한다. (출처: 3번 행 유사 PJT-B)", "헷징 방법": "자금수지를 검토하고, 늘어난 기간의 금융비용을 공사금액에 반영한다. 공사비 증액이므로 발주처와 협상 필요. 협력사 지급 조건도 함께 확인한다.", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}, {"번호": "4", "항목": "지연이자", "새 초안 문서": "계약서 본문", "이전 버전 원문": "제8조: 지급이 늦어지면 연 6%의 이자를 더하여 지급한다.", "새 초안 원문": "(해당 조항 없음)", "유사 PJT 원문": "[유사 PJT-B] (해당 조항 없음)\n[유사 PJT-C] (해당 조항 없음)", "바뀐 내용": "지급이 늦어지면 연 6%의 이자를 더하여 지급한다는 조항이 삭제되었다.", "조항 번호": "이전: 제8조\n새 초안: 없음", "입력 파일 행": "5행", "원본 쪽수": "이전 1쪽", "현재 적용 내용": "(해당 조항 없음)", "판정 초안": "중", "판정 이유": "이전 버전에 있던 시공사의 지연이자 청구권이 없어졌다. 유사 PJT-B와 유사 PJT-C에도 해당 조항이 없다. 지급기한 연장과 겹쳐 부담이 커지므로 등급을 올릴지 사람이 검토할 필요가 있다.", "금액 영향": "미확인(지연 금액·기간 출처 없음). 받을 수 있는 이자가 줄어드는 방향이다.", "공기 영향": "직접 영향은 없다.", "책임 영향": "발주처의 지급 지연 책임이 약해지고, 지연에 따른 비용을 시공사가 떠안을 수 있다.", "대안 1안": "지급이 늦어지면 연 6%의 이자를 더하여 지급한다. (출처: 4번 행 이전 버전)", "대안 2안": "지급이 늦어지면 연 6%의 이자를 더하여 지급한다. 다만, 청구 내용에 다툼이 있어 발주처가 사유를 서면으로 알린 금액은 다툼이 해결될 때까지 이자 계산에서 제외한다. (출처: 4번 행 이전 버전) [에이전트 제안 조건]", "헷징 방법": "청구일과 지급일을 기록으로 관리한다. 지급 지연 가능성을 자금수지에 반영해 검토한다.", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}, {"번호": "5", "항목": "ESC 보상", "새 초안 문서": "계약서 본문", "이전 버전 원문": "제18조: 물가가 3% 이상 변동하면 계약금액을 조정한다.", "새 초안 원문": "제19조: 시공사는 어떠한 경우에도 물가 변동을 이유로 계약금액의 조정을 요구할 수 없다.", "유사 PJT 원문": "[유사 PJT-B] 제21조: 물가가 3% 이상 변동하면 계약금액을 조정한다.\n[유사 PJT-C] (해당 조항 없음)", "바뀐 내용": "물가가 3% 이상 변동하면 계약금액을 조정하던 조항이, 어떠한 경우에도 조정을 요구할 수 없는 조항으로 바뀌었다.", "조항 번호": "이전: 제18조\n새 초안: 제19조", "입력 파일 행": "6행", "원본 쪽수": "이전 3쪽 / 새 초안 3쪽 / PJT-B 2쪽", "현재 적용 내용": "제19조: 시공사는 어떠한 경우에도 물가 변동을 이유로 계약금액의 조정을 요구할 수 없다.", "판정 초안": "중", "판정 이유": "물가 변동 보상이 전부 배제되어 '상' 유형이다. 다만 물가 상승은 입찰 때 예측해 공사금액에 포함할 수 있어 '중'으로 낮출 수 있다. 유사 PJT-B는 3% 이상 변동 시 조정하고, 유사 PJT-C는 해당 조항이 없다.", "금액 영향": "미확인(계약금액·물가 변동률 출처 없음). 물가 상승분을 시공사가 부담해 원가가 늘어나는 방향이다.", "공기 영향": "직접 영향은 없다. 공사 기간이 길수록 물가 변동에 더 오래 노출된다.", "책임 영향": "물가 변동 위험이 모두 시공사에 넘어온다.", "대안 1안": "물가가 3% 이상 변동하면 계약금액을 조정한다. (출처: 5번 행 이전 버전)", "대안 2안": "물가가 3% 이상 변동하면 3%를 초과하는 부분에 한하여 계약금액을 조정한다. (출처: 5번 행 이전 버전) [에이전트 제안 조건]", "헷징 방법": "물가 상승 예상분을 공사금액에 포함한다. 공사비 증액이므로 발주처와 협상 필요. 반영하지 못하면 '중'으로 낮춘 근거가 없어지므로 등급을 다시 판단한다. 주요 자재는 조기 발주나 단가 계약을 검토한다.", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}, {"번호": "6", "항목": "책임한도", "새 초안 문서": "계약서 본문", "이전 버전 원문": "제20조: 시공사의 총 책임은 계약금액의 100%를 초과하지아니한다.", "새 초안 원문": "(해당 조항 없음)", "유사 PJT 원문": "[유사 PJT-B] 제19조: 시공사의 책임은 계약금액의 100% 이내로 한다.\n[유사 PJT-C] (해당 조항 없음)", "바뀐 내용": "시공사의 총 책임을 계약금액의 100% 이내로 제한하던 조항이 삭제되었다.", "조항 번호": "이전: 제20조\n새 초안: 없음", "입력 파일 행": "7행", "원본 쪽수": "이전 3쪽 / PJT-B 2쪽", "현재 적용 내용": "(해당 조항 없음)", "판정 초안": "상", "판정 이유": "책임 상한이 없어져 부담액을 미리 정할 수 없다. 유사 PJT-B에는 100% 상한이 있고, 유사 PJT-C에는 해당 조항이 없다.", "금액 영향": "미확인(계약금액·손해액 출처 없음). 손해배상 부담의 최대치가 없어지는 방향이다.", "공기 영향": "직접 영향은 없다.", "책임 영향": "시공사의 총 책임이 계약금액을 넘을 수 있다.", "대안 1안": "시공사의 총 책임은 계약금액의 100%를 초과하지 아니한다. (출처: 6번 행 이전 버전)", "대안 2안": "시공사의 총 책임은 계약금액의 100%를 초과하지 아니한다. 다만, 시공사의 고의 또는 중대한 과실로 생긴 손해에는 이 한도를 적용하지 아니한다. (출처: 6번 행 이전 버전) [에이전트 제안 조건]", "헷징 방법": "책임 상한 복원을 우선 협의한다. 공사 관련 보험의 보장 범위를 확인하고, 협력사 계약에 책임 분담을 반영한다.", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}, {"번호": "7", "항목": "불가항력 보상", "새 초안 문서": "계약서 본문", "이전 버전 원문": "제16조: 불가항력으로 공사가 지연되면 공기를 연장하고 추가비용을 보상한다.", "새 초안 원문": "제17조: 불가항력으로 공사가 지연되면 공기를 연장한다.", "유사 PJT 원문": "[유사 PJT-B] 제15조: 불가항력의 경우 공기 연장만 인정한다.\n[유사 PJT-C] (해당 조항 없음)", "바뀐 내용": "불가항력으로 지연될 때 추가비용을 보상한다는 내용이 빠지고 공기 연장만 남았다.", "조항 번호": "이전: 제16조\n새 초안: 제17조", "입력 파일 행": "8행", "원본 쪽수": "이전 2쪽 / 새 초안 3쪽 / PJT-B 1쪽", "현재 적용 내용": "제17조: 불가항력으로 공사가 지연되면 공기를 연장한다.", "판정 초안": "중", "판정 이유": "공기 연장은 남고 비용 보상만 없어져 보상 범위가 줄었다. 유사 PJT-B도 공기 연장만 인정해 같은 조건이고, 유사 PJT-C는 해당 조항이 없다.", "금액 영향": "미확인(추가비용 출처 없음). 불가항력 기간의 현장 유지비 등을 시공사가 부담하는 방향이다.", "공기 영향": "공기 연장은 이전 버전과 같이 인정된다.", "책임 영향": "불가항력에 따른 비용 위험이 시공사로 넘어온다.", "대안 1안": "불가항력으로 공사가 지연되면 공기를 연장하고 추가비용을 보상한다. (출처: 7번 행 이전 버전)", "대안 2안": "불가항력으로 공사가 지연되면 공기를 연장하고, 시공사가 증빙으로 확인한 직접비에 한하여 추가비용을 보상한다. (출처: 7번 행 이전 버전) [에이전트 제안 조건]", "헷징 방법": "예비비를 공사금액에 반영한다. 공사비 증액이므로 발주처와 협상 필요. 불가항력 손해를 보장하는 보험이 있는지 확인한다.", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}, {"번호": "8", "항목": "발주처 승인 지연", "새 초안 문서": "계약서 본문", "이전 버전 원문": "제9조: 발주처가 승인 요청일로부터 14일을 초과하여 회신하지 않으면 그 초과 일수만큼 공기를 연장한다.", "새 초안 원문": "제11조: 발주처가 승인 요청일로부터 14일을 초과하여 회신하지 않으면 그 초과 일수만큼 공기를 연장한다.", "유사 PJT 원문": "[유사 PJT-B] (해당 조항 없음)\n[유사 PJT-C] (해당 조항 없음)", "바뀐 내용": "조항 번호만 제9조에서 제11조로 바뀌었다.", "조항 번호": "이전: 제9조\n새 초안: 제11조", "입력 파일 행": "9행", "원본 쪽수": "이전 2쪽 / 새 초안 2쪽", "현재 적용 내용": "제11조: 발주처가 승인 요청일로부터 14일을 초과하여 회신하지 않으면 그 초과 일수만큼 공기를 연장한다.", "판정 초안": "변경 없음", "판정 이유": "내용이 이전 버전과 같다. 승인 지연 시 공기를 연장받는 시공사 보호 조항이며, 유사 PJT-B와 유사 PJT-C에는 없다.", "금액 영향": "해당 없음", "공기 영향": "해당 없음", "책임 영향": "해당 없음", "대안 1안": "해당 없음", "대안 2안": "해당 없음", "헷징 방법": "해당 없음", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}, {"번호": "9, 10", "항목": "관세", "새 초안 문서": "계약서 본문, 부속서", "이전 버전 원문": "[계약서 본문] (해당 조항 없음)\n[부속서] 미확인", "새 초안 원문": "[계약서 본문] 제5조: 계약금액에는 관세가 포함된다.\n[부속서] 주석 2: 관세는 계약금액에 포함되지 않으며 별도 정산한다.", "유사 PJT 원문": "[유사 PJT-B] (해당 조항 없음)\n[유사 PJT-C] (해당 조항 없음)", "바뀐 내용": "본문에 계약금액에 관세가 포함된다는 조항이 신설되었다. 부속서 주석 2는 관세가 포함되지 않으며 별도 정산한다고 정한다.", "조항 번호": "이전: 없음\n새 초안: 제5조, 주석 2", "입력 파일 행": "10행, 11행", "원본 쪽수": "새 초안 1쪽", "현재 적용 내용": "[계약서 본문] 제5조: 계약금액에는 관세가 포함된다.", "판정 초안": "충돌", "판정 이유": "본문은 관세 포함, 부속서는 불포함·별도 정산으로 정해 함께 적용할 수 없는 문서 충돌이다. 우선순위상 본문이 적용되어 시공사에 불리하다. 이전 버전 본문에 관세 조항이 없고 부속서는 미확인이라 이전보다 불리해졌는지는 단정할 수 없다. 별도 정산을 받지 못하게 되는 것으로 보면 '보상 범위 축소'에 가깝다.", "금액 영향": "미확인(관세 금액 출처 없음). 본문이 적용되면 관세를 시공사가 부담해 원가가 늘어나는 방향이다.", "공기 영향": "직접 영향은 없다.", "책임 영향": "관세 부담 주체에 대한 분쟁이 생길 수 있다. 본문이 우선하면 시공사가 부담한다.", "대안 1안": "본문 제5조와 부속서 주석 2를 다음과 같이 일치시킨다. 관세는 계약금액에 포함되지 않으며 별도 정산한다. (출처: 10번 행 새 초안 부속서)", "대안 2안": "본문 제5조와 부속서 주석 2를 다음과 같이 일치시킨다. 계약금액에는 관세가 포함된다. 다만, 계약 체결 후 관세율이 변경되어 늘어나거나 줄어든 금액은 별도 정산한다. (출처: 9번 행 새 초안 본문, 10번 행 새 초안 부속서) [에이전트 제안 조건]", "헷징 방법": "견적에 관세가 포함되었는지 확인한다. 본문대로 확정되면 관세를 공사금액에 반영한다. 공사비 증액이므로 발주처와 협상 필요.", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}, {"번호": "11", "항목": "하자보수", "새 초안 문서": "계약서 본문", "이전 버전 원문": "제23조: 시공사는 준공일로부터 2년간 하자를 보수한다.", "새 초안 원문": "제24조: 시공사는 준공일로부터 5년간 하자를 보수한다.", "유사 PJT 원문": "[유사 PJT-B] (해당 조항 없음)\n[유사 PJT-C] 제22조: 시공사는 준공일로부터 2년간 하자를 보수한다.", "바뀐 내용": "하자보수 기간이 준공일로부터 2년에서 5년으로 늘었다.", "조항 번호": "이전: 제23조\n새 초안: 제24조", "입력 파일 행": "12행", "원본 쪽수": "이전 3쪽 / 새 초안 3쪽 / PJT-C 1쪽", "현재 적용 내용": "제24조: 시공사는 준공일로부터 5년간 하자를 보수한다.", "판정 초안": "중", "판정 이유": "시공사가 하자보수 의무를 지는 기간이 이전 버전과 유사 PJT-C(2년)보다 길어졌다. 유사 PJT-B에는 해당 조항이 없다. 공종 구분 없이 늘어난 폭이 크므로 등급을 올릴지 사람이 검토할 필요가 있다.", "금액 영향": "미확인(하자보수 비용 출처 없음). 보수비와 보증 비용이 늘어나는 방향이다.", "공기 영향": "준공기한에는 영향이 없다. 준공 후 의무 기간이 길어진다.", "책임 영향": "준공 후 하자 책임을 지는 기간이 2년에서 5년으로 늘어난다.", "대안 1안": "시공사는 준공일로부터 2년간 하자를 보수한다. (출처: 11번 행 이전 버전)", "대안 2안": "시공사는 준공일로부터 2년간 하자를 보수한다. 다만, 구조적 안전에 관한 하자는 준공일로부터 5년간 보수한다. (출처: 11번 행 이전 버전, 새 초안) [에이전트 제안 조건]", "헷징 방법": "늘어난 기간의 보수비와 보증 비용을 공사금액에 반영한다. 공사비 증액이므로 발주처와 협상 필요. 협력사의 하자보수 기간도 같은 기간으로 맞춘다.", "최종 판정": "", "최종 대안": "", "수정 이유": "", "확인자": "", "확인일": "", "승인 여부": ""}], "miss": [{"항목": "공기준수", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}, {"항목": "책임준공", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}, {"항목": "공기 지연 보상", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}, {"항목": "시황성 자재 보상", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}, {"항목": "설계 변경 보상", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}, {"항목": "계약해지", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}, {"항목": "계약 타절", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}, {"항목": "검사 지연", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}, {"항목": "인허가", "상태": "비교표에 행이 없음. 계약서에 조항이 없는지 확인하고, 없으면 추가를 요구할지 결정", "조항 추가 요구 여부": "", "메모": ""}]}</script>
+<script>
+"use strict";
+const HEAD=["번호","항목","새 초안 문서","이전 버전 원문","새 초안 원문","유사 PJT 원문","바뀐 내용","조항 번호","입력 파일 행","원본 쪽수","현재 적용 내용","판정 초안","판정 이유","금액 영향","공기 영향","책임 영향","대안 1안","대안 2안","헷징 방법","최종 판정","최종 대안","수정 이유","확인자","확인일","승인 여부"];
+const PROG=["번호","항목","원본과 대조한 숫자","조항 짝 확인","보류 여부","보류 이유"],TALK=["번호","항목","팀장 결정","팀장 의견","기록일"];
+const MISS=["항목","상태","조항 추가 요구 여부","메모"];
+const ORDER=["상","충돌","중","확인 필요","하","변경 없음","이상 없음"];
+const FINAL=["상","중","하","충돌","변경 없음","이상 없음"];
+const NA="미확인",GONE="(해당 조항 없음)",BOTH="1안 제시. 거절 시 2안",ONE="1안 제시";
+const $=id=>document.getElementById(id);
+const S={rows:[],miss:[],name:"",sample:true,tab:"review",cur:0,filter:"",dirty:false,reviewer:"",mi:0,src:false};
+
+/* ---------- 도우미 ---------- */
+function el(tag,attr={},...kids){
+  const n=document.createElement(tag);
+  for(const[k,v]of Object.entries(attr)){
+    if(k==="class")n.className=v;else if(k.startsWith("on"))n.addEventListener(k.slice(2),v);
+    else if(k in n&&k!=="list")n[k]=v;else n.setAttribute(k,v);
+  }
+  n.append(...kids.flat().filter(x=>x!=null&&x!==""));
+  return n;
+}
+const tag=v=>el("span",{class:"tag t"+(v||"").split(" ")[0]},v||"-");
+const rank=v=>{const i=ORDER.indexOf(v);return i<0?99:i};
+const ok=r=>r["승인 여부"]==="승인";
+const today=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,"0")).join("-")};
+function touch(){S.dirty=true;$("unsaved").hidden=false}
+function clean(){S.dirty=false;$("unsaved").hidden=true}
+let timer;
+function toast(text,label,fn){clearTimeout(timer);$("toast").replaceChildren(el("span",{},text),label?el("button",{type:"button",onclick:()=>{$("toast").hidden=true;fn()}},label):"");$("toast").hidden=false;timer=setTimeout(()=>$("toast").hidden=true,8000)}
+function say(text,err){$("notice").textContent=text||"";$("notice").hidden=!text;$("notice").classList.toggle("err",!!err)}
+
+/* ---------- 원문 표시: 쪽수와 바뀐 부분 ---------- */
+const PRE=/^((?:제\s*\d+\s*조(?:의\s*\d+)?|(?:Article|Clause|Section)\s+[\d.]+|(?:가격표\s*)?주석\s*\d+)):\s*/i;
+function segs(text,docs){
+  let doc="",ref="";
+  return(text||"").split("\n").filter(Boolean).map(line=>{
+    for(let m;(m=line.match(/^\[([^\]]+)\]\s*/));){
+      if(m[1].startsWith("유사 "))ref=m[1];else if(docs.includes(m[1])){doc=m[1];ref=""}else break;
+      line=line.slice(m[0].length);
+    }
+    const p=line.match(PRE);
+    return{doc,ref,art:p?p[1]:"",body:p?line.slice(p[0].length):line};
+  });
+}
+function pageMap(text,docs){
+  const map={};
+  for(let line of(text||"").split("\n")){
+    let doc="";const m=line.match(/^\[([^\]]+)\]\s*/);
+    if(m&&docs.includes(m[1])){doc=m[1];line=line.slice(m[0].length)}
+    map[doc]=map[doc]||{};
+    for(const part of line.split(" / ")){const q=part.trim().match(/^(.+?) (\d+(?:, \d+)*쪽|미확인)$/);if(q)map[doc][q[1]]=q[2]}
+  }
+  return map;
+}
+function pageOf(map,doc,label){
+  const one=map[doc]||map[""]||Object.values(map)[0]||{};
+  if(label!=="유사")return one[label];
+  return Object.entries(one).filter(([k])=>k!=="이전"&&k!=="새 초안").map(x=>x[1])[0];
+}
+const toks=s=>s.match(/\d[\d,.]*\d|\d|\s+|[^\s\d]+/g)||[];
+const blank=s=>s===NA||s===GONE;
+const squash=s=>s.replace(/\s+/g,"");
+function diff(a,b){
+  const A=toks(a),B=toks(b),n=A.length,m=B.length;
+  if(n*m>4e6)return[[[a,true]],[[b,true]]];
+  const L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  const eq=(i,j)=>A[i]===B[j]||(!A[i].trim()&&!B[j].trim());
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=eq(i,j)?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const ra=[],rb=[];let i=0,j=0,da=[],db=[];
+  const flush=()=>{const ch=squash(da.join(""))!==squash(db.join(""));da.forEach(t=>ra.push([t,ch]));db.forEach(t=>rb.push([t,ch]));da=[];db=[]};
+  while(i<n||j<m){
+    if(i<n&&j<m&&eq(i,j)){flush();ra.push([A[i++],false]);rb.push([B[j++],false])}
+    else if(j>=m||(i<n&&L[i+1][j]>=L[i][j+1]))da.push(A[i++]);else db.push(B[j++]);
+  }
+  flush();
+  const join=x=>x.map(([t,c],k)=>[t,c||(!t.trim()&&k>0&&k<x.length-1&&x[k-1][1]&&x[k+1][1])]);
+  return[join(ra),join(rb)];
+}
+const NUM=/제\s*\d+\s*조(?:의\s*\d+)?(?:\s*제\s*\d+\s*항)?|\d{4}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}(?:\s*일)?|(?<![A-Za-z\d])[\dOolI][\dOolI.,]*\s*%|\d(?:[\d,.]*\d)?(?:\s*(?:퍼센트|개월|시간|영업일|일|년|억\s*원|만\s*원|원|억|만|배|회))?/g;
+const extra=new WeakMap();
+const x=r=>{if(!extra.has(r))extra.set(r,{done:new Set(),pair:false,hold:false,memo:"",free:false,dec:"",op:"",date:""});return extra.get(r)};
+
+/* 조항 하나를 화면용으로 풀어 둔다: 바뀐 부분, 쪽수, 대조할 숫자 */
+function model(r){
+  if(x(r).model)return x(r).model;
+  const docs=(r["새 초안 문서"]||"").split(",").map(t=>t.trim()),multi=docs.length>1;
+  const map=pageMap(r["원본 쪽수"],docs),a=segs(r["이전 버전 원문"],docs),b=segs(r["새 초안 원문"],docs),c=segs(r["유사 PJT 원문"],docs);
+  const ma=[],mb=[];
+  for(const d of new Set([...a,...b].map(t=>t.doc))){
+    const ia=a.map((_,i)=>i).filter(i=>a[i].doc===d),ib=b.map((_,i)=>i).filter(i=>b[i].doc===d);
+    const A=ia.map(i=>a[i].body).join("\n"),B=ib.map(i=>b[i].body).join("\n");
+    if(A===NA||B===NA||!A||!B)continue;
+    if(A===GONE&&B===GONE)continue;
+    if(A===GONE){ib.forEach(i=>mb[i]=[[b[i].body,true]]);continue}
+    if(B===GONE){ia.forEach(i=>ma[i]=[[a[i].body,true]]);continue}
+    const cut=(run,idx,out)=>{ // 줄 단위로 다시 나눈다
+      let k=0;idx.forEach(i=>out[i]=[]);
+      for(const[t,ch]of run)t.split("\n").forEach((part,n)=>{if(n)k=Math.min(k+1,idx.length-1);if(part)out[idx[k]].push([part,ch])});
+    };
+    const[p,q]=diff(A,B);cut(p,ia,ma);cut(q,ib,mb);
+  }
+  // 바뀐 숫자와, 비교할 짝이 없는 문구의 숫자를 대조 대상으로 삼는다
+  const nums=[],seen={};
+  const scan=(list,marks,label)=>list.forEach((s,i)=>{
+    s.page=pageOf(map,s.doc,label==="유사"&&s.ref?s.ref.slice(3):label);s.runs=marks[i]||[[s.body,false]];s.nums=[];
+    if(label==="유사"||blank(s.body))return;
+    const flags=[];if(marks[i])for(const[t,ch]of marks[i])for(let k=0;k<t.length;k++)flags.push(ch);
+    for(const m of s.body.matchAll(NUM)){
+      const from=m.index,to=from+m[0].trimEnd().length;
+      if(marks[i]&&!flags.slice(from,to).some(Boolean))continue;
+      const base=[label==="이전"?"이전 버전":label,multi?s.doc:"",s.art,s.body.slice(from,to)].filter(Boolean).join(" ");
+      seen[base]=(seen[base]||0)+1;
+      const n={from,to,text:s.body.slice(from,to),where:[multi?s.doc:"",s.art,s.page&&s.page!==NA?s.page:"쪽수 미확인"].filter(Boolean).join(" · "),side:label,key:base+(seen[base]>1?` (${seen[base]}번째)`:"")};
+      s.nums.push(n);nums.push(n);
+    }
+  });
+  scan(a,ma,"이전");scan(b,mb,"새 초안");scan(c,[],"유사");
+  return x(r).model={a,b,c,multi,nums};
+}
+function bodyOf(s,cls,r){
+  const part=(from,to)=>{let p=0;const out=[];for(const[t,ch]of s.runs){const i=Math.max(from,p),j=Math.min(to,p+t.length);if(i<j){const q=t.slice(i-p,j-p);out.push(ch?el("span",{class:cls},q):q)}p+=t.length}return out};
+  if(!r)return part(0,Infinity);
+  const out=[];let at=0;
+  for(const n of s.nums){out.push(...part(at,n.from),el("button",{type:"button",class:"num","data-k":n.key,"aria-pressed":"false",disabled:ok(r),title:"원본과 같으면 누르세요",onclick:()=>toggle(r,n.key)},part(n.from,n.to)));at=n.to}
+  return[...out,...part(at,Infinity)];
+}
+function clauses(list,cls,multi,r){
+  if(!list.length)return[el("p",{class:"none"},"-")];
+  return list.map(s=>{
+    const head=blank(s.body)?"":(s.art?s.art+" ":"")+"("+(s.page&&s.page!==NA?s.page:"쪽수 미확인")+") ";
+    return el("p",{class:"cl"},multi&&s.doc?el("span",{class:"doc"},s.doc):"",s.ref?el("span",{class:"doc"},s.ref):"",
+      head?el("span",{class:"art"},head):"",blank(s.body)?el("span",{class:"none"},s.body):bodyOf(s,cls,r));
+  });
+}
+function compare(r,active){
+  const m=model(r),n=active?r:null;
+  return[el("div",{class:"cmp"},
+      el("div",{},el("h4",{},"이전 버전 (바뀐 부분 빨간색)"),clauses(m.a,"old",m.multi,n)),
+      el("div",{},el("h4",{},"새 초안 (바뀐 부분 파란색)"),clauses(m.b,"new",m.multi,n))),
+    el("div",{class:"refs"},el("h4",{class:"meta"},"유사 PJT"),clauses(m.c,"",m.multi))];
+}
+function flagged(text){
+  return String(text||"-").split(/(\[[^\]]*(?:에이전트 제안 조건|수치 협의 필요|규칙 확인)[^\]]*\])/).map((t,i)=>i%2?el("span",{class:"flag"},t):t);
+}
+
+/* ---------- 조항 검토 ---------- */
+function calc(r){
+  const box={},out=el("p",{class:"lead","aria-live":"polite"},"네 칸의 출처를 확인하고 입력하세요. 상한이 없으면 비워 둡니다.");
+  const num=k=>{const v=box[k].value.replace(/[,\s%원일]/g,"");return v===""?null:/^\d+(\.\d+)?$/.test(v)?Number(v):NaN};
+  const run=()=>{
+    const[a,p,d,c]=["계약금액 (원)","1일 요율 (%)","지연 일수 (일)","상한 (%)"].map(num);
+    if([a,p,d].some(x=>x==null)){out.textContent="계약금액, 요율, 지연 일수가 모두 있어야 계산합니다. 지금은 미확인입니다.";return}
+    if([a,p,d,c].some(Number.isNaN)){out.textContent="숫자만 입력해 주세요.";return}
+    const raw=Math.round(a*p*d/100),lim=c==null?null:Math.round(a*c/100),v=lim==null?raw:Math.min(raw,lim);
+    out.textContent=`지체상금 ${v.toLocaleString("ko-KR")}원`+(lim!=null&&raw>lim?" (상한 적용)":"")+` · 계약금액의 ${+(v/a*100).toFixed(3)||0}%`;
+  };
+  return el("section",{class:"card"},el("h3",{},"지체상금 계산 (화면에서만 계산하고 저장하지 않음)"),
+    el("div",{class:"calc"},["계약금액 (원)","1일 요율 (%)","지연 일수 (일)","상한 (%)"].map(k=>el("label",{class:"f"},k,box[k]=el("input",{type:"text",inputMode:"decimal",oninput:run})))),out);
+}
+function toggle(r,k){const d=x(r).done;d.has(k)?d.delete(k):d.add(k);touch();sync(r)}
+/* 승인 전에 남은 일. 누르면 그 자리로 간다 */
+function left(r){
+  const e=x(r),n=model(r).nums.filter(t=>!e.done.has(t.key)),at=q=>()=>document.querySelector(q)?.focus(),out=[];
+  if(n.length)out.push([`숫자 대조 ${n.length}개`,()=>[...document.querySelectorAll(".panel .n")].find(b=>b.getAttribute("aria-pressed")==="false")?.focus()]);
+  if(!e.pair)out.push(["조항 짝 확인",at("#pair")]);
+  if(!r["최종 판정"])out.push(["최종 판정",at("[name=fv]")]);
+  if(!(r["최종 대안"]||"").trim())out.push(["최종 대안",at(e.free?"#alt":"[name=fa]")]);
+  if(r["최종 판정"]&&r["최종 판정"]!==r["판정 초안"]&&!(r["수정 이유"]||"").trim())out.push(["수정 이유",at("#why")]);
+  if(!(S.reviewer||"").trim())out.push(["확인자",at("#who")]);
+  return out;
+}
+function sync(r){
+  const e=x(r),lock=ok(r),m=model(r);
+  document.querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",String(lock||e.done.has(b.dataset.k))));
+  if($("ncount"))$("ncount").textContent=`${lock?m.nums.length:m.nums.filter(n=>e.done.has(n.key)).length} / ${m.nums.length}`;
+  if(lock||!$("left"))return;
+  const rest=left(r);
+  $("left").replaceChildren(...(rest.length?["남은 일: ",...rest.flatMap(([t,f],i)=>[i?", ":"",el("button",{type:"button",class:"link",onclick:f},t)])]:["모두 확인했습니다."]));
+  $("left").classList.toggle("ready",!rest.length);
+  const need=r["최종 판정"]&&r["최종 판정"]!==r["판정 초안"];
+  $("whylab").textContent=need?"수정 이유 (초안과 판정이 달라 꼭 써야 합니다)":"수정 이유 (고친 것이 있을 때)";
+}
+function go(i,focus){
+  S.cur=i;draw();
+  if(scrollY>$("main").offsetTop)$("main").scrollIntoView();
+  if(focus)document.querySelector(".evi h2")?.focus({preventScroll:true});
+}
+function step(d){const v=visible(),i=v.indexOf(S.cur)+d;if(i>=0&&i<v.length){say("");go(v[i],true)}}
+function approve(r){
+  if(ok(r))return;
+  const rest=left(r);
+  if(rest.length){rest[0][1]();$("left").classList.add("shake");setTimeout(()=>$("left")?.classList.remove("shake"),500);return}
+  const e=x(r),was=e.hold,order=visible(),i=order.indexOf(S.cur);
+  Object.assign(r,{"확인자":S.reviewer.trim(),"확인일":today(),"승인 여부":"승인"});e.hold=false;touch();
+  const open=[...order.slice(i+1),...order.slice(0,i)].filter(k=>!ok(S.rows[k])),next=open.find(k=>!x(S.rows[k]).hold),me=S.cur;
+  go(next??me,true);
+  const held=S.rows.filter(t=>!ok(t)&&x(t).hold).length;
+  toast(`${r["항목"]} 승인함.`+(next!=null?` 다음: ${S.rows[next]["항목"]}`:held?` 보류 ${held}건이 남았습니다.`:S.rows.every(ok)?" 모두 승인했습니다. 엑셀로 저장하세요.":""),"되돌리기",()=>{unapprove(r);e.hold=was;go(me,true)});
+}
+function unapprove(r){
+  const e=x(r);Object.assign(r,{"승인 여부":"","확인일":"","확인자":""});
+  if(e.dec){e.op=`(고치기 전 결정: ${e.dec}) ${e.op}`.trim();e.dec="";e.date=""} // 고친 내용에 예전 결정이 붙지 않게 한다
+  touch();
+}
+function hold(r){if(ok(r))return;const e=x(r);e.hold=!e.hold;touch();draw();if(e.hold)$("memo").focus({preventScroll:true})}
+function panel(r){
+  const e=x(r),lock=ok(r),m=model(r),set=(k,v)=>{r[k]=v;touch();sync(r)};
+  const alt=r["최종 대안"]||"",presets=[BOTH,ONE,"해당 없음"],free=e.free||(alt&&!presets.includes(alt));
+  const pick=(name,v,t,on,fn)=>el("label",{class:"opt"},el("input",{type:"radio",name,value:v,checked:on,disabled:lock,onchange:fn}),el("span",{},t));
+  const nums=side=>{const l=m.nums.filter(n=>n.side===side);return l.length?[el("h4",{},side==="이전"?"이전 버전":side),el("div",{class:"ns"},l.map(n=>el("button",{type:"button",class:"n","data-k":n.key,"aria-pressed":"false",disabled:lock,onclick:()=>toggle(r,n.key),
+    onmouseenter:()=>mark(n.key,true),onmouseleave:()=>mark(n.key,false),onfocus:()=>mark(n.key,true),onblur:()=>mark(n.key,false)},el("b",{},n.text),el("small",{},n.where))))]:[]};
+  const mark=(k,v)=>document.querySelectorAll(".evi [data-k]").forEach(b=>{if(b.dataset.k===k){b.classList.toggle("hot",v)}});
+  return el("aside",{class:"panel","aria-label":"내 확인과 승인"},
+    el("div",{class:"pin"},
+      el("section",{},el("h3",{},"1. 원본과 대조",m.nums.length?el("span",{class:"cnt",id:"ncount"}):""),
+        m.nums.length?el("p",{class:"hint"},"원본 계약서와 같은 숫자를 하나씩 누르세요."):el("p",{class:"hint"},"바뀐 숫자가 없습니다."),nums("이전"),nums("새 초안"),
+        el("label",{class:"chk"},el("input",{type:"checkbox",id:"pair",disabled:lock,checked:lock||e.pair,onchange:t=>{e.pair=t.target.checked;touch();sync(r)}}),el("span",{},"조항 짝과 나머지 문구도 원본과 같습니다."))),
+      el("section",{},el("h3",{},"2. 최종 판정",el("span",{class:"cnt"},"초안 ",tag(r["판정 초안"]))),el("div",{class:"vs",role:"radiogroup","aria-label":"최종 판정"},FINAL.map(v=>pick("fv",v,v,r["최종 판정"]===v,()=>set("최종 판정",v))))),
+      el("section",{},el("h3",{},"3. 최종 대안"),el("div",{class:"as",role:"radiogroup","aria-label":"최종 대안"},
+          [[BOTH,"1안 제시, 거절 시 2안"],[ONE,"1안만 제시"],["해당 없음","해당 없음"]].map(([v,t])=>pick("fa",v,t,!free&&alt===v,()=>{e.free=false;set("최종 대안",v);$("altbox").hidden=true})),
+          pick("fa","free","직접 쓰기",!!free,()=>{e.free=true;$("altbox").hidden=false;set("최종 대안",$("alt").value);$("alt").focus()})),
+        el("div",{id:"altbox",hidden:!free},el("textarea",{id:"alt","aria-label":"최종 대안 직접 쓰기",disabled:lock,value:free?alt:"",oninput:t=>set("최종 대안",t.target.value)}),
+          lock?"":el("button",{type:"button",class:"btn sm",onclick:()=>{const t=`${ONE}. 거절 시: ${r["대안 2안"]||""}`;if($("alt").value.trim()&&!confirm("쓰던 내용을 2안 문구로 바꿀까요?"))return;$("alt").value=t;set("최종 대안",t)}},"2안 문구 가져오기")),
+        el("label",{class:"f"},el("span",{id:"whylab"},"수정 이유"),el("textarea",{id:"why",class:"low",disabled:lock,value:r["수정 이유"]||"",oninput:t=>set("수정 이유",t.target.value)}))),
+      e.hold&&!lock?el("section",{class:"held"},el("label",{class:"f"},"보류한 이유 (선택)",el("input",{type:"text",id:"memo",value:e.memo,placeholder:"예: 법무 검토 후 결정",oninput:t=>{e.memo=t.target.value;touch()}}))):""),
+    el("div",{class:"foot"},lock?[el("p",{class:"stamp"},`승인됨 · ${r["확인자"]} · ${r["확인일"]}`),el("button",{type:"button",class:"btn",onclick:()=>{unapprove(r);go(S.cur);toast(`${r["항목"]} 승인을 취소했습니다.`)}},"승인 취소하고 고치기")]:
+      [el("label",{class:"f"},"확인자 (직책)",el("input",{type:"text",id:"who",value:S.reviewer,placeholder:"예: 건설계약 관리자",oninput:t=>{S.reviewer=t.target.value;sync(r)}})),
+       el("p",{id:"left",class:"left",role:"status"}),
+       el("div",{class:"act"},el("button",{type:"button",class:"btn main",onclick:()=>approve(r)},"승인"),el("button",{type:"button",class:"btn","aria-pressed":String(e.hold),onclick:()=>hold(r)},e.hold?"보류 풀기":"보류"))]));
+}
+const visible=()=>S.rows.map((r,i)=>i).filter(i=>{const r=S.rows[i],f=S.filter;return!f||(f==="미승인"?!ok(r):f==="보류"?!ok(r)&&x(r).hold:f==="다시 검토"?x(r).dec===f:r["판정 초안"]===f)}).sort((a,b)=>rank(S.rows[a]["판정 초안"])-rank(S.rows[b]["판정 초안"])||a-b);
+function review(){
+  let idx=visible();
+  if(!idx.length&&S.filter){S.filter="";idx=visible()}
+  if(!idx.includes(S.cur))S.cur=idx[0];
+  const r=S.rows[S.cur],done=S.rows.filter(ok).length,held=S.rows.filter(t=>!ok(t)&&x(t).hold).length,again=S.rows.filter(t=>x(t).dec==="다시 검토").length,count=v=>S.rows.filter(t=>t["판정 초안"]===v).length;
+  const chip=(t,v)=>el("button",{type:"button","aria-pressed":String(S.filter===v),onclick:()=>{S.filter=v;draw()}},t);
+  const state=t=>ok(t)?x(t).dec==="다시 검토"?el("span",{class:"wait"},"다시 검토"):el("span",{class:"done"},"승인"):x(t).hold?el("span",{class:"wait"},"보류"):"";
+  const side=el("nav",{class:"side","aria-label":"조항 목록"},
+    el("div",{class:"prog"},el("b",{},`${done} / ${S.rows.length}`)," 승인",el("div",{class:"bar"},el("i",{style:`width:${done/S.rows.length*100}%`}))),
+    el("div",{class:"filters"},chip("전체",""),S.rows.length-done?chip(`미승인 ${S.rows.length-done}`,"미승인"):"",held?chip(`보류 ${held}`,"보류"):"",again?chip(`다시 검토 ${again}`,"다시 검토"):"",ORDER.filter(count).map(v=>chip(`${v} ${count(v)}`,v))),
+    el("ul",{class:"list"},idx.map(i=>el("li",{},el("button",{type:"button","aria-current":String(i===S.cur),onclick:()=>{say("");go(i)}},tag(S.rows[i]["판정 초안"]),el("span",{class:"nm"},S.rows[i]["항목"]),state(S.rows[i]))))),
+    el("p",{class:"keys"},el("kbd",{},"J")," 다음 ",el("kbd",{},"K")," 이전 ",el("kbd",{},"N")," 남은 숫자 ",el("kbd",{},"H")," 보류 ",el("kbd",{},"Ctrl+Enter")," 승인"));
+  return el("div",{class:"review"},side,el("div",{class:"evi"},
+    el("section",{class:"card"},el("h2",{tabIndex:-1},r["항목"],tag(r["판정 초안"])),el("p",{class:"meta"},`${r["새 초안 문서"]} · 비교표 ${r["입력 파일 행"]||NA}`),
+      el("p",{class:"lead pre"},el("b",{},"바뀐 내용  "),r["바뀐 내용"])),
+    el("section",{class:"card"},el("h3",{},"원문 비교"),compare(r,true)),
+    el("section",{class:"card"},el("h3",{},"판정 이유"),el("p",{class:"pre",style:"margin:0"},flagged(r["판정 이유"])),
+      el("dl",{class:"imp"},["금액 영향","공기 영향","책임 영향"].map(k=>el("div",{},el("dt",{},k),el("dd",{},r[k]||"-"))))),
+    el("section",{class:"card"},el("h3",{},"당사 대안"),el("div",{class:"pair"},el("div",{},el("h4",{},"1안 (최선)"),el("div",{class:"pre"},flagged(r["대안 1안"]))),el("div",{},el("h4",{},"2안 (거절 시 절충)"),el("div",{class:"pre"},flagged(r["대안 2안"])))),
+      el("p",{class:"lead pre"},el("b",{},"헷징 방법  "),r["헷징 방법"]||"-")),
+    el("section",{class:"card"},el("h3",{},"현재 적용 내용"),el("p",{class:"pre",style:"margin:0"},r["현재 적용 내용"]||"-")),
+    r["항목"]==="지체상금"?calc(r):""),panel(r));
+}
+
+/* ---------- 없는 조항 ---------- */
+function missing(){
+  if(!S.miss.length)return el("div",{class:"card doc-page"},"이 파일에는 '없는 점검 항목' 정보가 없습니다.");
+  const set=(m,k,v)=>{m[k]=v;touch()};
+  return el("div",{class:"card doc-page"},el("h2",{},"계약서에서 찾지 못한 점검 항목"),
+    el("p",{},"보호 조항이 빠졌을 수 있습니다. 원본을 확인하고 발주처에 추가를 요구할지 정하세요."),
+    el("div",{class:"wrap"},el("table",{},el("thead",{},el("tr",{},["항목","추가 요구 여부","메모"].map(h=>el("th",{},h)))),
+      el("tbody",{},S.miss.map(m=>el("tr",{},el("td",{},el("b",{},m["항목"])),
+        el("td",{},el("select",{"aria-label":m["항목"]+" 추가 요구 여부",onchange:e=>set(m,MISS[2],e.target.value)},["","추가 요구","요구 안 함","다른 조항에 있음"].concat(["","추가 요구","요구 안 함","다른 조항에 있음"].includes(m[MISS[2]]||"")?[]:[m[MISS[2]]]).map(v=>el("option",{value:v,selected:(m[MISS[2]]||"")===v},v||"미정")))),
+        el("td",{},el("input",{type:"text","aria-label":m["항목"]+" 메모",value:m["메모"]||"",oninput:e=>set(m,"메모",e.target.value)}))))))));
+}
+
+/* ---------- 팀장 요약: 승인된 행만, 정해진 형식으로 ---------- */
+function altOf(r){
+  const f=(r["최종 대안"]||"").trim(),m=f.match(/^1안 제시\.?\s*거절 시:?\s*([\s\S]*)$/);
+  if(f===ONE)return[r["대안 1안"],"-"];
+  if(m)return[r["대안 1안"],/^2안\.?$/.test(m[1])?r["대안 2안"]:m[1]];
+  return[f,"-"];
+}
+function report(){
+  const good=S.rows.filter(ok).sort((a,b)=>rank(a["최종 판정"])-rank(b["최종 판정"])),rest=S.rows.filter(r=>!ok(r)).map(r=>r["항목"]);
+  const names=v=>good.filter(r=>r["최종 판정"]===v).map(r=>r["항목"]);
+  const first=[...names("상"),...names("충돌")],talk=good.filter(r=>["상","충돌","중","하"].includes(r["최종 판정"]));
+  return{good,rest,first,talk,counts:FINAL.map(v=>[v,names(v)]).filter(x=>x[1].length),ask:S.miss.filter(m=>m[MISS[2]]==="추가 요구").map(m=>m["항목"]),open:S.miss.filter(m=>!m[MISS[2]]).map(m=>m["항목"]),noMoney:good.filter(r=>(r["금액 영향"]||"").includes(NA)).map(r=>r["항목"])};
+}
+const SRC=["항목","이전 버전","새 초안","유사 PJT","쪽수"];
+const src=r=>[r["항목"],r["이전 버전 원문"],r["새 초안 원문"],r["유사 PJT 원문"],r["원본 쪽수"]||NA];
+const effect=r=>["금액 영향","공기 영향","책임 영향"].map(k=>`${k.slice(0,2)}: ${r[k]||"-"}`).join("\n");
+function headline(p){return p.first.length?`먼저 협의할 조항은 ${p.first.join(", ")}입니다.`:p.talk.length?`'상'과 충돌은 없습니다. ${p.talk.map(r=>r["항목"]).join(", ")}을(를) 협의합니다.`:"협의가 필요한 조항이 없습니다."}
+function openItems(p){
+  return[p.noMoney.length&&`금액 영향 미확인: ${p.noMoney.join(", ")}`,p.rest.length&&`아직 승인하지 않아 뺀 항목: ${p.rest.join(", ")}`,p.ask.length&&`발주처에 추가를 요구할 조항: ${p.ask.join(", ")}`,p.open.length&&`추가 요구 여부를 정하지 않은 조항: ${p.open.join(", ")}`].filter(Boolean);
+}
+function markdown(){
+  const p=report(),c=t=>String(t||"-").replace(/\|/g,"\\|").replace(/\n/g,"<br>"),row=a=>"| "+a.map(c).join(" | ")+" |",sep=n=>"|"+"---|".repeat(n);
+  return[`# 계약서 검토 요약`,``,`- 자료: ${S.name}${S.sample?" (가상 데이터)":""}`,`- 작성일: ${today()}`,``,`## 1. 결론`,``,headline(p),``,row(["판정","건수","항목"]),sep(3),...p.counts.map(([v,n])=>row([v,n.length,n.join(", ")])),``,
+    `## 2. 주요 조항과 당사 대안`,``,row(["항목","판정","바뀐 내용","시공사 영향","1안","거절 시 2안","헷징 방법"]),sep(7),...p.talk.map(r=>row([r["항목"],r["최종 판정"],r["바뀐 내용"],effect(r),...altOf(r),r["헷징 방법"]])),``,
+    `## 3. 근거 원문`,``,row(SRC),sep(5),...p.good.map(r=>row(src(r))),``,`## 4. 미확인 사항과 정할 것`,``,...(openItems(p).map(x=>"- "+x)),``,...(talked(p).length?[`## 5. 팀장 협의 결과`,``,row(OUT),sep(4),...talked(p).map(r=>row(out(r))),``]:[])].join("\n");
+}
+const OUT=["항목","팀장 결정","팀장 의견","기록일"],out=r=>[r["항목"],x(r).dec||"미정",x(r).op,x(r).date];
+function summary(){
+  const p=report();
+  if(!p.good.length)return el("div",{class:"card doc-page"},el("h2",{},"팀장 요약"),el("p",{},"승인한 항목이 없습니다. 요약은 승인한 항목으로만 만듭니다."),el("button",{class:"btn main",onclick:()=>{S.tab="review";draw()}},"조항 검토로 가기"));
+  const table=(h,rows)=>el("div",{class:"wrap"},el("table",{},el("thead",{},el("tr",{},h.map(x=>el("th",{},x)))),el("tbody",{},rows.map(r=>el("tr",{},r.map(x=>el("td",{class:"pre"+(String(x).length>40?" long":"")},x instanceof Node?x:String(x||"-"))))))));
+  const o=openItems(p);
+  return el("div",{class:"card doc-page sum"},
+    el("div",{class:"act noprint",style:"float:right"},el("button",{class:"btn",onclick:async()=>{try{await navigator.clipboard.writeText(markdown());say("요약을 복사했습니다. 전달은 직접 하세요.")}catch{say("복사하지 못했습니다. 인쇄를 이용하세요.",true)}}},"요약 복사"),el("button",{class:"btn",onclick:()=>print()},"인쇄")),
+    el("h2",{},"계약서 검토 요약"),el("p",{class:"meta"},`${S.name}${S.sample?" (가상 데이터)":""} · ${today()}`),
+    el("h3",{},"1. 결론"),el("p",{},el("b",{},headline(p))),table(["판정","건수","항목"],p.counts.map(([v,n])=>[tag(v),n.length,n.join(", ")])),
+    el("h3",{},"2. 주요 조항과 당사 대안"),p.talk.length?table(["항목","판정","바뀐 내용","시공사 영향","1안","거절 시 2안","헷징 방법"],p.talk.map(r=>[r["항목"],tag(r["최종 판정"]),r["바뀐 내용"],effect(r),...altOf(r),r["헷징 방법"]])):el("p",{},"없음"),
+    el("h3",{},"3. 근거 원문"),table(SRC,p.good.map(src)),
+    el("h3",{},"4. 미확인 사항과 정할 것"),o.length?el("ul",{},o.map(x=>el("li",{},x))):el("p",{},"없음"),
+    talked(p).length?[el("h3",{},"5. 팀장 협의 결과"),table(OUT,talked(p).map(out))]:"");
+}
+
+/* ---------- 팀장 협의: 승인한 조항을 한 장씩 ---------- */
+const DEC=["1안만 제시","2안까지 허용","의견대로 수정","그대로 수용","다시 검토"];
+function meeting(){
+  const p=report(),n=p.talk.length;
+  if(!p.good.length)return el("div",{class:"card doc-page"},el("h2",{},"팀장 협의"),el("p",{},"승인한 조항이 없습니다. 협의 화면은 승인한 조항으로만 만듭니다."),el("button",{type:"button",class:"btn main",onclick:()=>{S.tab="review";draw()}},"조항 검토로 가기"));
+  S.mi=Math.min(S.mi,n+1);
+  const i=S.mi,r=p.talk[i-1],to=k=>()=>slide(k),dot=(k,t,d)=>el("button",{type:"button","aria-current":String(k===i),onclick:to(k)},t,d?el("span",{class:"done"}," ✓"):"");
+  const body=i===0?cover(p):i===n+1?outcome(p):page(r);
+  return el("div",{class:"meet"},
+    el("div",{class:"steps noprint"},el("div",{class:"dots"},dot(0,"결론"),p.talk.map((t,k)=>dot(k+1,t["항목"],x(t).dec)),dot(n+1,"협의 결과")),
+      el("button",{type:"button",class:"btn",onclick:present},document.body.classList.contains("present")?"크게 보기 끝내기":"크게 보기")),
+    el("article",{class:"slide"},body),
+    el("div",{class:"turn noprint"},el("button",{type:"button",class:"btn",disabled:i===0,onclick:to(i-1)},"이전"),el("span",{},`${i+1} / ${n+2}`),el("button",{type:"button",class:"btn main",disabled:i===n+1,onclick:to(i+1)},"다음")));
+}
+function slide(k){const n=report().talk.length+1;if(k<0||k>n)return;S.mi=k;draw();if(scrollY>$("main").offsetTop)$("main").scrollIntoView();document.querySelector(".slide h2")?.focus({preventScroll:true})}
+function cover(p){
+  return[el("p",{class:"meta"},`${S.name}${S.sample?" (가상 데이터)":""} · ${today()}`),el("h2",{tabIndex:-1,class:"big"},headline(p)),
+    el("dl",{class:"tally"},p.counts.map(([v,l])=>el("div",{},el("dt",{},tag(v),el("b",{},`${l.length}건`)),el("dd",{},l.join(", "))))),
+    openItems(p).length?el("div",{class:"open"},el("h3",{},"알고 계셔야 할 것"),el("ul",{},openItems(p).map(t=>el("li",{},t)))):""];
+}
+function page(r){
+  const e=x(r),[one,two]=altOf(r);
+  const dec=el("div",{class:"ds",role:"radiogroup","aria-label":"팀장 결정"},DEC.map(v=>el("label",{class:"opt"},el("input",{type:"radio",name:"dec",value:v,checked:e.dec===v,onchange:()=>{
+    e.dec=v;e.date=today();touch();document.querySelectorAll(".dots button")[S.mi].lastChild.className||document.querySelectorAll(".dots button")[S.mi].append(el("span",{class:"done"}," ✓"));hint();if(v==="의견대로 수정")$("op").focus()}}),el("span",{},v))));
+  const note=el("p",{class:"hint",role:"status"}),hint=()=>{note.textContent=e.dec==="의견대로 수정"&&!e.op.trim()?"어떻게 고칠지 의견을 적어 주세요.":e.dec==="다시 검토"?"조항 검토 목록에 '다시 검토'로 표시됩니다.":e.date?`기록일 ${e.date}`:"결정을 고르면 기록일이 함께 남습니다."};
+  hint();
+  return[el("h2",{tabIndex:-1},r["항목"],tag(r["최종 판정"])),el("p",{class:"chg pre"},r["바뀐 내용"]),
+    el("div",{class:"two"},
+      el("section",{},el("h3",{},"당사 영향"),el("dl",{class:"eff"},["금액 영향","공기 영향","책임 영향"].map(k=>el("div",{},el("dt",{},k.slice(0,2)),el("dd",{},r[k]||"-"))))),
+      el("section",{},el("h3",{},two==="-"?"당사 제안":"1안"),el("p",{class:"pre"},flagged(one)),two==="-"?"":[el("h3",{},"거절 시 2안"),el("p",{class:"pre"},flagged(two))])),
+    el("p",{class:"pre"},el("b",{},"헷징 방법  "),r["헷징 방법"]||"-"),
+    el("details",{open:S.src,ontoggle:t=>{S.src=t.target.open}},el("summary",{},"계약서 원문 보기"),compare(r,false)),
+    el("section",{class:"decide"},el("h3",{},"팀장 결정"),dec,el("label",{class:"f"},"팀장 의견",el("textarea",{id:"op",class:"low",value:e.op,oninput:t=>{e.op=t.target.value;touch();hint()}})),note)];
+}
+const talked=p=>p.talk.filter(r=>x(r).dec||x(r).op.trim());
+function outcome(p){
+  const wait=p.talk.filter(r=>!x(r).dec).map(r=>r["항목"]);
+  return[el("h2",{tabIndex:-1},"협의 결과"),el("p",{class:"chg"},wait.length?`아직 결정하지 않은 조항: ${wait.join(", ")}`:p.talk.length?"모든 조항의 결정을 기록했습니다.":"협의할 조항이 없습니다."),
+    p.talk.length?el("div",{class:"wrap"},el("table",{},el("thead",{},el("tr",{},["항목","판정","팀장 결정","팀장 의견","기록일"].map(h=>el("th",{},h)))),el("tbody",{},p.talk.map((r,k)=>el("tr",{},el("td",{},el("button",{type:"button",class:"link",onclick:()=>slide(k+1)},r["항목"])),el("td",{},tag(r["최종 판정"])),el("td",{},x(r).dec||"미정"),el("td",{class:"pre"},x(r).op||"-"),el("td",{},x(r).date||"-")))))):"",
+    el("div",{class:"act noprint",style:"margin-top:16px"},el("button",{type:"button",class:"btn main",onclick:saveFile},"엑셀로 저장"),el("button",{type:"button",class:"btn",onclick:()=>{quit();S.tab="summary";draw()}},"요약 문서 보기"))];
+}
+function quit(){document.body.classList.remove("present");if(document.fullscreenElement)document.exitFullscreen()}
+async function present(){
+  if(document.body.classList.contains("present")){quit();draw();return}
+  document.body.classList.add("present");draw();try{await document.documentElement.requestFullscreen()}catch{}
+}
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&document.body.classList.contains("present")){document.body.classList.remove("present");draw()}});
+
+/* ---------- 업무 흐름과 기준 (에이전트_기획서.md) ---------- */
+function guide(){
+  const li=(b,s,me)=>el("li",{class:me?"me":""},el("b",{},b),el("small",{},s));
+  const table=(h,rows)=>el("div",{class:"wrap"},el("table",{},el("thead",{},el("tr",{},h.map(x=>el("th",{},x)))),el("tbody",{},rows.map(r=>el("tr",{},r.map(x=>el("td",{},x)))))));
+  return el("div",{class:"card doc-page"},el("h2",{},"업무 흐름과 판단 기준"),
+    el("p",{},"발주처가 신규 PJT 계약서나 변경본을 주면 전체를 읽고, 리스크와 경중을 가려 헷징 방법과 대안을 제시합니다. 변경본은 이전 버전과, 신규 계약서는 유사 PJT와 비교합니다."),
+    el("ol",{class:"flow"},li("1. 전체 읽기와 비교","계약서-비교 스킬"),li("2. 비교표 확인","사람",1),li("3. 리스크와 경중","contract-reviewer"),li("4. 헷징과 대안","contract-reviewer"),li("5. 확인과 승인","사람 · 이 화면",1),li("6. 팀장 협의와 요약","승인한 항목만")),
+    el("h3",{},"경중 기준"),table(["등급","문구 유형"],[[tag("상"),"책임 상한 삭제, 지체상금 등의 상한 없음, 보상 전면 배제, 일방적 해지권"],[tag("중"),"보상 범위 축소, 지급·통지 기한이 불리하게 변경, 권리 삭제(예: 지연이자), 의무 기간 연장(예: 하자보수)"],[tag("하"),"표현이 모호하지만 권리 변화는 작음"]]),
+    el("ul",{},el("li",{},el("b",{},"지체상금: "),"최대금액이 계약금액의 10%를 초과하거나 상한이 없으면 '상'입니다. 아래 조정은 적용하지 않습니다."),el("li",{},el("b",{},"공사금액 반영: "),"'상'이라도 비용을 예측해 공사금액에 넣어 헷징할 수 있으면 '중'입니다. 발주처와 증액 협상이 필요합니다."),el("li",{},el("b",{},"충돌: "),"같은 초안의 문서끼리 내용이 다른 경우입니다. 우선순위로 적용 내용을 밝히고, 불리하면 유리한 문구를 대안으로 냅니다."),el("li",{},el("b",{},"확인 필요: "),"기준에 맞는 유형이 없거나 글자·우선순위를 확인해야 하는 경우입니다.")),
+    el("h3",{},"사람이 확인할 것"),table(["시점","확인할 것"],[["비교표를 받은 뒤","유사 PJT가 적절한지, 숫자·%·날짜가 원본과 같은지, 조항 짝이 맞는지, 빠진 조항이 없는지, 우선순위가 맞는지"],["대안을 받은 뒤","판정, 영향, 대안 문구가 맞는지. 필요하면 법무 검토"],["요약을 만든 뒤","승인한 검토표와 내용이 같은지"]]),
+    el("h3",{},"에이전트가 하면 안 되는 일"),el("ul",{class:"no"},["숫자를 추측하지 않습니다. 근거가 없으면 '미확인'입니다.","누구에게도 자동으로 보내지 않습니다.","문서 우선순위나 깨진 글자를 짐작하지 않습니다.","원본을 고치거나 스스로 승인하지 않습니다.","승인되지 않은 AI나 외부 서비스에 실제 계약서를 올리지 않습니다."].map(x=>el("li",{},x))),
+    el("h3",{},"이 화면의 정보 보호"),el("p",{},"파일은 이 PC의 브라우저 안에서만 열립니다. 인터넷 전송을 막아 두었고, 브라우저에 내용을 남기지 않습니다. 창을 닫기 전에 엑셀로 저장하세요."),
+    el("h3",{},"저장되는 내용"),el("p",{},"검토결과 시트는 그대로 유지됩니다. 숫자 대조와 보류는 '검토 진행' 시트에, 팀장 결정과 의견은 '팀장 협의' 시트에 따로 저장되고, 다시 열면 이어서 할 수 있습니다."));
+}
+
+/* ---------- 엑셀 읽기·쓰기 (외부 라이브러리 없음) ---------- */
+async function unzip(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf);let e=buf.byteLength-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error("엑셀(.xlsx) 파일이 아니거나 암호가 걸려 있습니다.");
+  const out={};let p=v.getUint32(e+16,true);
+  for(let n=v.getUint16(e+10,true);n--;){
+    const m=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),at=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl)),s=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true);
+    if(/\.(xml|rels)$/.test(name))out[name]=async()=>{const d=u.slice(s,s+size);return m===0?new TextDecoder().decode(d):new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()};
+    p+=46+nl+xl+cl;
+  }
+  return out;
+}
+const xml=t=>new DOMParser().parseFromString(t,"application/xml");
+const textOf=n=>[...n.getElementsByTagName("*")].filter(t=>t.localName==="t"&&t.parentNode.localName!=="rPh").map(t=>t.textContent).join("");
+const by=(n,k)=>[...n.getElementsByTagName("*")].filter(x=>x.localName===k);
+async function readBook(buf){
+  const z=await unzip(buf);
+  if(!z["xl/workbook.xml"])throw Error("엑셀(.xlsx) 파일이 아닙니다.");
+  const rel={};by(xml(await z["xl/_rels/workbook.xml.rels"]()),"Relationship").forEach(r=>{const t=r.getAttribute("Target");rel[r.getAttribute("Id")]=t[0]==="/"?t.slice(1):"xl/"+t});
+  const ss=z["xl/sharedStrings.xml"]?by(xml(await z["xl/sharedStrings.xml"]()),"si").map(textOf):[];
+  const book={};
+  for(const s of by(xml(await z["xl/workbook.xml"]()),"sheet")){
+    const id=[...s.attributes].find(a=>a.localName==="id"&&a.name.includes(":")).value,f=z[rel[id]];if(!f)continue;
+    book[s.getAttribute("name")]=by(xml(await f()),"row").map(row=>{
+      const cells=[];
+      by(row,"c").forEach((c,k)=>{
+        const ref=(c.getAttribute("r")||"").replace(/\d+/g,"");let i=k;if(ref){i=0;for(const ch of ref)i=i*26+ch.charCodeAt(0)-64;i--}
+        const t=c.getAttribute("t"),val=by(c,"v")[0];
+        cells[i]=t==="inlineStr"?textOf(c):t==="s"?ss[+val.textContent]:val?val.textContent:"";
+      });
+      return Array.from(cells,x=>(x||"").replace(/\r\n?/g,"\n"));
+    });
+  }
+  return book;
+}
+const objs=(rows,need)=>{const h=(rows[0]||[]).map(x=>x.trim());return rows.slice(1).filter(r=>r.some(Boolean)).map(r=>Object.fromEntries(need.map(k=>[k,(r[h.indexOf(k)]||"").trim()])))};
+const iso=v=>/^\d{5}(\.\d+)?$/.test(v)?new Date(Date.UTC(1899,11,30)+parseInt(v)*864e5).toISOString().slice(0,10):v;
+function restore(b){
+  const each=(n,h,f)=>b[n]&&objs(b[n],h).forEach(o=>{const r=S.rows.find(t=>t["번호"]===o["번호"]&&t["항목"]===o["항목"]);if(r)f(x(r),o,r)});
+  each("검토 진행",PROG,(e,o,r)=>{const has=new Set(o[PROG[2]].split("\n"));model(r).nums.forEach(n=>has.has(n.key)&&e.done.add(n.key));e.pair=o[PROG[3]]==="확인";e.hold=o[PROG[4]]==="보류";e.memo=o[PROG[5]]});
+  each("팀장 협의",TALK,(e,o)=>{e.dec=DEC.includes(o[TALK[2]])?o[TALK[2]]:"";e.op=o[TALK[3]];e.date=iso(o[TALK[4]])});
+}
+async function openFile(file){
+  if(S.dirty&&!confirm("저장하지 않은 내용이 있습니다. 다른 파일을 열까요?"))return;
+  try{
+    const b=await readBook(await file.arrayBuffer());
+    if(!b["검토결과"])throw Error(b["조항비교"]?"비교표 파일입니다. contract-reviewer로 검토한 뒤 나온 '검토결과' 파일을 열어 주세요.":"'검토결과' 시트가 없습니다.");
+    const lack=HEAD.filter(h=>!b["검토결과"][0].includes(h));if(lack.length)throw Error("필요한 열이 없습니다: "+lack.join(", "));
+    const rows=objs(b["검토결과"],HEAD);if(!rows.length)throw Error("검토결과에 내용이 없습니다.");
+    for(const r of rows)r["확인일"]=iso(r["확인일"]);
+    Object.assign(S,{rows,miss:b["없는 점검 항목"]?objs(b["없는 점검 항목"],MISS):[],name:file.name,sample:false,cur:0,filter:"",mi:0,reviewer:"",tab:"review"});clean();$("toast").hidden=true;restore(b);
+    draw();say(`${file.name}을 열었습니다. ${rows.length}건 중 ${rows.filter(ok).length}건이 승인되어 있습니다.`);
+  }catch(e){say(e.message||"파일을 읽지 못했습니다.",true)}
+}
+const CRC=Uint32Array.from({length:256},(_,n)=>{for(let k=8;k--;)n=n&1?0xedb88320^(n>>>1):n>>>1;return n});
+const crc=d=>{let c=~0;for(const b of d)c=CRC[(c^b)&255]^(c>>>8);return~c>>>0};
+function zip(files){
+  const parts=[],dir=[];let at=0;const te=new TextEncoder();
+  for(const[name,text]of files){
+    const n=te.encode(name),d=te.encode(text),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46)),k=crc(d);
+    h.setUint32(0,0x04034b50,true);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);
+    for(const[v,o]of[[h,4],[c,6]]){v.setUint16(o,20,true);v.setUint16(o+2,0x800,true);v.setUint16(o+8,0x5c21,true);v.setUint32(o+10,k,true);v.setUint32(o+14,d.length,true);v.setUint32(o+18,d.length,true);v.setUint16(o+22,n.length,true)}
+    c.setUint32(42,at,true);parts.push(new Uint8Array(h.buffer),n,d);dir.push(new Uint8Array(c.buffer),n);at+=30+n.length+d.length;
+  }
+  const size=dir.reduce((s,x)=>s+x.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,at,true);
+  return new Blob([...parts,...dir,new Uint8Array(e.buffer)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function makeBook(){
+  const esc=s=>String(s??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  const col=i=>(i>25?String.fromCharCode(64+Math.floor(i/26)):"")+String.fromCharCode(65+i%26);
+  const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',M='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',R="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const sheet=(head,rows,w,human,freeze)=>X+`<worksheet ${M}><sheetViews><sheetView workbookViewId="0"><pane ${freeze?'xSplit="2" ':""}ySplit="1" topLeftCell="${freeze?"C2":"A2"}" activePane="${freeze?"bottomRight":"bottomLeft"}" state="frozen"/></sheetView></sheetViews><cols>${w.map((x,i)=>`<col min="${i+1}" max="${i+1}" width="${x}" customWidth="1"/>`).join("")}</cols><sheetData>`+
+    [head,...rows.map(r=>head.map(h=>r[h]))].map((r,n)=>{
+      const lines=n?Math.max(...r.map((t,i)=>String(t||"").split("\n").reduce((s,p)=>s+Math.max(1,Math.ceil(p.length*1.8/w[i])),0))):1;
+      return`<row r="${n+1}" ht="${Math.min(400,15*lines+6)}" customHeight="1">`+r.map((t,i)=>{const s=n?(i>=human?3:2):1;return t?`<c r="${col(i)}${n+1}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(t)}</t></is></c>`:`<c r="${col(i)}${n+1}" s="${s}"/>`}).join("")+"</row>"}).join("")+"</sheetData></worksheet>";
+  const list=[["검토결과",sheet(HEAD,S.rows,[7,16,14,26,26,22,36,16,14,16,30,11,40,32,30,30,40,44,44,11,30,24,14,12,10],19,true)]];
+  if(S.miss.length)list.push(["없는 점검 항목",sheet(MISS,S.miss,[22,60,20,40],2,false)]);
+  const both=(r,h,v)=>Object.fromEntries(h.map((k,i)=>[k,[r["번호"],r["항목"],...v][i]]));
+  const prog=S.rows.filter(r=>{const e=x(r);return e.done.size||e.pair||e.hold||e.memo}).map(r=>{const e=x(r);return both(r,PROG,[[...e.done].join("\n"),e.pair?"확인":"",e.hold?"보류":"",e.memo])});
+  const talk=S.rows.filter(r=>x(r).dec||x(r).op).map(r=>both(r,TALK,[x(r).dec,x(r).op,x(r).date]));
+  if(prog.length)list.push(["검토 진행",sheet(PROG,prog,[7,18,50,14,12,40],2,false)]);
+  if(talk.length)list.push(["팀장 협의",sheet(TALK,talk,[7,18,18,60,14],2,false)]);
+  const font=(b,c)=>`<font>${b?"<b/>":""}<sz val="10"/><color rgb="${c}"/><name val="맑은 고딕"/></font>`,fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="${c}"/></patternFill></fill>`,side=["left","right","top","bottom"].map(x=>`<${x} style="thin"><color rgb="FFBFBFBF"/></${x}>`).join("");
+  const xf=(f,l,a)=>`<xf numFmtId="0" fontId="${f}" fillId="${l}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment ${a} wrapText="1"/></xf>`;
+  return zip([["[Content_Types].xml",X+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${list.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+    ["_rels/.rels",X+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml",X+`<workbook ${M} xmlns:r="${R}"><sheets>${list.map(([n],i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels",X+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${list.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml",X+`<styleSheet ${M}><fonts count="2">${font(0,"FF000000")}${font(1,"FFFFFFFF")}</fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("FF1F4E78")}${fill("FFFFFFCC")}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${side}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(1,2,'horizontal="center" vertical="center"')}${xf(0,0,'vertical="top"')}${xf(0,3,'vertical="top"')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ...list.map(([,x],i)=>[`xl/worksheets/sheet${i+1}.xml`,x])]);
+}
+function saveFile(){
+  const d=new Date(),p=x=>String(x).padStart(2,"0"),name=S.name.replace(/\.xlsx$/i,"").replace(/_확인_\d{8}_\d{6}$/,"")+`_확인_${today().replace(/-/g,"")}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.xlsx`;
+  const url=URL.createObjectURL(makeBook()),a=el("a",{href:url,download:name});
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  clean();toast(`${name} 파일을 내려받습니다. 원래 파일은 바뀌지 않습니다.`);
+}
+
+/* ---------- 시작 ---------- */
+function draw(){
+  $("fname").textContent=S.name+(S.sample?" · 가상 샘플":"");
+  document.querySelectorAll("body>nav button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===S.tab)));
+  const top=document.querySelector(".list")?.scrollTop||0;
+  $("main").replaceChildren({review,missing,meeting,summary,guide}[S.tab]());
+  if(S.tab==="review"){
+    sync(S.rows[S.cur]);fit();const l=document.querySelector(".list"),c=l.querySelector("[aria-current=true]");l.scrollTop=top;
+    const a=c.getBoundingClientRect(),b=l.getBoundingClientRect();if(a.top<b.top)l.scrollTop-=b.top-a.top;else if(a.bottom>b.bottom)l.scrollTop+=a.bottom-b.bottom;
+  }
+}
+document.querySelector("body>nav").addEventListener("click",e=>{const t=e.target.dataset.tab;if(t){S.tab=t;say("");$("toast").hidden=true;draw()}});
+$("open").onclick=()=>$("pick").click();
+$("pick").onchange=e=>{const f=e.target.files[0];if(f)openFile(f);e.target.value=""};
+$("save").onclick=saveFile;
+/* 승인 단추가 늘 보이도록 확인 칸의 높이를 화면에 맞춘다 */
+function fit(){const p=document.querySelector(".panel");if(p)p.style.maxHeight=innerWidth>760?Math.max(320,innerHeight-Math.max(12,p.getBoundingClientRect().top)-12)+"px":""}
+addEventListener("scroll",fit,{passive:true});addEventListener("resize",fit);
+addEventListener("keydown",e=>{
+  if(e.isComposing)return;
+  const ctrl=e.ctrlKey||e.metaKey,typing=e.target.matches("textarea,select,input[type=text]"),radio=e.target.type==="radio";
+  if(ctrl&&e.code==="KeyS"){e.preventDefault();saveFile();return}
+  if(S.tab==="review"){
+    if(ctrl&&e.key==="Enter"){e.preventDefault();if(!e.repeat)approve(S.rows[S.cur]);return}
+    if(typing||ctrl||e.altKey)return;
+    if(e.code==="KeyJ")step(1);else if(e.code==="KeyK")step(-1);
+    else if(e.code==="KeyH"){e.preventDefault();hold(S.rows[S.cur])}
+    else if(e.code==="KeyN"){const l=[...document.querySelectorAll(".panel .n[aria-pressed=false]")],i=l.indexOf(document.activeElement);l[(i+1)%l.length]?.focus()}
+  }else if(S.tab==="meeting"&&!typing&&!radio&&!ctrl&&!e.altKey){if(e.key==="ArrowRight")slide(S.mi+1);else if(e.key==="ArrowLeft")slide(S.mi-1)}
+});
+addEventListener("beforeunload",e=>{if(S.dirty)e.preventDefault()});
+{const d=JSON.parse($("sample").textContent);S.rows=d.rows;S.miss=d.miss;S.name="샘플 PJT-A 검토결과.xlsx"}
+draw();say("가상 샘플입니다. '검토결과 열기'로 contract-reviewer가 만든 엑셀을 여세요. 파일은 이 PC 밖으로 나가지 않습니다.");
+</script>
+</body>
+</html>
