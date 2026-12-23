@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 외부 통신 차단: 불러온 파일은 이 PC의 브라우저 안에서만 처리된다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>신규단가 1차 검토기</title>
+<style>
+:root{--ink:#1d2733;--sub:#5b6876;--line:#d7dde4;--bg:#f4f6f8;--main:#1f4e79;--warn:#8a4b00;--warnbg:#fff4df;--good:#0aac23;--warning:#fbb315;--serious:#f18a59;--critical:#dc3c3d;--blue:#257de0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Malgun Gothic",sans-serif}
+main{max-width:1500px;margin:0 auto;padding:24px 20px 60px}
+h1{font-size:24px;margin:0 0 4px} h2{font-size:18px;margin:0 0 8px}
+p{margin:4px 0}.sub{color:var(--sub);font-size:14px}
+.drop{display:block;background:#fff;border:2px dashed #a9b6c4;border-radius:8px;padding:18px;cursor:pointer}
+.drop.over,.drop:focus-within{border-color:var(--main);background:#eaf1f8}.drop.ok{border-style:solid;border-color:#3b7d4f}
+.drop b{display:block}.drop input{position:absolute;opacity:0;width:1px;height:1px}
+button{font:inherit;padding:8px 16px;border:1px solid #9aa8b6;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+button.main{background:var(--main);border-color:var(--main);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid #7fb0df;outline-offset:1px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.msg{padding:10px 14px;border-radius:6px;background:#e8eef4;margin:10px 0;white-space:pre-line}
+.msg.err{background:#fde8e6;color:#8c1d13}
+.work{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr) minmax(230px,290px);gap:12px;align-items:start}
+.pane{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;max-height:calc(100vh - 24px);overflow:auto}
+@media(max-width:1000px){.work{grid-template-columns:minmax(0,3fr) minmax(220px,2fr)}#list{grid-column:1/-1;max-height:320px}}
+@media(max-width:620px){.work{grid-template-columns:1fr}.pane{max-height:none}#list{max-height:320px}}
+h3{font-size:14px;margin:12px 0 4px;border-bottom:2px solid var(--line)}h3:first-child{margin-top:0}
+.item{display:block;width:100%;text-align:left;margin:4px 0;padding:7px 10px;border-color:var(--line);position:relative}
+.item.wait{background:var(--warnbg)}.item.on{border:2px solid var(--main);background:#eaf1f8}
+.mark{position:absolute;right:10px;top:6px;color:#1d5a31;font-weight:bold}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--main);margin-top:12px}.tabs button{border-radius:8px 8px 0 0;border-bottom:0}.tabs button[aria-selected="true"]{background:var(--main);color:#fff}
+header{background:linear-gradient(120deg,#123a5e,#1f6fb5);color:#fff;border-radius:12px;padding:20px 24px}header h1{font-size:28px}header p{font-size:17px}header small{opacity:.85}
+.intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:18px}.intro div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px}.intro i{display:block;font-size:30px;font-style:normal;color:var(--main)}.intro b,.intro span{display:block}.intro span{color:var(--sub);font-size:14px}
+.ask{background:var(--warnbg);border:2px solid #e0a030;border-radius:8px;padding:12px;margin:12px 0}
+.cand{display:block;width:100%;text-align:left;margin:8px 0;padding:10px 12px}
+.cand:hover{border-color:var(--main);background:#eaf1f8}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+label{display:block}input:not([type]),input[inputmode],select,textarea{display:block;width:100%;font:inherit;padding:6px 8px;border:1px solid #9aa8b6;border-radius:6px;background:#fff}
+.chk{margin:8px 0}progress{width:100%}
+.basis{background:var(--bg);border-radius:6px;padding:10px;font-size:14px;overflow-wrap:anywhere}
+td.bad{color:#8c1d13;font-weight:bold}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 12px}
+.tile,.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tile small,.tile span{display:block;color:var(--sub)}.tile b{display:block;font-size:34px;line-height:1.25}.tile b em{font-size:16px;font-style:normal;margin-left:3px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}.card h3{margin:0 0 10px;border:0}
+.stack{display:flex;gap:2px;height:30px;margin-bottom:12px}.stack button{border:0;border-radius:4px;padding:0;min-width:8px}.stack .dim{opacity:.25}
+.legend{display:flex;flex-wrap:wrap;gap:6px}.legend button{padding:5px 10px;border-color:var(--line);font-size:14px}.legend button[aria-pressed="true"]{border:2px solid var(--main);background:#eaf1f8}
+.legend i{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:4px;text-align:center;font-style:normal;font-weight:bold;margin-right:6px;color:#0b0b0b}
+.hbar{display:grid;grid-template-columns:82px 1fr 64px;gap:8px;align-items:center;font-size:13px;margin:3px 0}.hbar>b{text-align:right;font-variant-numeric:tabular-nums}
+.hbar u{display:block;height:12px;background:var(--blue);border-radius:0 4px 4px 0;text-decoration:none}.hbar u.sub1{background:#8a96a3}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:10px 0}.cmp h4{margin:0 0 4px}.cmp .hbar{grid-template-columns:36px 1fr 70px}
+.ok{color:#006c10}.ng{color:#b02a2b}
+.graphs{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:8px}figure{margin:0;border:1px solid var(--line);border-radius:8px;padding:8px}figcaption{font-weight:bold}
+svg{width:100%;height:auto}svg text{font-size:11px;fill:var(--sub)}svg text.new{fill:var(--ink);font-weight:bold}
+.grid{stroke:#e3e7eb}.trend{stroke:var(--blue);stroke-width:2;opacity:.55}.guide{stroke:var(--sub);stroke-dasharray:3 4;opacity:.6}
+.ref{fill:var(--blue);stroke:#fff;stroke-width:2}.calc{fill:var(--ink);stroke:#fff;stroke-width:2}.subm{fill:transparent;stroke:#006c10;stroke-width:3}.subm.ng{stroke:var(--critical)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#e8eef4;white-space:nowrap}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 9px;border-radius:4px;white-space:nowrap;font-weight:bold;font-size:13px;background:#e6eaee}
+.t적정{background:#dcefe1;color:#1d5a31}.t차이{background:#fde8e6;color:#8c1d13}.t우선{background:#fbe0ee;color:#7c1b50}.t확인{background:#ffe9bf;color:var(--warn)}.t보완{background:#dfe6fb;color:#273f8f}
+[hidden]{display:none!important}
+/* 고도화: 판단 모드 */
+main{padding-top:16px}
+#start header{margin-bottom:14px}
+.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;background:#123a5e;color:#fff;border-radius:10px;padding:9px 16px}
+.top .file{font-weight:bold;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .prog{flex:1;min-width:190px;display:flex;gap:10px;align-items:center;white-space:nowrap}
+.track{flex:1;height:10px;border-radius:5px;background:#ffffff38;overflow:hidden}.track i{display:block;height:100%;background:#7fd89a;transition:width .3s}
+.top label{display:flex;gap:6px;align-items:center;font-size:14px}.top input{width:100px!important;color:var(--ink);padding:4px 8px!important}
+.top button{padding:5px 11px;font-size:14px;background:transparent;border-color:#ffffff80;color:#fff}.top button:hover:not(:disabled){background:#ffffff24}
+#result .tabs{margin:10px 0}.tabs button b{margin-left:5px}
+.work{grid-template-columns:minmax(240px,290px) minmax(0,1fr) minmax(250px,300px)}
+.pane{max-height:calc(100vh - 132px)}
+#pDown,#pStat{max-height:none}
+.item{transition:background .12s}.item.done{opacity:.62}.item .amt{color:#b02a2b;font-weight:bold;font-size:13px}
+.quick{display:block;width:100%;margin:0 0 6px;text-align:left}
+.chip{display:inline-flex;gap:8px;align-items:center;margin-bottom:6px}
+#detail h2{font-size:21px;outline:0}
+.why{font-size:16px;margin:6px 0 10px;padding:9px 12px;border-left:4px solid var(--main);background:#eaf1f8}
+.cand{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:start;background:#fff}
+.cand .pre{display:block;margin-top:4px}.cand.best{border:2px solid var(--main);padding:12px}
+.best-tag{display:inline-block;background:var(--main);color:#fff;border-radius:4px;padding:0 8px;font-size:13px;margin-left:6px}
+kbd{display:inline-block;min-width:24px;text-align:center;font:bold 13px/22px "Malgun Gothic",sans-serif;border:1px solid #9aa8b6;border-bottom-width:2px;border-radius:5px;background:#fff;color:var(--ink);padding:0 5px}
+.dec{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;width:100%;text-align:left;margin:8px 0;padding:11px 12px;border-width:2px}
+.dec small{grid-column:2;color:var(--sub);font-size:13px}.dec:hover:not(:disabled){border-color:var(--main);background:#eaf1f8}
+.dec.pri{background:var(--main);border-color:var(--main);color:#fff}.dec.pri small{color:#dbe8f5}.dec.pri:hover:not(:disabled){background:#17405f}
+.look{margin:0 0 10px;padding-left:20px;color:var(--sub);font-size:14px}
+.words{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.words button{padding:3px 10px;font-size:13px}
+.err{color:#b02a2b;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9;display:flex;gap:14px;align-items:center;max-width:92vw;background:#1d2733;color:#fff;border-radius:10px;padding:11px 16px;box-shadow:0 6px 24px #0005}
+.toast button{padding:4px 12px;background:transparent;border-color:#ffffff90;color:#fff}
+.saved{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:6px 0}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}.sum .tile b{font-size:38px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin-top:8px}
+details summary{cursor:pointer;color:var(--sub);font-size:14px;margin-top:12px}
+.warnbox{background:#fde8e6;color:#8c1d13;border-radius:6px;padding:10px 14px;margin:10px 0}
+@media(prefers-reduced-motion:no-preference){.enter{animation:in .16s ease-out}@keyframes in{from{opacity:0;transform:translateX(10px)}}}
+@media(max-width:1000px){.work{grid-template-columns:minmax(0,3fr) minmax(230px,2fr)}#list{grid-column:1/-1;max-height:190px}}
+@media(max-width:620px){.work{grid-template-columns:1fr}.pane{max-height:none}#list{max-height:190px}.top{position:static}}
+/* 엑셀 표 */
+main{max-width:1720px}
+.work{grid-template-columns:minmax(0,1fr) minmax(250px,290px)}.grid-box{grid-column:1/-1;min-width:0}
+#tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#tools button{padding:5px 12px;font-size:14px}#tools button[aria-pressed="true"]{background:var(--main);color:#fff;border-color:var(--main)}
+#list{height:44vh;min-height:220px;max-height:none!important;overflow:auto;resize:vertical;background:#fff;border:1px solid #9aa8b6;position:relative}
+#detail,#check{max-height:none}
+.xl{border-collapse:separate;border-spacing:0;font-size:14px;width:100%}
+.xl th,.xl td{border:0;border-right:1px solid #cfd6dd;border-bottom:1px solid #cfd6dd;padding:4px 8px;vertical-align:middle;white-space:nowrap}
+.xl thead th,.xl tbody th,.xl .hd td{background:#e9eef3;font-weight:bold;text-align:center;color:#33414f}
+.xl tr.new td{background:#fff2a8;font-weight:bold}.xl td.bad{background:#fde8e6}.xl td.good{color:#006c10}
+.xl.big thead th{position:sticky;top:0;z-index:2;height:31px}.xl.big thead tr:nth-child(2) th{top:31px}
+.xl.big tbody tr[data-i]{cursor:pointer}.xl.big tbody tr[data-i]:hover td{background:#f1f6fb}
+.xl.big td.calc-c,.pickt td.calc-c{background:#fffbe3}.xl.big td.why-c{white-space:normal;min-width:220px;font-size:13px}
+.xl.big tr.done td{color:#6b7783}
+.xl.big tbody tr.on td{background:#dbe9f7;border-top:2px solid var(--main);border-bottom:2px solid var(--main)}.xl.big tbody tr.on th{background:var(--main);color:#fff}
+.xl.big .act{position:sticky;right:0;z-index:1;min-width:150px;background:#fff;border-left:2px solid #9aa8b6}.xl.big thead .act{z-index:3;background:#e9eef3}
+.act button{padding:2px 9px;font-size:13px;margin-right:4px}
+.sec td{background:#33414f!important;color:#fff;font-weight:bold;padding:4px 10px!important}.sec span{position:sticky;left:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.two>div{min-width:0;overflow-x:auto}.two>div:last-child:empty{display:none}
+.fx{border:1px solid #cfd6dd;border-bottom:0;background:#fff;padding:5px 10px;font-size:13px}.fx span{display:block}.fx i{color:var(--main);font-weight:bold;margin-right:8px}code{font:13px Consolas,"Malgun Gothic",monospace}
+.pickt{background:#fff;margin-top:8px}.pickt tr[data-pick]{cursor:pointer}.pickt tr[data-pick]:hover td{background:#eaf1f8}.pickt tr.best td{background:#eaf3fc;border-top:2px solid var(--main);border-bottom:2px solid var(--main)}.pickt button{padding:2px 8px;font-size:13px}.ask{overflow-x:auto}.pickt th,.pickt td{white-space:normal;padding:4px 6px}.pickt td.n,.pickt button{white-space:nowrap}
+@media(max-width:1200px){.two{grid-template-columns:1fr}}
+@media(max-width:1000px){.work{grid-template-columns:minmax(0,1fr) 240px}}
+@media(max-width:620px){.work{grid-template-columns:minmax(0,1fr)}}
+
+/* 비교 막대 */
+.vs{border:1px solid var(--line);border-radius:10px;padding:12px}
+.vs-head{font-size:19px;font-weight:bold;margin-bottom:6px}.vs-head.ng{color:#b02a2b}.vs-head.ok{color:#006c10}
+.vs-key{display:flex;gap:14px;font-size:13px;color:var(--sub);margin-bottom:8px}.vs-key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px}
+.vs-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.vs-g{text-align:center}.vs-g h4{margin:0 0 4px;font-size:15px}
+.vs-bars{display:flex;justify-content:center;gap:10px;align-items:flex-end;height:190px;border-bottom:2px solid var(--line)}
+.vs-col{width:62px;display:flex;flex-direction:column;justify-content:flex-end}.vs-col b{font-size:13px;font-variant-numeric:tabular-nums;margin-bottom:2px}
+.vs-col u{display:block;text-decoration:none}.u-our{background:#2f7bd8;border-radius:4px 4px 0 0}.u-sub{background:#8a96a3}.u-sub.top{border-radius:4px 4px 0 0}.u-over{background:#dc3c3d;border-radius:4px 4px 0 0;margin-bottom:2px}
+.u-short{border:2px dashed #dc3c3d;border-bottom:0;border-radius:4px 4px 0 0}
+.vs-who{display:flex;justify-content:center;gap:10px;font-size:12px;color:var(--sub)}.vs-who span{width:62px}
+.vs-d{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:12px;font-weight:bold;font-size:13px}.vs-d.ng{background:#fde8e6}.vs-d.ok{background:#dcefe1}
+/* 협력사 탭, 서명칸 */
+.headrow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}.headrow .left{flex:1;min-width:420px}.headrow .tabs{margin:0!important}
+.masthead{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;margin-bottom:12px}
+.cos{flex:1;min-width:420px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.cos button{flex:1;min-width:150px;text-align:left;padding:12px 14px;font-size:17px;font-weight:bold;border-radius:10px}
+.cos button small{display:block;font-size:13px;font-weight:normal;color:var(--sub)}
+.cos button[aria-current]{background:var(--main);border-color:var(--main);color:#fff}.cos button[aria-current] small{color:#dbe8f5}
+.sign{margin-left:auto;width:560px;max-width:100%;border:2px solid var(--main);border-radius:10px;padding:10px 14px;background:#fff}
+main:has(#result[hidden]) .sign{display:none}
+.sign h3{margin:0 0 6px;border:0;font-size:16px}.sign .row{display:flex;gap:8px;align-items:center;margin-top:8px}.sign input{flex:1;min-width:0}.sign button{padding:6px 14px}
+.sign canvas,.sign img{display:block;width:100%;height:190px;object-fit:contain;background:#fff;border:2px dashed #8a96a3;border-radius:8px;touch-action:none;cursor:crosshair}.sign img{cursor:default}
+.gu{flex:1;display:flex;position:relative;min-width:150px}.gu>button{width:100%}
+.cos .gu-x{position:absolute;top:4px;right:4px;flex:none;width:auto;min-width:0;padding:0 7px;font-size:15px;line-height:20px;border-radius:6px}
+.addgu{flex:1;min-width:150px;padding:12px 14px;font-size:17px;font-weight:bold;border:2px dashed #8a96a3;border-radius:10px;cursor:pointer;position:relative}
+.addgu small{display:block;font-size:13px;font-weight:normal;color:var(--sub)}.addgu input{position:absolute;opacity:0;width:1px;height:1px}
+.addgu:hover,.addgu:focus-within{border-color:var(--main)}
+/* 검은 화면 (기본) */
+html{color-scheme:dark}html.light{color-scheme:light}
+html:not(.light){--ink:#e8edf2;--sub:#9fadba;--line:#33404d;--bg:#0b0f14;--main:#2f6fae;--warn:#ffd48a;--warnbg:#2b2211}
+html:not(.light) :where(.drop,button:not(.main):not(.pri),.pane,.intro div,.tile,.card,.saved,kbd,input,select,textarea,.sign){background:#151b23;color:var(--ink);border-color:var(--line)}
+html:not(.light) :where(.main,.pri,.tabs button[aria-selected="true"]){background:var(--main);color:#fff}
+html:not(.light) .sign{border-color:var(--main)}
+html:not(.light) .drop.over,html:not(.light) .drop:focus-within,html:not(.light) .drop.ok,html:not(.light) .item.on,html:not(.light) .why,html:not(.light) .cand:hover,html:not(.light) .dec:hover:not(:disabled):not(.pri),html:not(.light) .legend button[aria-pressed="true"]{background:#182c45}
+html:not(.light) .item.wait,html:not(.light) .ask{background:#2b2211;border-color:#8a6420}
+html:not(.light) .msg{background:#1a2430}html:not(.light) .msg.err,html:not(.light) .warnbox{background:#43201f;color:#ffb4ad}
+html:not(.light) .basis{background:#0b0f14}
+html:not(.light) #list,html:not(.light) .fx,html:not(.light) .pickt{background:#151b23;border-color:var(--line)}
+html:not(.light) th,html:not(.light) .xl thead th,html:not(.light) .xl tbody th,html:not(.light) .xl .hd td,html:not(.light) .xl.big thead .act{background:#222c38;color:#c9d4de}
+html:not(.light) th,html:not(.light) td{border-color:#2c3744}
+html:not(.light) .xl tr.new td{background:#463c12;color:#fff3c4}
+html:not(.light) .xl td.bad{background:#43201f;color:#ffaaa3}html:not(.light) td.bad,html:not(.light) .ng,html:not(.light) .err,html:not(.light) .item .amt{color:#ff9b93}
+html:not(.light) .ok,html:not(.light) .xl td.good,html:not(.light) .mark{color:#6fd58b}
+html:not(.light) .xl.big td.calc-c,html:not(.light) .pickt td.calc-c{background:#26230f}
+html:not(.light) .xl.big .act{background:#151b23;border-left-color:#4a5866}
+html:not(.light) .xl.big tbody tr[data-i]:hover td{background:#1d2835}
+html:not(.light) .xl.big tr.done td{color:#76838f}
+html:not(.light) .xl.big tbody tr.on td,html:not(.light) .pickt tr.best td,html:not(.light) .pickt tr[data-pick]:hover td{background:#1b3655}
+html:not(.light) .sec td{background:#33404f!important}
+html:not(.light) .xl.big tbody tr.on th{background:var(--main);color:#fff}
+html:not(.light) .tag{background:#2a333e}html:not(.light) .t적정{background:#163924;color:#8ee0a4}html:not(.light) .t차이{background:#47201f;color:#ffaaa3}html:not(.light) .t우선{background:#431f39;color:#f7a8d4}html:not(.light) .t확인{background:#3c2e0f;color:#ffd48a}html:not(.light) .t보완{background:#212d58;color:#b4c4ff}
+html:not(.light) .vs-head.ng{color:#ff9b93}html:not(.light) .vs-head.ok{color:#6fd58b}html:not(.light) .vs-d.ng{background:#43201f}html:not(.light) .vs-d.ok{background:#163924}
+html:not(.light) .grid{stroke:#2c3744}html:not(.light) .ref,html:not(.light) .calc{stroke:#151b23}
+html:not(.light) .toast{background:#2b3745}
+</style>
+</head>
+<body>
+<main>
+<div class="masthead"><nav id="cos" class="cos" aria-label="공구" hidden></nav><div id="sign" class="sign"></div></div>
+<section id="start">
+  <header><h1>신규단가 1차 검토기</h1><p>계약단가 근거를 자동으로 찾고, 사람은 <b>애매한 것만</b> 판단합니다.</p><small>파일은 이 PC 안에서만 처리됩니다. 결과는 초안이며, 최종 단가는 사람이 확정합니다.</small></header>
+  <label class="drop" id="drop"><b>신규단가 리스트 엑셀</b><span class="sub" id="name">여기에 놓거나 눌러서 고르세요 (.xlsx). 올리면 바로 검토가 시작됩니다. 계약단가 행과 신규단가 행이 한 시트에 있어야 합니다.</span><input type="file" id="file" accept=".xlsx"></label>
+  <div id="saved"></div>
+  <section class="intro"><div><i>①</i><b>리스트만 올리면</b><span>계약단가와 신규단가가 함께 든 엑셀 하나</span></div><div><i>②</i><b>자동으로 산정</b><span>보간법 → 유사단가 → 물가정보 순서로 판정</span></div><div><i>③</i><b>판단할 것만 한 건씩</b><span>버튼 하나로 결정하면 다음 건으로 이동</span></div><div><i>④</i><b>완료본 내려받기</b><span>검토 결과와 사람 판단이 엑셀에 기록</span></div></section>
+</section>
+<div id="msg" class="msg" role="status" hidden></div>
+<section id="result" hidden>
+  <div class="top"><span class="file" id="fname"></span>
+    <span class="prog"><span id="progT"></span><span class="track"><i id="progB"></i></span></span>
+    <label>협력사 계약월 <input id="year" maxlength="8" placeholder="예: 2025-03"></label>
+    <span id="autosave" class="auto"></span>
+    <button id="theme">밝게</button><button id="undo" disabled>되돌리기</button><button id="restart">처음부터</button><button id="home">다른 파일</button></div>
+  <div class="headrow"><div class="left"><div class="tabs" role="tablist"><button role="tab" data-tab="judge" aria-controls="pWork"></button><button role="tab" data-tab="all" aria-controls="pWork"></button><button role="tab" data-tab="stat" aria-controls="pStat">현황</button><button role="tab" data-tab="down" aria-controls="pDown"></button></div></div></div>
+  <div class="work" id="pWork" role="tabpanel"><div class="grid-box"><div id="tools"></div><div id="list" tabindex="0" aria-label="항목 표"></div></div><section class="pane" id="detail" aria-label="개별 검토"></section><aside class="pane" id="check" aria-label="결정"></aside></div>
+  <div id="pStat" role="tabpanel" hidden><div id="dash"></div></div>
+  <div class="pane" id="pDown" role="tabpanel" hidden>
+    <div id="finish"></div>
+    <div class="bar"><button class="main" id="saveF">검토완료본 엑셀 다운로드</button><button id="saveS">보완요청 리스트 저장</button><button id="saveR">중간 검토본 저장</button></div>
+    <p class="sub" id="gate"></p>
+    <div id="remain"></div>
+  </div>
+</section>
+<div class="toast" id="toast" role="status" hidden><span id="toastT"></span><button id="toastU">되돌리기</button></div>
+</main>
+
+<script id="core">
+/* ===== 1. 양식 ===== */
+const BASE = ['공종', '품목', '규격', '단위', '단가구분', '재료비', '노무비'];
+const GROUPS = [
+  ['보간법', ['계산 방법', '참고 규격', '참고 재료비', '참고 노무비', '재료비', '노무비']],
+  ['유사단가', ['기준 품목·규격', '재료비', '노무비']],
+  ['물가정보', ['발행월', '페이지', '재료비', '노무비']],
+  ['기PJT정산단가', ['근거', '재료비', '노무비']],
+  ['견적가', ['근거', '재료비', '노무비']],
+  ['일위대가', ['근거', '재료비', '노무비']]];
+// 3~6순위: [열 이름, 순위, 반드시 있어야 하는 근거 칸]. 순위는 내_SOP_PI진단.md 0절 기준
+const RANKS = [['물가정보', 3, '페이지'], ['기PJT정산단가', 4, '근거'], ['견적가', 5, '근거'], ['일위대가', 6, '근거']];
+const COST = ['재료비', '노무비'];
+
+const txt = v => v == null ? '' : String(v).trim();
+const num = v => { const s = txt(v).replace(/,/g, ''); return s !== '' && isFinite(s) ? Number(s) : null; };
+const key = v => txt(v).normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+const won = v => v == null ? '-' : v.toLocaleString('ko-KR');
+const flat = v => txt(v).replace(/\s+/g, '');
+
+/* ===== 2. 검토 규칙 ===== */
+// 규격을 쉼표·띄어쓰기로 나눈다. "STS304, 50A" -> [sts304, 50a]
+function specParts(v) {
+  return txt(v).normalize('NFKC').toLowerCase().replace(/[ø∅⌀]/g, 'φ').replace(/(\d)\s+(a|mm|cm|m|t|sq|φ)(?=$|[\s,])/g, '$1$2').split(/[\s,]+/).filter(Boolean);
+}
+// 크기를 나타내는 조각만 숫자로 읽는다: D50, T3, φ100, 50A, 20mm. STS304 같은 재질 기호와 300x300은 읽지 않는다
+function sizeOf(part, alone) {
+  const m = part.match(/^([^\d.]*)(\d+(?:\.\d+)?)([^\d.]*)$/);
+  if (!m) return null;
+  const ok = (['d', 'dn', 't', 'φ', 'h', 'w', 'l'].includes(m[1]) && ['', 'mm'].includes(m[3])) || (!m[1] && ['a', 'mm', 'cm', 'm', 't', 'sq', 'φ'].includes(m[3])) || (alone && !m[1] && !m[3]);
+  return ok ? { form: m[1] + '#' + m[3], n: Number(m[2]) } : null;
+}
+// 크기 조각이 하나면 그것을, 여럿이면 관경(50A, D50, φ50) 하나를 기준으로 삼는다. rest가 같아야 같은 계열이다
+function parseSpec(v) {
+  const parts = specParts(v), sizes = parts.map(p => sizeOf(p, parts.length === 1));
+  let at = sizes.map((x, i) => x ? i : -1).filter(i => i >= 0);
+  if (at.length > 1) at = at.filter(i => /^(d|dn|φ)#|#(a|φ)$/.test(sizes[i].form));
+  if (at.length !== 1) return null;
+  return { n: sizes[at[0]].n, rest: parts.map((p, i) => i === at[0] ? sizes[i].form : p).join('|') };
+}
+// 글자 유사도: 두 글자씩 잘라 겹치는 비율 (0~1). 괄호 안은 뺀다
+function similarity(a, b) {
+  const grams = s => { s = key(s).replace(/\([^)]*\)/g, ''); const g = []; for (let i = 0; i < s.length - 1; i++) g.push(s.slice(i, i + 2)); return g; };
+  const x = grams(a), y = grams(b), total = x.length + y.length;
+  if (!total) return 0;
+  let same = 0;
+  for (const g of x) { const i = y.indexOf(g); if (i >= 0) { same++; y.splice(i, 1); } }
+  return 2 * same / total;
+}
+function nameCands(row, contract) {
+  const seen = new Map();
+  for (const c of contract) {
+    const k = key(c.품목) + '|' + key(c.단위);
+    if (!seen.has(k)) seen.set(k, { 품목: c.품목, 단위: c.단위, 규격: new Set(), score: similarity(row.품목, c.품목) });
+    seen.get(k).규격.add(c.규격);
+  }
+  const unitOk = c => key(c.단위) === key(row.단위) ? 1 : 0;
+  return [...seen.values()].filter(c => c.score > 0).sort((a, b) => b.score - a.score || unitOk(b) - unitOk(a)).slice(0, 3);
+}
+const itemCands = (row, pool) => pool.map(c => ({ item: c, score: similarity(row.규격, c.규격) })).sort((a, b) => b.score - a.score).slice(0, 3);
+const samePrice = (a, b) => COST.every(k => a[k] === b[k]);
+
+// 원 미만 절사. 소수 계산 오차를 없애려고 여섯째 자리에서 먼저 반올림한다 (엑셀 수식과 같음)
+const cutWon = v => Math.floor(Math.round(v * 1e6) / 1e6);
+// 엑셀 FORECAST.LINEAR와 같은 계산: 참고단가 전체에 가장 잘 맞는 직선에서 x의 값을 읽는다
+function forecast(x, ys, xs) {
+  const mean = a => a.reduce((p, q) => p + q, 0) / a.length, mx = mean(xs), my = mean(ys);
+  const b = xs.reduce((p, v, i) => p + (v - mx) * (ys[i] - my), 0) / xs.reduce((p, v) => p + (v - mx) ** 2, 0);
+  return my + b * (x - mx);
+}
+// 같은 품목·단위의 계약 행(pool)에서 1순위 단가를 구한다. 못 구하면 { fail, stop }
+function interpolate(row, pool) {
+  const clash = (a, b) => ({ fail: '같은 품목의 계약단가가 서로 다름: ' + a.행 + '행, ' + b.행 + '행', stop: true });
+  const hits = pool.filter(c => key(c.규격) === key(row.규격));
+  if (hits.length) {
+    const other = hits.find(c => !samePrice(c, hits[0]));
+    return other ? clash(hits[0], other) : { mode: '계약단가', calc: COST.map(k => hits[0][k]), refs: [hits[0]] };
+  }
+  const s = parseSpec(row.규격);
+  if (!s) return { fail: '규격에서 크기 숫자 하나를 가릴 수 없어 보간하지 않음' };
+  const pts = [];
+  for (const c of pool) {
+    const p = parseSpec(c.규격);
+    if (!p || p.rest !== s.rest) continue;
+    const dup = pts.find(q => q.n === p.n);
+    if (!dup) pts.push({ n: p.n, c }); else if (!samePrice(dup.c, c)) return clash(dup.c, c);
+  }
+  if (!pts.length) return { fail: '재질 등이 같은 계약 규격이 없어 보간하지 않음' };
+  pts.sort((a, b) => a.n - b.n);
+  // 3개 이상: FORECAST.LINEAR / 3개 미만: 관경이 가장 가까운 단가 ÷ 그 관경 x 신규 관경 (거리가 같으면 작은 관경)
+  const linear = pts.length >= 3, use = linear ? pts : [pts.reduce((a, b) => Math.abs(b.n - s.n) < Math.abs(a.n - s.n) ? b : a)];
+  const calc = [], formulas = [];
+  for (const k of COST) {
+    const ys = use.map(p => p.c[k]);
+    if (ys.every(v => v == null)) { calc.push(null); formulas.push(''); continue; }
+    if (ys.some(v => v == null)) return { fail: '참고할 계약단가 중 일부에만 ' + k + '가 있음: ' + use.map(p => p.c.행 + '행').join(', '), stop: true };
+    const xs = use.map(p => p.n);
+    calc.push(cutWon(linear ? forecast(s.n, ys, xs) : ys[0] / xs[0] * s.n));
+    formulas.push(linear ? `FORECAST.LINEAR(${s.n},{${ys}},{${xs}})` : `${ys[0]}/${xs[0]}*${s.n}`);
+  }
+  if (calc.some(v => v != null && v < 0)) return { fail: '계산값이 0원보다 작음', stop: true };
+  return { mode: '보간', method: linear ? 'FORECAST.LINEAR (참고 ' + pts.length + '개)' : '관경 비례', calc, formulas, refs: use.map(p => p.c) };
+}
+function basis(r) {
+  const ref = c => c.행 + '행 ' + c.품목 + ' ' + c.규격;
+  return [r.method ? '보간법: ' + r.method : r.mode, ...r.refs.map(ref), ...(r.formulas ? COST.map((k, i) => r.formulas[i] && k + ' = ' + r.formulas[i]) : [])].filter(Boolean).join('\n');
+}
+
+// pick: {} 컨펌 전 / {품목} 같은 품목으로 확정 / {item: 행} 유사단가로 쓸 계약 행 확정 / {skip:'none'|'hold'}
+// '2025.3', '2025년 3월' 등을 '2025-03'으로. 읽을 수 없으면 ''
+function ymOf(v) { const m = String(v ?? '').trim().match(/^(20\d\d)\s*[-./년]\s*(1[0-2]|0?[1-9])(?!\d)/); return m ? m[1] + '-' + m[2].padStart(2, '0') : ''; }
+// month: 협력사 계약월(YYYY-MM). 물가정보는 그 달 발행분과 비교한다
+function judge(row, contract, pick = {}, month = '') {
+  const out = { 판정: '확인 필요', 이유: '', 근거: '', calc: null, diff: null, 사유: '', rank: null, used: null, cands: [], stage: '', wait: false, lookup: false, price: false };
+  const done = (판정, 이유) => Object.assign(out, { 판정, 이유: [이유, ...notes].join('. ') });
+  const notes = [];
+
+  // 접수 점검
+  const missing = ['공종', '품목', '규격', '단위', '단가구분'].filter(k => !txt(row[k]));
+  if (missing.length) { out.사유 = 'A'; return done('보완요청', missing.join('·') + ' 누락'); }
+  if (!/신규/.test(row.단가구분)) { out.사유 = 'A'; return done('보완요청', '단가구분은 계약단가나 신규단가여야 함: ' + row.단가구분); }
+  if (row.bad.length) { out.사유 = 'A'; return done('보완요청', '숫자가 아닌 단가: ' + row.bad.join(', ')); }
+
+  const ask = (stage, cands, why) => {
+    out.stage = stage; out.cands = cands; out.wait = !pick.skip;
+    return done('확인 필요', pick.skip === 'hold' ? '유사 품목 보류: 나중에 확인' : '애매: ' + why);
+  };
+  // 1·2순위: 공종(공구)이 같은 계약단가 행에서만 찾는다. 다른 공구 단가는 쓰지 않는다
+  contract = contract.filter(c => key(c.공종) === key(row.공종));
+  let name = row.품목, found = null;
+  if (!contract.some(c => key(c.품목) === key(name))) {
+    const cands = nameCands(row, contract);
+    if (pick.품목) { name = pick.품목; notes.push('같은 품목으로 컨펌: ' + name); }
+    else if (cands.length && pick.skip !== 'none') return ask('name', cands, '계약단가에 똑같은 품목명이 없어 컨펌 필요');
+    else name = null;
+  }
+  if (name) {
+    const same = contract.filter(c => key(c.품목) === key(name)), pool = same.filter(c => key(c.단위) === key(row.단위));
+    if (!pool.length) return done('확인 필요', '단위 불일치: 계약 ' + [...new Set(same.map(c => c.단위))].join(', ') + ' / 신규 ' + row.단위);
+    found = interpolate(row, pool);
+    if (found.stop) return done('확인 필요', found.fail);
+    if (found.fail != null) {
+      const picked = pick.item && pool.find(c => c.행 === pick.item);
+      if (picked) { found = { mode: '유사단가', calc: COST.map(k => picked[k]), refs: [picked] }; notes.push('유사단가로 컨펌: ' + picked.행 + '행 ' + picked.규격); }
+      else if (pick.skip !== 'none') return ask('item', itemCands(row, pool), found.fail + ', 유사단가 컨펌 필요');
+      else found = null;
+    }
+  }
+
+  out.lookup = !found;
+  // 제출자가 채운 3~6순위 칸
+  const g = (a, b) => txt(row.g[a + '/' + b]);
+  const lower = RANKS.map(([n, rank, proof]) => ({ n, rank, proof, calc: COST.map(k => num(g(n, k))) })).filter(x => x.calc.some(v => v != null));
+  const equal = a => COST.every((k, i) => (row[k] ?? null) === (a[i] ?? null));
+
+  if (found) {
+    out.used = found; out.calc = found.calc; out.근거 = basis(found); out.rank = found.mode === '유사단가' ? 2 : 1;
+    const sub = COST.map(k => num(g('보간법', k)));
+    if (found.formulas && sub.some((v, i) => v != null && v !== found.calc[i])) notes.push('제출된 보간값(' + sub.map(won).join(' / ') + ')이 계산과 다름');
+  } else {
+    if (!lower.length) return done('확인 필요', (contract.length ? '' : '같은 공종의 계약단가가 없음. ') + '1·2순위 근거 없음. 3~6순위 근거를 찾아 입력해야 함');
+    const top = lower[0];
+    out.rank = top.rank; out.calc = top.calc; out.근거 = top.n + ' ' + (g(top.n, '발행월') + ' ' + g(top.n, top.proof)).trim();
+    if (!g(top.n, top.proof)) { out.사유 = 'B'; return done('보완요청', top.n + ' ' + top.proof + ' 누락'); }
+    if (top.rank === 3) return checkPrice();
+  }
+
+  // 판정
+  return verdict();
+
+  // 물가정보: 사람이 계약월 물가정보지에서 확인한 값과 제출단가를 비교한다
+  function checkPrice() {
+    out.price = true;
+    const sup = ymOf(g('물가정보', '발행월'));
+    const v = pick.verify || (pick.manual === '물가정보' ? { month: sup, page: g('물가정보', '페이지'), m: num(g('물가정보', '재료비')), l: num(g('물가정보', '노무비')) } : null);
+    if (!month) return done('확인 필요', '협력사 계약월을 입력해야 물가정보를 확인할 수 있음');
+    if (!v || ymOf(v.month) !== month) return done('확인 필요', month + ' 발행 물가정보지 원문 확인 필요');
+    if (v.fake) notes.push('가상 조회값(시연용)이며 실제 물가정보가 아님');
+    out.calc = [v.m, v.l];
+    out.근거 = (v.fake ? '물가정보 가상 조회(시연): ' : '물가정보 원문 확인: ') + v.month + ', ' + v.page + (v.m == null ? '' : '\n재료비 ' + won(v.m)) + (v.l == null ? '' : '\n노무비 ' + won(v.l));
+    out.diff = COST.map((k, i) => out.calc[i] == null ? null : (row[k] ?? 0) - out.calc[i]);
+    const gap = COST.map((k, i) => out.diff[i] ? k + ' ' + won(Math.abs(out.diff[i])) + (out.diff[i] > 0 ? ' 많음' : ' 적음') : '').filter(Boolean).join(', ');
+    if (sup && sup !== month) { out.사유 = 'C'; return done('차이 있음', '계약월(' + month + ')이 아닌 ' + sup + ' 물가정보를 적용' + (gap ? ', ' + gap : '')); }
+    if (gap) { out.사유 = 'C'; return done('차이 있음', gap); }
+    const open = COST.filter((k, i) => out.calc[i] == null && row[k]);
+    if (open.length) return done('확인 필요', '물가정보로 확인하지 않은 ' + open.join('·') + '의 근거를 따로 확인해야 함');
+    if (!sup) return done('확인 필요', '값은 일치. 협력사가 적은 발행월을 읽을 수 없어 적용 월을 확인해야 함');
+    return done('적정', month + ' 물가정보 원문과 일치');
+  }
+
+  function verdict() {
+  if (COST.every(k => row[k] == null)) return done('확인 필요', '제출단가가 비어 있음. 산정단가만 계산함');
+  for (const [i, k] of COST.entries()) {
+    if (row[k] == null && out.calc[i]) return done('확인 필요', '제출 ' + k + '가 비어 있음');
+    if (row[k] && out.calc[i] == null) return done('확인 필요', '기준단가에는 ' + k + '가 없음');
+  }
+  out.diff = COST.map((k, i) => (row[k] ?? 0) - (out.calc[i] ?? 0));
+  if (out.diff.every(v => v === 0)) return found ? done('적정', '산정단가와 일치') : done('확인 필요', out.rank + '순위 ' + out.근거 + ' 값과 일치. 원문 대조 필요');
+  const over = found ? lower[0] : lower.slice(1).find(x => equal(x.calc));
+  out.사유 = 'C';
+  if (over) return done('우선순위 위반', out.rank + '순위로 산정 가능한데 ' + over.rank + '순위(' + over.n + ') 적용');
+  const d = (k, v) => v ? k + ' ' + won(Math.abs(v)) + (v > 0 ? ' 많음' : ' 적음') : '';
+  return done('차이 있음', COST.map((k, i) => d(k, out.diff[i])).filter(Boolean).join(', '));
+  }
+}
+
+/* ===== 3. 신규단가 리스트 읽기 ===== */
+function readList(sheets) {
+  const need = ['공종', '품목', '규격', '단위', '단가구분', '재료비', '노무비'];
+  let best = null;
+  for (const sh of sheets) for (let r = 0; r < Math.min(20, sh.rows.length); r++) {
+    const head = Array.from(sh.rows[r] || [], v => flat(v) === '품명' ? '품목' : flat(v)), miss = need.filter(h => !head.includes(h));
+    if (!best || miss.length < best.miss.length) best = { sh, r, head, miss };
+  }
+  if (!best || best.miss.length) throw new Error('필요한 열을 찾지 못했습니다: ' + (best ? best.miss : need).join(', '));
+  const { sh, r, head } = best, next = Array.from(sh.rows[r + 1] || [], flat), pi = head.indexOf('품목');
+  const twoRows = !next[pi] && next.some(v => /^(재료비?|노무비?)$/.test(v));
+  const cols = [], extra = [], names = new Set(GROUPS.map(x => x[0]));
+  let group = '';
+  for (let i = 0; i < Math.max(head.length, twoRows ? next.length : 0); i++) {
+    const top = head[i] || '', sub = twoRows ? (next[i] || '').replace(/^재료$/, '재료비').replace(/^노무$/, '노무비') : '';
+    if (top) group = names.has(top) ? top : '';
+    if (BASE.includes(top) && !cols.some(c => c[0] === top)) cols.push([top, i]);
+    else if (group && sub) { const s = GROUPS.find(x => x[0] === group)[1].find(x => flat(x) === sub); if (s) cols.push([group + '/' + s, i]); else extra.push([group + ' ' + sub, i]); }
+    else if (top && !group) extra.push([top, i]);
+  }
+  const rows = [];
+  sh.rows.forEach((line, y) => {
+    if (y <= r + (twoRows ? 1 : 0) || !line) return;
+    const o = { 행: y + 1, g: {}, extra: {}, bad: [] };
+    for (const b of BASE) o[b] = '';
+    for (const [k, i] of cols) if (k.includes('/')) o.g[k] = txt(line[i]); else o[k] = txt(line[i]);
+    for (const [k, i] of extra) o.extra[k] = txt(line[i]);
+    if (!o.품목 && !o.규격 && !o.단가구분) return;
+    const read = (label, v) => { if (!v || v === '-') return null; const n = num(v); if (n == null) o.bad.push(label); return n; };
+    for (const k of COST) o[k] = read(k, o[k]);
+    for (const [k] of cols) if (/^(물가정보|견적가|기PJT정산단가|일위대가)\/(재료비|노무비)$/.test(k)) read(k.replace('/', ' '), o.g[k]);
+    rows.push(o);
+  });
+  const isContract = x => /계약/.test(x.단가구분) && !/신규/.test(x.단가구분);
+  const contract = rows.filter(x => isContract(x) && x.공종 && x.품목 && x.규격 && x.단위), fresh = rows.filter(x => !isContract(x));
+  if (!contract.length) throw new Error('단가구분이 "계약단가"인 행이 없습니다. 비교할 계약단가를 리스트에 함께 넣어 주세요.');
+  if (!fresh.length) throw new Error('단가구분이 "신규단가"인 행이 없습니다.');
+  return { sheet: sh.name, rows, contract, fresh, extra: extra.map(e => e[0]), skipped: rows.length - contract.length - fresh.length,
+    oneCell: !twoRows && GROUPS.some(x => head.includes(x[0])) };
+}
+
+/* ===== 4. xlsx 읽기·쓰기 (외부 라이브러리 없음) ===== */
+async function unzip(buf) {
+  const d = new DataView(buf), u = new Uint8Array(buf), files = {};
+  let e = buf.byteLength - 22;
+  while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('xlsx 파일이 아닙니다. 암호가 걸렸거나 .xls이면 일반 .xlsx로 다시 저장해 주세요.');
+  let p = d.getUint32(e + 16, true);
+  for (let i = d.getUint16(e + 10, true); i > 0; i--) {
+    const method = d.getUint16(p + 10, true), size = d.getUint32(p + 20, true), nl = d.getUint16(p + 28, true), at = d.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl));
+    const from = at + 30 + d.getUint16(at + 26, true) + d.getUint16(at + 28, true);
+    files[name] = async () => {
+      const part = new Blob([u.subarray(from, from + size)]);
+      return new Response(method ? part.stream().pipeThrough(new DecompressionStream('deflate-raw')) : part).text();
+    };
+    p += 46 + nl + d.getUint16(p + 30, true) + d.getUint16(p + 32, true);
+  }
+  return files;
+}
+async function readXlsx(buf) {
+  const files = await unzip(buf);
+  const xml = async n => files[n] ? new DOMParser().parseFromString(await files[n](), 'application/xml') : null;
+  const all = (n, t) => n ? [...n.getElementsByTagNameNS('*', t)] : [];
+  const text = n => all(n, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+  const book = await xml('xl/workbook.xml');
+  if (!book) throw new Error('xlsx 파일이 아닙니다.');
+  const rels = {};
+  for (const r of all(await xml('xl/_rels/workbook.xml.rels'), 'Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target');
+  const shared = all(await xml('xl/sharedStrings.xml'), 'si').map(text);
+  const out = [];
+  for (const s of all(book, 'sheet')) {
+    const id = [...s.attributes].find(a => a.localName === 'id' && a.name !== 'id');
+    const t = id && rels[id.value]; if (!t) continue;
+    const doc = await xml(t.startsWith('/') ? t.slice(1) : 'xl/' + t); if (!doc) continue;
+    const rows = [];
+    for (const c of all(doc, 'c')) {
+      const m = (c.getAttribute('r') || '').match(/^([A-Z]+)(\d+)$/); if (!m) continue;
+      const col = [...m[1]].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1, type = c.getAttribute('t');
+      const v = all(c, 'v')[0]?.textContent ?? '';
+      (rows[m[2] - 1] ??= [])[col] = type === 's' ? shared[v] : type === 'inlineStr' ? text(c) : v;
+    }
+    out.push({ name: s.getAttribute('name'), rows });
+  }
+  return out;
+}
+function crc32(b) { let c = -1; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; }
+function zip(files) {
+  const enc = new TextEncoder(), body = [], dir = []; let at = 0, dirLen = 0;
+  const pack = (...f) => { const b = new Uint8Array(f.reduce((a, x) => a + x[0], 0)), v = new DataView(b.buffer); let p = 0; for (const [n, x] of f) { n === 2 ? v.setUint16(p, x, true) : v.setUint32(p, x, true); p += n; } return b; };
+  for (const [name, str] of Object.entries(files)) {
+    const n = enc.encode(name), b = enc.encode(str), meta = [[2, 20], [2, 0x800], [2, 0], [2, 0], [2, 33], [4, crc32(b)], [4, b.length], [4, b.length], [2, n.length], [2, 0]];
+    const h = pack([4, 0x04034b50], ...meta), c = pack([4, 0x02014b50], [2, 20], ...meta, [2, 0], [2, 0], [2, 0], [4, 0], [4, at]);
+    body.push(h, n, b); dir.push(c, n); at += h.length + n.length + b.length; dirLen += c.length + n.length;
+  }
+  const k = Object.keys(files).length;
+  return new Blob([...body, ...dir, pack([4, 0x06054b50], [2, 0], [2, 0], [2, k], [2, k], [4, dirLen], [4, at], [2, 0])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+// sheets: [{name, widths, head:[머리글 행 번호], merges, freeze, rows}]
+function writeXlsx(sheets) {
+  const esc = v => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/', CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const col = i => (i > 25 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26);
+  const f = {
+    '[Content_Types].xml': H + `<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${CT}worksheet+xml"/>`).join('')}</Types>`,
+    '_rels/.rels': H + `<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': H + `<workbook xmlns="${M}" xmlns:r="${R}"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': H + `<Relationships xmlns="${P}relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': H + `<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE6F0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2A8"/></patternFill></fill></fills><borders count="2"><border/><border>${['left', 'right', 'top', 'bottom'].map(b => `<${b} style="thin"><color rgb="FFBFC7D0"/></${b}>`).join('')}</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="7"><xf applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="3" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf><xf borderId="1" applyBorder="1"/><xf numFmtId="3" borderId="1" applyNumberFormat="1" applyBorder="1"/><xf fontId="1" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="3" fontId="1" fillId="3" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+  };
+  sheets.forEach((s, i) => {
+    f[`xl/worksheets/sheet${i + 1}.xml`] = H + `<worksheet xmlns="${M}">${s.freeze ? `<sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="${s.freeze}" topLeftCell="D${s.freeze + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>` : ''}<cols>${s.widths.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r, y) => `<row r="${y + 1}">${r.map((v, x) => v == null || v === '' ? '' : typeof v === 'object' ? (v.f ? `<c r="${col(x)}${y + 1}" s="${v.s ?? 2}"><f>${esc(v.f)}</f><v>${v.v}</v></c>` : typeof v.v === 'number' ? `<c r="${col(x)}${y + 1}" s="${v.s}"><v>${v.v}</v></c>` : v.v === '' ? `<c r="${col(x)}${y + 1}" s="${v.s}"/>` : `<c r="${col(x)}${y + 1}" s="${v.s}" t="inlineStr"><is><t xml:space="preserve">${esc(v.v)}</t></is></c>`) : typeof v === 'number' ? `<c r="${col(x)}${y + 1}" s="2"><v>${v}</v></c>` : `<c r="${col(x)}${y + 1}" s="${s.head.includes(y) ? 1 : 0}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData>${s.merges ? `<mergeCells count="${s.merges.length}">${s.merges.map(([a, b, c, d]) => `<mergeCell ref="${col(b)}${a + 1}:${col(d)}${c + 1}"/>`).join('')}</mergeCells>` : ''}${s.pick ? `<dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="E3:E5000"><formula1>"계약단가,신규단가"</formula1></dataValidation></dataValidations>` : ''}</worksheet>`;
+  });
+  return zip(f);
+}
+
+/* ===== 5. 결과 엑셀 모양 ===== */
+const KINDS = ['적정', '차이 있음', '우선순위 위반', '확인 필요', '보완요청'];
+const RESULT = ['적용순위', '산정 재료비', '산정 노무비', '재료비 차액', '노무비 차액', '판정', '이유', '사람 컨펌'];
+const cellNum = v => num(v) ?? txt(v);
+function pickText(p) { return [p.품목 && '같은 품목: ' + p.품목, p.item && '유사단가: ' + p.item + '행', p.skip === 'none' && '유사 품목 없음', p.skip === 'hold' && '보류', p.manual && '근거 직접 입력: ' + p.manual, p.verify && (p.verify.fake ? '물가정보 가상 조회(시연): ' : '물가정보 원문 확인: ') + p.verify.month + ' ' + p.verify.page].filter(Boolean).join(', '); }
+// 화면에서 '검토 완료'한 행. 적정과 보완요청은 '확인 완료'를 적지 않는다
+// 협력사에 수정을 요청할 항목. 우선순위 위반과 보완요청은 항상, 차이 있음은 사람이 '인정'하지 않으면 요청한다
+const toSupplier = x => x.res.판정 === '우선순위 위반' || x.res.판정 === '보완요청' || (x.res.판정 === '차이 있음' && !x.check?.accept);
+const confirmed = x => !!x.check?.done && x.res.판정 !== '적정' && !toSupplier(x);
+const noteText = x => [confirmed(x) && '확인 완료: ' + x.check.memo.trim(), x.check?.done && toSupplier(x) && '협력사 수정 요청' + (x.check.memo.trim() && ': ' + x.check.memo.trim()), pickText(x.pick)].filter(Boolean).join(' / ');
+// 두 줄 머리글 표. body는 줄마다 값 배열
+function listSheet(name, extra, result, body) {
+  const top = [...BASE], sub = BASE.map(() => ''), merges = BASE.map((_, i) => [0, i, 1, i]);
+  for (const [g, s] of GROUPS) { merges.push([0, top.length, 0, top.length + s.length - 1]); s.forEach((x, i) => { top.push(i ? '' : g); sub.push(x); }); }
+  if (result) { merges.push([0, top.length, 0, top.length + RESULT.length - 1]); RESULT.forEach((x, i) => { top.push(i ? '' : '검토 결과'); sub.push(x); }); }
+  for (const x of extra) { merges.push([0, top.length, 1, top.length]); top.push(x); sub.push(''); }
+  const widths = top.map((t, i) => sub[i] === '이유' ? 46 : sub[i] === '사람 컨펌' ? 26 : i === 1 || i === 2 || /규격|판정|방법/.test(sub[i]) ? 22 : i === 0 ? 16 : 11);
+  return { name, widths, head: [0, 1], merges, freeze: 2, rows: [top, sub, ...body] };
+}
+function rowCells(r, extra, x, where) {
+  const g = Object.fromEntries(Object.entries(r.g).map(([k, v]) => [k, /페이지|근거|규격|발행월|방법|참고/.test(k) ? v : cellNum(v)]));
+  const used = x && x.res.used;
+  const at = used?.formulas && where?.get(x);   // 보간법 시트에서 이 품목이 있는 자리
+  if (at) {
+    const n = used.refs.length;
+    g['보간법/계산 방법'] = used.method; g['보간법/참고 규격'] = used.refs[0].규격 + (n > 1 ? ' 외 ' + (n - 1) + '개' : '');
+    for (const k of COST) g['보간법/참고 ' + k] = "보간법 시트 " + (n > 1 ? at.from + '~' + at.to : at.from) + '행';
+    COST.forEach((k, i) => g['보간법/' + k] = used.calc[i] == null ? '' : { f: "'보간법'!" + 'GH'[i] + at.calc, v: used.calc[i] });
+  } else if (used && used.mode === '유사단가') {
+    g['유사단가/기준 품목·규격'] = used.refs[0].품목 + ' ' + used.refs[0].규격;
+    COST.forEach((k, i) => g['유사단가/' + k] = used.calc[i]);
+  }
+  const q = x && x.res;
+  return [...BASE.map(k => r[k]), ...GROUPS.flatMap(([n, s]) => s.map(k => g[n + '/' + k])),
+    ...(x === undefined ? [] : q ? [q.rank, q.calc?.[0], q.calc?.[1], q.diff?.[0], q.diff?.[1], q.판정, q.이유, noteText(x)] : RESULT.map(() => '')), ...extra.map(k => r.extra[k])];
+}
+// 보간법으로 산정한 품목마다 계약단가 → 신규단가 산정(수식) → 제출단가 → 차액을 차례로 적는다
+function interpSheet(items, list) {
+  const at = r => list.rows.indexOf(r) + 3;   // 검토본 시트의 행 번호
+  const head = ['신규 행', '구분', '품목', '규격', '단위', '관경', '재료비', '노무비', '계산 방법과 수식', '검토본 행'], where = new Map();
+  const rows = [['보간법 산정 내역. 노란 줄이 신규단가 산정 수식입니다. 재료비·노무비 칸을 누르면 참고한 계약단가 범위가 보입니다. 원 미만은 버립니다.'], [], head];
+  const put = (cells, text, n) => rows.push(cells.map(c => c && typeof c === 'object' ? { ...c, s: n } : { v: c ?? '', s: typeof c === 'number' ? n : text }));
+  for (const x of items) {
+    const u = x.res.used, r = x.row; if (!u?.formulas) continue;
+    const refs = [...u.refs].sort((a, b) => parseSpec(a.규격).n - parseSpec(b.규격).n), from = rows.length + 1, to = rows.length + refs.length, calc = to + 1, linear = refs.length >= 3;
+    for (const c of refs) put([at(r), '계약단가', c.품목, c.규격, c.단위, parseSpec(c.규격).n, c.재료비, c.노무비, '', at(c)], 3, 4);
+    const body = L => linear ? `FORECAST.LINEAR(F${calc},${L}${from}:${L}${to},F${from}:F${to})` : `${L}${from}/F${from}*F${calc}`;
+    const cell = (L, i) => u.calc[i] == null ? '' : { f: 'ROUNDDOWN(ROUND(' + body(L).replace('FORECAST', '_xlfn.FORECAST') + ',6),0)', v: u.calc[i] };
+    put([at(r), '신규단가 산정', r.품목, r.규격, r.단위, parseSpec(r.규격).n, cell('G', 0), cell('H', 1), (linear ? '참고 ' + refs.length + '개: =' : '관경 비례: =') + body(u.calc[0] == null ? 'H' : 'G'), at(r)], 5, 6);
+    put([at(r), '협력사 제출단가', r.품목, r.규격, r.단위, '', r.재료비, r.노무비, '', at(r)], 3, 4);
+    const gap = (L, i) => u.calc[i] == null ? '' : { f: `${L}${calc + 1}-${L}${calc}`, v: (r[COST[i]] ?? 0) - u.calc[i] };
+    put([at(r), '차액 (제출 - 산정)', '', '', '', '', gap('G', 0), gap('H', 1), x.res.판정, ''], 3, 4);
+    where.set(x, { from, to, calc }); rows.push([]);
+  }
+  return { where, sheet: { name: '보간법', widths: [9, 20, 20, 22, 8, 9, 13, 13, 58, 10], head: [2], merges: [[0, 0, 0, 9]], freeze: 3, rows } };
+}
+function reviewSheets(list, items, sign) {
+  const by = new Map(items.map(x => [x.row, x]));
+  const count = KINDS.map(k => [k, items.filter(x => x.res.판정 === k).length]).filter(x => x[1]);
+  const { where, sheet } = interpSheet(items, list);
+  return [listSheet('검토본', list.extra, true, list.rows.map(r => rowCells(r, list.extra, by.get(r) || null, where))), ...(where.size ? [sheet] : []),
+    { name: '요약', widths: [26, 16, 26, 16], head: [0], rows: [['신규단가 검토본 (초안)'], ['신규단가', items.length], ...count, [], ['대조자 (외주공무담당)', '', '승인자 (상급자)', ''], ['확인란:', sign ? sign.name + ' 서명 ' + sign.when : '', '확인란:', '']] }];
+}
+function requestSheets(items) {
+  const ask = ({ res: q }) => q.판정 === '보완요청' ? q.이유 + '. 해당 내용을 보완해 다시 제출해 주세요.'
+    : q.판정 === '우선순위 위반' ? q.이유 + '. 보간법 등 앞 순위 방법으로 다시 산정해 수정 제출해 주세요.'
+    : '제출단가가 산정단가와 다릅니다 (' + q.이유 + '). 산정 근거를 확인해 주세요.';
+  return [{ name: '보완요청 초안', widths: [8, 18, 22, 18, 10, 80], head: [0], rows: [['행', '공종', '품목', '규격', '사유 구분', '요청 내용'], ...items.filter(x => x.res.사유 && !confirmed(x)).map(x => [x.row.행, x.row.공종, x.row.품목, x.row.규격, x.res.사유, ask(x)])] }];
+}
+const GUIDE = [['열', '적는 방법', '누가'],
+  ['공종', '공구까지 적는다. 예: 일반배관1공구. 공종이 똑같은 계약단가만 참고하므로 표기를 통일한다.', '사람'],
+  ['품목 / 규격 / 단위', '규격은 재질과 관경을 쉼표로 나눈다. 예: STS304, 50A', '사람'],
+  ['단가구분', '계약단가 또는 신규단가. 계약내역은 중복을 지우고 계약단가로 모두 넣는다. 단가가 다른 행은 지우지 않는다.', '사람'],
+  ['재료비 / 노무비', '계약단가 행은 계약 금액, 신규단가 행은 검토받을 금액. 없는 비용은 0이 아니라 빈칸으로 둔다.', '사람'],
+  ['보간법', '비워 둔다. 참고할 계약단가가 3개 이상이면 FORECAST.LINEAR, 3개 미만이면 참고단가 ÷ 참고 관경 × 신규 관경으로 계산한다.', '검토기'],
+  ['유사단가', '비워 둔다. 화면에서 컨펌하면 채워진다.', '검토기'],
+  ['물가정보', '단가를 적으면 페이지도 꼭 적는다. 발행월도 적어 두면 찾기 쉽다.', '사람'],
+  ['기PJT정산단가 / 견적가 / 일위대가', '단가를 적으면 근거(문서 이름이나 번호)도 꼭 적는다.', '사람'],
+  ['비고', '자유롭게 적는다. 열을 더 추가해도 된다.', '사람']];
+const formSheets = rows => [{ ...listSheet('신규단가리스트', ['비고'], false, rows), pick: true }, { name: '작성방법', widths: [32, 90, 10], head: [0], rows: GUIDE }];
+
+/* ===== 6. 예시용 가짜 데이터. 금액은 모두 지어낸 값이다 ===== */
+const Z = '일반배관1공구', Z2 = '일반배관2공구', OLD = '계약단가', NEW = '신규단가';
+const DEMO = [
+  [Z, 'PIPE', 'STS304, 50A', 'M', OLD, 5000, 8000], [Z, 'PIPE', 'STS304, 80A', 'M', OLD, 8000, 11000],
+  [Z, 'PIPE', 'STS304, 100A', 'M', OLD, 10000, 13500], [Z, 'PIPE', 'STS304, 150A', 'M', OLD, 16000, 19000],
+  [Z, 'ELBOW', 'STS304, 50A', 'EA', OLD, 3000, 6000], [Z, 'ELBOW', 'STS304, 100A', 'EA', OLD, 7000, 11000],
+  [Z, 'GATE VALVE', '10K, 50A', 'EA', OLD, 60000, 15000], [Z2, 'PIPE', 'STS304, 65A', 'M', OLD, 6800, 9700],
+  [Z, 'PIPE', 'STS304, 65A', 'M', NEW, 6438, 9549, {}, '예시: 참고단가 4개, FORECAST.LINEAR'],
+  [Z, 'PIPE', 'STS304, 125A', 'M', NEW, 13061, 17200, {}, '예시: 노무비가 계산과 다름'],
+  [Z, 'PIPE', 'STS304, 200A', 'M', NEW, 21339, 24514, {}, '예시: 계약 관경보다 큰 규격'],
+  [Z, 'ELBOW', 'STS304, 80A', 'EA', NEW, 6500, 9000, { '견적가/근거': '가짜 견적서', '견적가/재료비': 6500, '견적가/노무비': 9000 }, '예시: 보간할 수 있는데 견적가 적용'],
+  [Z, 'GATE V/V', '10K, 80A', 'EA', NEW, 96000, 24000, {}, '예시: 품목 표기가 달라 컨펌 필요'],
+  [Z, 'PIPE', 'STS316, 50A', 'M', NEW, 5000, 8000, {}, '예시: 재질이 달라 유사단가 컨펌 필요'],
+  [Z, 'PIPE', '', 'M', NEW, 7000, 9000, {}, '예시: 규격 누락'],
+  [Z, '압력계', '100φ', 'EA', NEW, 35000, 15000, { '물가정보/재료비': 35000, '물가정보/노무비': 15000 }, '예시: 물가정보 페이지 누락'],
+  [Z, '온도계', '100φ', 'EA', NEW, 30000, 15000, { '기PJT정산단가/근거': '가짜 정산서 1번', '기PJT정산단가/재료비': 30000, '기PJT정산단가/노무비': 15000 }, '예시: 기PJT 정산단가 원문 대조'],
+  [Z2, 'ELBOW', 'STS304, 80A', 'EA', NEW, 5600, 8800, {}, '예시: 1공구에만 계약단가가 있어 쓰지 않음']];
+const demoRows = () => DEMO.map(d => [...d.slice(0, 7), ...GROUPS.flatMap(([n, s]) => s.map(k => (d[7] || {})[n + '/' + k])), d[8] || '']);
+</script>
+
+<script type="application/json" id="preload">[{"gu":"일반배관1공구","co":"협력사A","name":"협력사A_신규단가","sheets":[{"name":"신규단가리스트","rows":[["공종","품목","규격","단위","단가구분","재료비","노무비","보간법","","","","","","유사단가","","","물가정보","","","","기PJT정산단가","","","견적가","","","일위대가","","","비고"],["","","","","","","","계산 방법","참고 규격","참고 재료비","참고 노무비","재료비","노무비","기준 품목·규격","재료비","노무비","발행월","페이지","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비",""],["일반배관1공구","PIPE","STS304, 15A","M","계약단가",2900,5100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 20A","M","계약단가",3400,5400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 25A","M","계약단가",3900,5800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 40A","M","계약단가",5400,6800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 50A","M","계약단가",6500,7500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 80A","M","계약단가",9600,9600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 100A","M","계약단가",11800,11000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 150A","M","계약단가",17600,14500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 25A","M","계약단가",2300,5400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 40A","M","계약단가",3200,6400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 50A","M","계약단가",3800,7100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 65A","M","계약단가",4700,8000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 80A","M","계약단가",5600,9000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 100A","M","계약단가",6900,10300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 150A","M","계약단가",10300,13600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 15A","EA","계약단가",1400,4100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 25A","EA","계약단가",2000,4900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 40A","EA","계약단가",3000,6000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 50A","EA","계약단가",3800,6800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 80A","EA","계약단가",6200,9000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 100A","EA","계약단가",8000,10500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","TEE","STS304, 25A","EA","계약단가",3000,7100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","TEE","STS304, 40A","EA","계약단가",4400,8700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","TEE","STS304, 50A","EA","계약단가",5400,9800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","TEE","STS304, 80A","EA","계약단가",8800,12900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","TEE","STS304, 100A","EA","계약단가",11300,15000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","FLANGE","STS304, 10K, 50A","EA","계약단가",12000,7500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","FLANGE","STS304, 10K, 80A","EA","계약단가",16800,9900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","FLANGE","STS304, 10K, 100A","EA","계약단가",20000,11500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","FLANGE","STS304, 10K, 150A","EA","계약단가",28000,15500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","GATE VALVE","10K, 50A","EA","계약단가",60000,13000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","GATE VALVE","10K, 100A","EA","계약단가",100000,19000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","BALL VALVE","10K, 25A","EA","계약단가",18000,6300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","BALL VALVE","10K, 40A","EA","계약단가",25800,7600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","BALL VALVE","10K, 50A","EA","계약단가",31000,8500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","CHECK VALVE","10K, 80A","EA","계약단가",76000,16000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","STRAINER","10K, 50A","EA","계약단가",55000,11000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","STRAINER","10K, 80A","EA","계약단가",88000,17600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","25T, 25A","M","계약단가",2900,3500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","25T, 40A","M","계약단가",3600,4100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","25T, 50A","M","계약단가",4100,4500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","25T, 65A","M","계약단가",4700,5100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","25T, 80A","M","계약단가",5400,5700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","25T, 100A","M","계약단가",6300,6500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","40T, 50A","M","계약단가",6200,5500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","40T, 100A","M","계약단가",9200,7700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","40T, 150A","M","계약단가",12200,10000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관행거","아연도, 25A","EA","계약단가",1800,3100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관행거","아연도, 50A","EA","계약단가",2300,3500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관행거","아연도, 100A","EA","계약단가",3400,4400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관행거","아연도, 150A","EA","계약단가",4500,5300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","U-BOLT","STS304, 25A","EA","계약단가",700,1000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","U-BOLT","STS304, 50A","EA","계약단가",1000,1100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","U-BOLT","STS304, 80A","EA","계약단가",1400,1300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","U-BOLT","STS304, 100A","EA","계약단가",1700,1400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","GASKET","비석면, 10K, 50A","EA","계약단가",1100,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","GASKET","비석면, 10K, 100A","EA","계약단가",2000,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","GASKET","비석면, 10K, 150A","EA","계약단가",2900,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 32A","M","신규단가",4607,6259,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 65A","M","신규단가",8178,8561,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 125A","M","신규단가",14671,12745,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 200A","M","신규단가",22788,17976,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 32A","M","신규단가",2647,5871,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 125A","M","신규단가",8587,11952,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 20A","EA","신규단가",1594,4507,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 65A","EA","신규단가",5107,7883,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","TEE","STS304, 65A","EA","신규단가",7247,11330,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","FLANGE","STS304, 10K, 65A","EA","신규단가",14400,8700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","FLANGE","STS304, 10K, 125A","EA","신규단가",24000,13500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","GATE VALVE","10K, 80A","EA","신규단가",80000,15200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","CHECK VALVE","10K, 100A","EA","신규단가",95000,20000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","STRAINER","10K, 65A","EA","신규단가",71500,14300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","25T, 125A","M","신규단가",7429,7500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","40T, 80A","M","신규단가",8000,6833,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관행거","아연도, 80A","EA","신규단가",2972,4052,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","U-BOLT","STS304, 65A","EA","신규단가",1216,1206,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","GASKET","비석면, 10K, 80A","EA","신규단가",1640,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","SPP, 200A","M","신규단가",14576,16855,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 125A","EA","신규단가",9791,13285,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","TEE","STS304, 125A","EA","신규단가",15923,18137,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관보온","25T, 150A","M","신규단가",8256,8500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","U-BOLT","STS304, 150A","EA","신규단가",2347,1874,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","BALL VALVE","10K, 80A","EA","신규단가",49600,12128,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",49600,12128,null,null,null,""],["일반배관1공구","FLANGE","STS304, 10K, 200A","EA","신규단가",39000,20500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",39000,20500,null,null,null,""],["일반배관1공구","GATE V/V","10K, 150A","EA","신규단가",150000,28500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","BALL V/V","10K, 32A","EA","신규단가",21640,6910,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관 보온재","25T, 32A","M","신규단가",3238,3780,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS316, 50A","M","신규단가",8200,7600,null,null,null,null,null,null,null,null,null,"2025-03","가짜 55쪽",8200,7600,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","SPP, 50A","EA","신규단가",3900,6800,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 3번",3900,6800,null,null,null,null,null,null,""],["일반배관1공구","PIPE","","M","신규단가",9000,9500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","TEE","STS304, 32A","","신규단가",4200,7900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","압력계","100φ","EA","신규단가",32000,12000,null,null,null,null,null,null,null,null,null,null,null,32000,12000,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","온도계","100φ","EA","신규단가",28000,12000,null,null,null,null,null,null,null,null,null,"2026-12","가짜 101쪽",28000,12000,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","AIR VENT","10K, 20A","EA","신규단가",45000,11000,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 2번",45000,11000,null,null,null,null,null,null,""],["일반배관1공구","FLEXIBLE JOINT","10K, 100A","EA","신규단가",88000,26000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 2번",88000,26000,null,null,null,""],["일반배관1공구","슬리브","STS304, 150A","EA","신규단가",15000,18000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 일위대가 1호",15000,18000,""],["일반배관1공구","배관 지지대","제작형","식","신규단가",120000,80000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 3번",115000,80000,null,null,null,""],["일반배관1공구","수격방지기","15A","EA","신규단가",32000,9000,null,null,null,null,null,null,null,null,null,"2025-03","가짜 32쪽",32000,9000,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","감압밸브","10K, 40A","EA","신규단가",185000,32000,null,null,null,null,null,null,null,null,null,"2025-03","가짜 185쪽",185000,32000,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","정수위밸브","10K, 50A","EA","신규단가",210000,41000,null,null,null,null,null,null,null,null,null,"2024-12","가짜 210쪽",210000,41000,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","신축이음","10K, 80A","EA","신규단가",96000,28000,null,null,null,null,null,null,null,null,null,"2025-03","가짜 96쪽",96000,28000,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","PIPE","STS304, 90A","M","신규단가",10884,10304,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","ELBOW 90","STS304, 32A","EA","신규단가",2531,5407,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관1공구","배관행거","아연도, 125A","EA","신규단가",3949,4849,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""]]}]},{"gu":"일반배관2공구","co":"협력사B","name":"협력사B_신규단가","sheets":[{"name":"신규단가리스트","rows":[["공종","품목","규격","단위","단가구분","재료비","노무비","보간법","","","","","","유사단가","","","물가정보","","","","기PJT정산단가","","","견적가","","","일위대가","","","비고"],["","","","","","","","계산 방법","참고 규격","참고 재료비","참고 노무비","재료비","노무비","기준 품목·규격","재료비","노무비","발행월","페이지","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비",""],["일반배관2공구","PIPE","STS304, 15A","M","계약단가",3100,5400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 20A","M","계약단가",3700,5800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 25A","M","계약단가",4200,6200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 40A","M","계약단가",5800,7300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 50A","M","계약단가",6900,8000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 80A","M","계약단가",10300,10300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 100A","M","계약단가",12600,11800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 150A","M","계약단가",18800,15500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 25A","M","계약단가",2500,5800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 40A","M","계약단가",3400,6800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 50A","M","계약단가",4000,7500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 65A","M","계약단가",5000,8600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 80A","M","계약단가",6000,9600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 100A","M","계약단가",7400,11000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 150A","M","계약단가",11000,14500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 15A","EA","계약단가",1500,4400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 25A","EA","계약단가",2100,5200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 40A","EA","계약단가",3200,6400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 50A","EA","계약단가",4000,7200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 80A","EA","계약단가",6600,9600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 100A","EA","계약단가",8600,11200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","TEE","STS304, 25A","EA","계약단가",3200,7600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","TEE","STS304, 40A","EA","계약단가",4700,9300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","TEE","STS304, 50A","EA","계약단가",5800,10400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","TEE","STS304, 80A","EA","계약단가",9400,13800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","TEE","STS304, 100A","EA","계약단가",12100,16100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","FLANGE","STS304, 10K, 50A","EA","계약단가",12800,8000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","FLANGE","STS304, 10K, 80A","EA","계약단가",18000,10600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","FLANGE","STS304, 10K, 100A","EA","계약단가",21400,12300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","FLANGE","STS304, 10K, 150A","EA","계약단가",30000,16600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","GATE VALVE","10K, 50A","EA","계약단가",64200,13900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","GATE VALVE","10K, 100A","EA","계약단가",107000,20300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","BALL VALVE","10K, 25A","EA","계약단가",19300,6700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","BALL VALVE","10K, 40A","EA","계약단가",27600,8100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","BALL VALVE","10K, 50A","EA","계약단가",33200,9100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","CHECK VALVE","10K, 80A","EA","계약단가",81300,17100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","STRAINER","10K, 50A","EA","계약단가",58900,11800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","STRAINER","10K, 80A","EA","계약단가",94200,18800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","25T, 25A","M","계약단가",3100,3700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","25T, 40A","M","계약단가",3900,4400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","25T, 50A","M","계약단가",4300,4800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","25T, 65A","M","계약단가",5100,5500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","25T, 80A","M","계약단가",5800,6100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","25T, 100A","M","계약단가",6700,7000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","40T, 50A","M","계약단가",6600,5800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","40T, 100A","M","계약단가",9800,8200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","40T, 150A","M","계약단가",13100,10600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관행거","아연도, 25A","EA","계약단가",1900,3300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관행거","아연도, 50A","EA","계약단가",2500,3700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관행거","아연도, 100A","EA","계약단가",3600,4700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관행거","아연도, 150A","EA","계약단가",4800,5700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","U-BOLT","STS304, 25A","EA","계약단가",700,1000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","U-BOLT","STS304, 50A","EA","계약단가",1100,1200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","U-BOLT","STS304, 80A","EA","계약단가",1500,1400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","U-BOLT","STS304, 100A","EA","계약단가",1800,1500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","GASKET","비석면, 10K, 50A","EA","계약단가",1200,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","GASKET","비석면, 10K, 100A","EA","계약단가",2100,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","GASKET","비석면, 10K, 150A","EA","계약단가",3100,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 32A","M","신규단가",4944,6694,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 65A","M","신규단가",8751,9161,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 125A","M","신규단가",15674,13646,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 200A","M","신규단가",24327,19253,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 32A","M","신규단가",2824,6264,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","SPP, 125A","M","신규단가",9175,12750,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 20A","EA","신규단가",1675,4800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 65A","EA","신규단가",5452,8400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","TEE","STS304, 65A","EA","신규단가",7754,12119,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","FLANGE","STS304, 10K, 65A","EA","신규단가",15393,9296,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","FLANGE","STS304, 10K, 125A","EA","신규단가",25706,14453,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","GATE VALVE","10K, 80A","EA","신규단가",85600,16240,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","CHECK VALVE","10K, 100A","EA","신규단가",101625,21375,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","STRAINER","10K, 65A","EA","신규단가",76570,15340,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","25T, 125A","M","신규단가",7936,8092,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","40T, 80A","M","신규단가",8533,7240,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관행거","아연도, 80A","EA","신규단가",3171,4325,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","U-BOLT","STS304, 65A","EA","신규단가",1293,1283,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","GASKET","비석면, 10K, 80A","EA","신규단가",1753,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관보온","25T, 150A","M","신규단가",8736,9186,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","U-BOLT","STS304, 150A","EA","신규단가",2525,2152,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS304, 90A","M","신규단가",12836,11030,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","STS304, 32A","EA","신규단가",2682,6360,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","BALL VALVE","10K, 80A","EA","신규단가",52857,12957,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",52857,12957,null,null,null,""],["일반배관2공구","GATE V/V","10K, 150A","EA","신규단가",160500,30450,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","BALL V/V","10K, 32A","EA","신규단가",23180,7360,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관 보온재","25T, 32A","M","신규단가",3472,4025,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","PIPE","STS316, 50A","M","신규단가",8800,8100,null,null,null,null,null,null,null,null,null,"2025-03","가짜 55쪽",8800,8100,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","ELBOW 90","SPP, 50A","EA","신규단가",4200,7300,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 3번",4200,7300,null,null,null,null,null,null,""],["일반배관2공구","PIPE","","M","신규단가",9600,10200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","TEE","STS304, 32A","","신규단가",4500,8500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","온도계","100φ","EA","신규단가",30000,12800,null,null,null,null,null,null,null,null,null,"2026-12","가짜 101쪽",30000,12800,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","AIR VENT","10K, 20A","EA","신규단가",48200,11800,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 2번",48200,11800,null,null,null,null,null,null,""],["일반배관2공구","FLEXIBLE JOINT","10K, 100A","EA","신규단가",94200,27800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 2번",94200,27800,null,null,null,""],["일반배관2공구","슬리브","STS304, 150A","EA","신규단가",16100,19300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 일위대가 1호",16100,19300,""],["일반배관2공구","배관 지지대","제작형","식","신규단가",128400,85600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 3번",123100,85600,null,null,null,""],["일반배관2공구","수격방지기","15A","EA","신규단가",34200,9600,null,null,null,null,null,null,null,null,null,"2025-03","가짜 32쪽",34200,9600,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","감압밸브","10K, 40A","EA","신규단가",198000,34200,null,null,null,null,null,null,null,null,null,"2025-03","가짜 185쪽",198000,34200,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","정수위밸브","10K, 50A","EA","신규단가",224700,43900,null,null,null,null,null,null,null,null,null,"2024-12","가짜 210쪽",224700,43900,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","신축이음","10K, 80A","EA","신규단가",102700,30000,null,null,null,null,null,null,null,null,null,"2025-03","가짜 96쪽",102700,30000,null,null,null,null,null,null,null,null,null,""],["일반배관2공구","배관행거","아연도, 125A","EA","신규단가",4208,5198,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""]]}]},{"gu":"일반배관3공구","co":"협력사C","name":"협력사C_신규단가","sheets":[{"name":"신규단가리스트","rows":[["공종","품목","규격","단위","단가구분","재료비","노무비","보간법","","","","","","유사단가","","","물가정보","","","","기PJT정산단가","","","견적가","","","일위대가","","","비고"],["","","","","","","","계산 방법","참고 규격","참고 재료비","참고 노무비","재료비","노무비","기준 품목·규격","재료비","노무비","발행월","페이지","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비",""],["일반배관3공구","PIPE","STS304, 15A","M","계약단가",2700,4700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 20A","M","계약단가",3200,5000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 25A","M","계약단가",3700,5300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 40A","M","계약단가",5000,6300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 50A","M","계약단가",6000,7000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 80A","M","계약단가",8900,8900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 100A","M","계약단가",11000,10200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 150A","M","계약단가",16300,13500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 25A","M","계약단가",2100,5000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 40A","M","계약단가",3000,6000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 50A","M","계약단가",3500,6600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 65A","M","계약단가",4400,7500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 80A","M","계약단가",5200,8400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 100A","M","계약단가",6400,9600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 150A","M","계약단가",9600,12600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 15A","EA","계약단가",1300,3800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 25A","EA","계약단가",1900,4500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 40A","EA","계약단가",2800,5600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 50A","EA","계약단가",3500,6300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 80A","EA","계약단가",5700,8400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 100A","EA","계약단가",7400,9800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","TEE","STS304, 25A","EA","계약단가",2700,6600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","TEE","STS304, 40A","EA","계약단가",4100,8100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","TEE","STS304, 50A","EA","계약단가",5000,9100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","TEE","STS304, 80A","EA","계약단가",8200,12000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","TEE","STS304, 100A","EA","계약단가",10500,14000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","FLANGE","STS304, 10K, 50A","EA","계약단가",11200,7000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","FLANGE","STS304, 10K, 80A","EA","계약단가",15600,9200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","FLANGE","STS304, 10K, 100A","EA","계약단가",18600,10700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","FLANGE","STS304, 10K, 150A","EA","계약단가",26000,14400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","GATE VALVE","10K, 50A","EA","계약단가",55800,12100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","GATE VALVE","10K, 100A","EA","계약단가",93000,17700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","BALL VALVE","10K, 25A","EA","계약단가",16700,5800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","BALL VALVE","10K, 40A","EA","계약단가",24000,7100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","BALL VALVE","10K, 50A","EA","계약단가",28800,7900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","CHECK VALVE","10K, 80A","EA","계약단가",70700,14900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","STRAINER","10K, 50A","EA","계약단가",51200,10200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","STRAINER","10K, 80A","EA","계약단가",81800,16400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","25T, 25A","M","계약단가",2700,3300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","25T, 40A","M","계약단가",3300,3800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","25T, 50A","M","계약단가",3800,4200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","25T, 65A","M","계약단가",4400,4700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","25T, 80A","M","계약단가",5000,5300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","25T, 100A","M","계약단가",5900,6000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","40T, 50A","M","계약단가",5800,5100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","40T, 100A","M","계약단가",8600,7200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","40T, 150A","M","계약단가",11300,9300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관행거","아연도, 25A","EA","계약단가",1600,2800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관행거","아연도, 50A","EA","계약단가",2100,3300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관행거","아연도, 100A","EA","계약단가",3200,4100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관행거","아연도, 150A","EA","계약단가",4200,4900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","U-BOLT","STS304, 25A","EA","계약단가",600,900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","U-BOLT","STS304, 50A","EA","계약단가",900,1000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","U-BOLT","STS304, 80A","EA","계약단가",1300,1200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","U-BOLT","STS304, 100A","EA","계약단가",1600,1300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","GASKET","비석면, 10K, 50A","EA","계약단가",1000,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","GASKET","비석면, 10K, 100A","EA","계약단가",1900,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","GASKET","비석면, 10K, 150A","EA","계약단가",2700,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 32A","M","신규단가",4298,5785,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 65A","M","신규단가",7600,7938,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 125A","M","신규단가",13604,11853,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 200A","M","신규단가",21109,16746,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 32A","M","신규단가",2448,5487,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 20A","EA","신규단가",1496,4164,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 65A","EA","신규단가",4722,7341,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","FLANGE","STS304, 10K, 65A","EA","신규단가",13406,8103,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","FLANGE","STS304, 10K, 125A","EA","신규단가",22293,12546,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","GATE VALVE","10K, 80A","EA","신규단가",74400,14160,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","CHECK VALVE","10K, 100A","EA","신규단가",88375,18625,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","STRAINER","10K, 65A","EA","신규단가",66560,13260,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","25T, 125A","M","신규단가",6948,6907,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관보온","40T, 80A","M","신규단가",7466,6360,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관행거","아연도, 80A","EA","신규단가",2748,3754,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","U-BOLT","STS304, 65A","EA","신규단가",1116,1106,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","GASKET","비석면, 10K, 80A","EA","신규단가",1526,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 32A","EA","신규단가",2356,5211,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관행거","아연도, 125A","EA","신규단가",3891,4701,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 125A","M","신규단가",7795,11109,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","TEE","STS304, 65A","EA","신규단가",6725,10250,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","SPP, 200A","M","신규단가",13069,15642,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","STS304, 125A","EA","신규단가",9023,12076,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","BALL VALVE","10K, 80A","EA","신규단가",46342,11442,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",46342,11442,null,null,null,""],["일반배관3공구","FLANGE","STS304, 10K, 200A","EA","신규단가",36401,19100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",36401,19100,null,null,null,""],["일반배관3공구","GATE VALVE","10K, 125A","EA","신규단가",119250,23125,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",119250,23125,null,null,null,""],["일반배관3공구","GATE V/V","10K, 150A","EA","신규단가",139500,26550,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","BALL V/V","10K, 32A","EA","신규단가",20100,6400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","배관 보온재","25T, 32A","M","신규단가",2992,3534,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS316, 50A","M","신규단가",7600,7100,null,null,null,null,null,null,null,null,null,"2025-03","가짜 55쪽",7600,7100,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","ELBOW 90","SPP, 50A","EA","신규단가",3600,6300,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 3번",3600,6300,null,null,null,null,null,null,""],["일반배관3공구","TEE","STS304, 32A","","신규단가",3900,7300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","압력계","100φ","EA","신규단가",29800,11200,null,null,null,null,null,null,null,null,null,null,null,29800,11200,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","온도계","100φ","EA","신규단가",26000,11200,null,null,null,null,null,null,null,null,null,"2026-12","가짜 101쪽",26000,11200,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","AIR VENT","10K, 20A","EA","신규단가",41900,10200,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 2번",41900,10200,null,null,null,null,null,null,""],["일반배관3공구","FLEXIBLE JOINT","10K, 100A","EA","신규단가",81800,24200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 2번",81800,24200,null,null,null,""],["일반배관3공구","슬리브","STS304, 150A","EA","신규단가",14000,16700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 일위대가 1호",14000,16700,""],["일반배관3공구","배관 지지대","제작형","식","신규단가",111600,74400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 3번",107000,74400,null,null,null,""],["일반배관3공구","수격방지기","15A","EA","신규단가",29800,8400,null,null,null,null,null,null,null,null,null,"2025-03","가짜 32쪽",29800,8400,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","감압밸브","10K, 40A","EA","신규단가",172100,29800,null,null,null,null,null,null,null,null,null,"2025-03","가짜 185쪽",172100,29800,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","정수위밸브","10K, 50A","EA","신규단가",195300,38100,null,null,null,null,null,null,null,null,null,"2024-12","가짜 210쪽",195300,38100,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","신축이음","10K, 80A","EA","신규단가",89300,26000,null,null,null,null,null,null,null,null,null,"2025-03","가짜 96쪽",89300,26000,null,null,null,null,null,null,null,null,null,""],["일반배관3공구","PIPE","STS304, 90A","M","신규단가",10101,9569,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""]]}]},{"gu":"일반배관4공구","co":"협력사D","name":"협력사D_신규단가","sheets":[{"name":"신규단가리스트","rows":[["공종","품목","규격","단위","단가구분","재료비","노무비","보간법","","","","","","유사단가","","","물가정보","","","","기PJT정산단가","","","견적가","","","일위대가","","","비고"],["","","","","","","","계산 방법","참고 규격","참고 재료비","참고 노무비","재료비","노무비","기준 품목·규격","재료비","노무비","발행월","페이지","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비",""],["일반배관4공구","PIPE","STS304, 15A","M","계약단가",3300,5700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 20A","M","계약단가",3800,6000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 25A","M","계약단가",4400,6400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 40A","M","계약단가",6100,7600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 50A","M","계약단가",7200,8400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 80A","M","계약단가",10800,10800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 100A","M","계약단가",13200,12300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 150A","M","계약단가",19700,16200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 25A","M","계약단가",2600,6100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 40A","M","계약단가",3600,7200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 50A","M","계약단가",4200,7900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 65A","M","계약단가",5200,9000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 80A","M","계약단가",6300,10100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 100A","M","계약단가",7700,11500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 150A","M","계약단가",11500,15200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 15A","EA","계약단가",1500,4600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 25A","EA","계약단가",2200,5500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 40A","EA","계약단가",3400,6700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 50A","EA","계약단가",4200,7600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 80A","EA","계약단가",6900,10100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 100A","EA","계약단가",9000,11800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","TEE","STS304, 25A","EA","계약단가",3300,8000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","TEE","STS304, 40A","EA","계약단가",4900,9700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","TEE","STS304, 50A","EA","계약단가",6100,10900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","TEE","STS304, 80A","EA","계약단가",9900,14400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","TEE","STS304, 100A","EA","계약단가",12700,16800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","FLANGE","STS304, 10K, 50A","EA","계약단가",13400,8400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","FLANGE","STS304, 10K, 80A","EA","계약단가",18800,11100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","FLANGE","STS304, 10K, 100A","EA","계약단가",22400,12900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","FLANGE","STS304, 10K, 150A","EA","계약단가",31400,17400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","GATE VALVE","10K, 50A","EA","계약단가",67200,14600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","GATE VALVE","10K, 100A","EA","계약단가",112000,21300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","BALL VALVE","10K, 25A","EA","계약단가",20200,7000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","BALL VALVE","10K, 40A","EA","계약단가",28900,8500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","BALL VALVE","10K, 50A","EA","계약단가",34700,9500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","CHECK VALVE","10K, 80A","EA","계약단가",85100,17900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","STRAINER","10K, 50A","EA","계약단가",61600,12300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","STRAINER","10K, 80A","EA","계약단가",98600,19700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","25T, 25A","M","계약단가",3300,3900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","25T, 40A","M","계약단가",4000,4600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","25T, 50A","M","계약단가",4500,5000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","25T, 65A","M","계약단가",5300,5700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","25T, 80A","M","계약단가",6000,6400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","25T, 100A","M","계약단가",7100,7300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","40T, 50A","M","계약단가",6900,6100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","40T, 100A","M","계약단가",10300,8600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","40T, 150A","M","계약단가",13700,11100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관행거","아연도, 25A","EA","계약단가",2000,3400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관행거","아연도, 50A","EA","계약단가",2600,3900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관행거","아연도, 100A","EA","계약단가",3800,4900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관행거","아연도, 150A","EA","계약단가",5000,5900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","U-BOLT","STS304, 25A","EA","계약단가",700,1100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","U-BOLT","STS304, 50A","EA","계약단가",1100,1200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","U-BOLT","STS304, 80A","EA","계약단가",1600,1400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","U-BOLT","STS304, 100A","EA","계약단가",1900,1600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","GASKET","비석면, 10K, 50A","EA","계약단가",1200,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","GASKET","비석면, 10K, 100A","EA","계약단가",2200,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","GASKET","비석면, 10K, 150A","EA","계약단가",3200,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 32A","M","신규단가",5176,6983,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 65A","M","신규단가",9167,9566,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 125A","M","신규단가",16423,14263,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 200A","M","신규단가",25493,20134,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 32A","M","신규단가",2961,6602,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 125A","M","신규단가",9585,13360,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 20A","EA","신규단가",1741,5042,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 65A","EA","신규단가",5708,8842,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","FLANGE","STS304, 10K, 65A","EA","신규단가",16100,9750,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","FLANGE","STS304, 10K, 125A","EA","신규단가",26900,15150,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","GATE VALVE","10K, 80A","EA","신규단가",89600,17040,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","CHECK VALVE","10K, 100A","EA","신규단가",106375,22375,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","STRAINER","10K, 65A","EA","신규단가",80080,15990,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","25T, 125A","M","신규단가",8326,8430,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","40T, 80A","M","신규단가",8940,7600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관행거","아연도, 80A","EA","신규단가",3320,4500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","U-BOLT","STS304, 65A","EA","신규단가",1345,1333,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","GASKET","비석면, 10K, 80A","EA","신규단가",1800,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","TEE","STS304, 65A","EA","신규단가",8135,11464,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","SPP, 200A","M","신규단가",17326,18811,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 125A","EA","신규단가",10998,15708,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","TEE","STS304, 125A","EA","신규단가",19690,20709,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관보온","25T, 150A","M","신규단가",8993,9563,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","U-BOLT","STS304, 150A","EA","신규단가",2713,2295,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS304, 90A","M","신규단가",13790,11523,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","BALL VALVE","10K, 80A","EA","신규단가",55100,13500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",55100,13500,null,null,null,""],["일반배관4공구","FLANGE","STS304, 10K, 200A","EA","신규단가",43400,22900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",43400,22900,null,null,null,""],["일반배관4공구","GATE V/V","10K, 150A","EA","신규단가",168000,31950,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","BALL V/V","10K, 32A","EA","신규단가",24260,7700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관 보온재","25T, 32A","M","신규단가",3614,4214,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","PIPE","STS316, 50A","M","신규단가",9200,8500,null,null,null,null,null,null,null,null,null,"2025-03","가짜 55쪽",9200,8500,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","SPP, 50A","EA","신규단가",4400,7600,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 3번",4400,7600,null,null,null,null,null,null,""],["일반배관4공구","PIPE","","M","신규단가",10100,10600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","TEE","STS304, 32A","","신규단가",4700,8800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","압력계","100φ","EA","신규단가",35800,13400,null,null,null,null,null,null,null,null,null,null,null,35800,13400,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","온도계","100φ","EA","신규단가",31400,13400,null,null,null,null,null,null,null,null,null,"2026-12","가짜 101쪽",31400,13400,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","AIR VENT","10K, 20A","EA","신규단가",50400,12300,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 2번",50400,12300,null,null,null,null,null,null,""],["일반배관4공구","FLEXIBLE JOINT","10K, 100A","EA","신규단가",98600,29100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 2번",98600,29100,null,null,null,""],["일반배관4공구","슬리브","STS304, 150A","EA","신규단가",16800,20200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 일위대가 1호",16800,20200,""],["일반배관4공구","배관 지지대","제작형","식","신규단가",134400,89600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 3번",128800,89600,null,null,null,""],["일반배관4공구","수격방지기","15A","EA","신규단가",35800,10100,null,null,null,null,null,null,null,null,null,"2025-03","가짜 32쪽",35800,10100,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","감압밸브","10K, 40A","EA","신규단가",207200,35800,null,null,null,null,null,null,null,null,null,"2025-03","가짜 185쪽",207200,35800,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","정수위밸브","10K, 50A","EA","신규단가",235200,45900,null,null,null,null,null,null,null,null,null,"2024-12","가짜 210쪽",235200,45900,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","신축이음","10K, 80A","EA","신규단가",107500,31400,null,null,null,null,null,null,null,null,null,"2025-03","가짜 96쪽",107500,31400,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","ELBOW 90","STS304, 32A","EA","신규단가",2799,6056,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관4공구","배관행거","아연도, 125A","EA","신규단가",4400,5400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""]]}]},{"gu":"일반배관5공구","co":"협력사E","name":"협력사E_신규단가","sheets":[{"name":"신규단가리스트","rows":[["공종","품목","규격","단위","단가구분","재료비","노무비","보간법","","","","","","유사단가","","","물가정보","","","","기PJT정산단가","","","견적가","","","일위대가","","","비고"],["","","","","","","","계산 방법","참고 규격","참고 재료비","참고 노무비","재료비","노무비","기준 품목·규격","재료비","노무비","발행월","페이지","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비","근거","재료비","노무비",""],["일반배관5공구","PIPE","STS304, 15A","M","계약단가",2800,4800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 20A","M","계약단가",3300,5200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 25A","M","계약단가",3800,5500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 40A","M","계약단가",5200,6500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 50A","M","계약단가",6200,7200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 80A","M","계약단가",9200,9200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 100A","M","계약단가",11300,10600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 150A","M","계약단가",16800,13900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 25A","M","계약단가",2200,5200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 40A","M","계약단가",3100,6100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 50A","M","계약단가",3600,6800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 65A","M","계약단가",4500,7700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 80A","M","계약단가",5400,8600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 100A","M","계약단가",6600,9900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 150A","M","계약단가",9900,13000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 15A","EA","계약단가",1300,4000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 25A","EA","계약단가",1900,4700,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 40A","EA","계약단가",2900,5800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 50A","EA","계약단가",3600,6500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 80A","EA","계약단가",5900,8600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 100A","EA","계약단가",7700,10100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","TEE","STS304, 25A","EA","계약단가",2800,6800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","TEE","STS304, 40A","EA","계약단가",4200,8400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","TEE","STS304, 50A","EA","계약단가",5200,9400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","TEE","STS304, 80A","EA","계약단가",8400,12400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","TEE","STS304, 100A","EA","계약단가",10800,14400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","FLANGE","STS304, 10K, 50A","EA","계약단가",11500,7200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","FLANGE","STS304, 10K, 80A","EA","계약단가",16100,9500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","FLANGE","STS304, 10K, 100A","EA","계약단가",19200,11000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","FLANGE","STS304, 10K, 150A","EA","계약단가",26900,14900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","GATE VALVE","10K, 50A","EA","계약단가",57600,12500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","GATE VALVE","10K, 100A","EA","계약단가",96000,18200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","BALL VALVE","10K, 25A","EA","계약단가",17300,6000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","BALL VALVE","10K, 40A","EA","계약단가",24800,7300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","BALL VALVE","10K, 50A","EA","계약단가",29800,8200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","CHECK VALVE","10K, 80A","EA","계약단가",73000,15400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","STRAINER","10K, 50A","EA","계약단가",52800,10600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","STRAINER","10K, 80A","EA","계약단가",84500,16900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","25T, 25A","M","계약단가",2800,3400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","25T, 40A","M","계약단가",3500,3900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","25T, 50A","M","계약단가",3900,4300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","25T, 65A","M","계약단가",4500,4900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","25T, 80A","M","계약단가",5200,5500,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","25T, 100A","M","계약단가",6000,6200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","40T, 50A","M","계약단가",6000,5200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","40T, 100A","M","계약단가",8800,7400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","40T, 150A","M","계약단가",11700,9600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관행거","아연도, 25A","EA","계약단가",1700,2900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관행거","아연도, 50A","EA","계약단가",2200,3400,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관행거","아연도, 100A","EA","계약단가",3300,4200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관행거","아연도, 150A","EA","계약단가",4300,5100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","U-BOLT","STS304, 25A","EA","계약단가",600,900,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","U-BOLT","STS304, 50A","EA","계약단가",1000,1100,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","U-BOLT","STS304, 80A","EA","계약단가",1400,1200,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","U-BOLT","STS304, 100A","EA","계약단가",1600,1300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","GASKET","비석면, 10K, 50A","EA","계약단가",1100,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","GASKET","비석면, 10K, 100A","EA","계약단가",1900,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","GASKET","비석면, 10K, 150A","EA","계약단가",2800,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 32A","M","신규단가",4441,5976,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 65A","M","신규단가",7839,8199,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 125A","M","신규단가",14018,12240,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 200A","M","신규단가",21741,17290,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 32A","M","신규단가",2533,5634,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","SPP, 125A","M","신규단가",8244,11442,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 20A","EA","신규단가",1501,4352,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 65A","EA","신규단가",4886,7570,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","TEE","STS304, 65A","EA","신규단가",6920,10885,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","FLANGE","STS304, 10K, 65A","EA","신규단가",13803,8340,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","FLANGE","STS304, 10K, 125A","EA","신규단가",23046,12959,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","GATE VALVE","10K, 80A","EA","신규단가",76800,14560,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","CHECK VALVE","10K, 100A","EA","신규단가",91250,19250,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","STRAINER","10K, 65A","EA","신규단가",68640,13780,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","25T, 125A","M","신규단가",7081,7170,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","40T, 80A","M","신규단가",7693,6520,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관행거","아연도, 80A","EA","신규단가",2848,3878,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","U-BOLT","STS304, 65A","EA","신규단가",1166,1131,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","GASKET","비석면, 10K, 80A","EA","신규단가",1593,"",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","TEE","STS304, 125A","EA","신규단가",14930,17340,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관보온","25T, 150A","M","신규단가",7944,8120,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","U-BOLT","STS304, 150A","EA","신규단가",2304,1763,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","BALL VALVE","10K, 80A","EA","신규단가",47800,11828,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서",47800,11828,null,null,null,""],["일반배관5공구","GATE V/V","10K, 150A","EA","신규단가",144000,27300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","BALL V/V","10K, 32A","EA","신규단가",20800,6610,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관 보온재","25T, 32A","M","신규단가",3125,3636,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS316, 50A","M","신규단가",7900,7300,null,null,null,null,null,null,null,null,null,"2025-03","가짜 55쪽",7900,7300,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","SPP, 50A","EA","신규단가",3700,6500,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 3번",3700,6500,null,null,null,null,null,null,""],["일반배관5공구","TEE","STS304, 32A","","신규단가",4000,7600,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","온도계","100φ","EA","신규단가",26900,11500,null,null,null,null,null,null,null,null,null,"2026-12","가짜 101쪽",26900,11500,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","AIR VENT","10K, 20A","EA","신규단가",43200,10600,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 정산서 2번",43200,10600,null,null,null,null,null,null,""],["일반배관5공구","FLEXIBLE JOINT","10K, 100A","EA","신규단가",84500,25000,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 2번",84500,25000,null,null,null,""],["일반배관5공구","슬리브","STS304, 150A","EA","신규단가",14400,17300,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 일위대가 1호",14400,17300,""],["일반배관5공구","배관 지지대","제작형","식","신규단가",115200,76800,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"가짜 견적서 3번",110400,76800,null,null,null,""],["일반배관5공구","수격방지기","15A","EA","신규단가",30700,8600,null,null,null,null,null,null,null,null,null,"2025-03","가짜 32쪽",30700,8600,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","감압밸브","10K, 40A","EA","신규단가",177600,30700,null,null,null,null,null,null,null,null,null,"2025-03","가짜 185쪽",177600,30700,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","정수위밸브","10K, 50A","EA","신규단가",201600,39400,null,null,null,null,null,null,null,null,null,"2024-12","가짜 210쪽",201600,39400,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","신축이음","10K, 80A","EA","신규단가",92200,26900,null,null,null,null,null,null,null,null,null,"2025-03","가짜 96쪽",92200,26900,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","PIPE","STS304, 90A","M","신규단가",10414,9882,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","ELBOW 90","STS304, 32A","EA","신규단가",2404,5210,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""],["일반배관5공구","배관행거","아연도, 125A","EA","신규단가",3791,4659,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,""]]}]}]</script>
+<script>
+/* ===== 시각화 ===== */
+const VERDICT = [['적정', '✓', '--good'], ['차이 있음', '≠', '--warning'], ['우선순위 위반', '⇅', '--serious'], ['확인 필요', '?', '--blue'], ['보완요청', '!', '--critical']];
+let filter = '';
+function renderDash() {
+  const n = items.length, count = k => items.filter(x => x.res.판정 === k).length, auto = items.filter(x => x.res.used).length, done = items.filter(x => x.check.done).length;
+  const tile = (label, value, sub) => `<div class="tile"><small>${label}</small><b>${value}</b><span>${sub}</span></div>`;
+  const ranks = [1, 2, 3, 4, 5, 6].map((r, i) => [['보간법', '유사단가', '물가정보', '기PJT정산', '견적가', '일위대가'][i], items.filter(x => x.res.rank === r).length]).concat([['근거 없음', items.filter(x => x.res.rank == null).length]]);
+  const max = Math.max(1, ...ranks.map(r => r[1]));
+  $('dash').innerHTML = `<div class="tiles">${tile('신규단가', n + '<em>건</em>', '올린 리스트')}${tile('보간법·유사단가로 산정', auto + '<em>건</em>', Math.round(auto / n * 100) + '% 가 계약단가 근거')}${tile('확인이 필요한 항목', (n - count('적정')) + '<em>건</em>', '적정이 아닌 항목')}${tile('검토 진행', Math.round(done / n * 100) + '<em>%</em>', `<progress max="${n}" value="${done}"></progress>`)}</div>
+  <div class="charts"><div class="card"><h3>판정 현황 <span class="sub">누르면 그 항목만 보입니다</span></h3>
+    <div class="stack">${VERDICT.filter(v => count(v[0])).map(([k, , c]) => `<button style="flex:${count(k)};background:var(${c})" data-f="${k}" title="${k} ${count(k)}건 (${Math.round(count(k) / n * 100)}%)" aria-label="${k} ${count(k)}건"${filter && filter !== k ? ' class="dim"' : ''}></button>`).join('')}</div>
+    <div class="legend">${VERDICT.map(([k, icon, c]) => `<button data-f="${k}" aria-pressed="${filter === k}"><i style="background:var(${c})">${icon}</i>${k} <b>${count(k)}</b></button>`).join('')}${filter ? '<button data-f="">전체 보기</button>' : ''}</div></div>
+  <div class="card"><h3>적용 근거 (우선순위 순)</h3>${ranks.map(([k, v]) => `<div class="hbar" title="${k} ${v}건"><span>${k}</span><div><u style="width:${v / max * 100}%"></u></div><b>${v}</b></div>`).join('')}</div></div>`;
+}
+// 산정 내역을 엑셀처럼 보여 준다. 수식의 칸 이름은 이 표의 열 글자와 행 번호다
+function calcSheet(r, q) {
+  const u = q.used, f = u?.formulas, refs = f ? [...u.refs].sort((a, b) => parseSpec(a.규격).n - parseSpec(b.규격).n) : u?.refs || [], n = refs.length + 2;
+  const money = (v, c = '') => `<td class="n ${c}">${won(v)}</td>`, size = v => f ? parseSpec(v)?.n ?? '' : '';
+  const line = (no, cls, name, spec, cells) => `<tr class="${cls}"><th>${no}</th><td>${name}</td><td>${h(spec)}</td><td class="n">${size(spec)}</td>${cells}</tr>`;
+  const fx = L => refs.length >= 3 ? `=FORECAST.LINEAR(C${n}, ${L}2:${L}${n - 1}, C2:C${n - 1})` : `=${L}2/C2*C${n}`;
+  const diff = COST.map((k, i) => q.calc?.[i] == null ? null : (r[k] ?? 0) - q.calc[i]);
+  return `${f ? `<div class="fx">${COST.map((k, i) => u.calc[i] == null ? '' : `<span><i>ƒx</i>${k} <code>${fx('DE'[i])}</code></span>`).join('')}</div>` : ''}
+  <table class="xl"><thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr><tr class="hd"><th>1</th><td>구분</td><td>규격</td><td>관경</td><td>재료비</td><td>노무비</td></tr></thead><tbody>
+  ${refs.map((c, i) => line(i + 2, '', '계약단가 ' + c.행 + '행', c.규격, money(c.재료비) + money(c.노무비))).join('')}
+  ${line(n, 'new', '신규단가 산정', r.규격, money(q.calc?.[0]) + money(q.calc?.[1]))}
+  ${line(n + 1, '', '협력사 제출', r.규격, money(r.재료비) + money(r.노무비))}
+  <tr><th>${n + 2}</th><td>차액 (제출 - 산정)</td><td></td><td></td>${diff.map(d => money(d, d ? 'bad' : d === 0 ? 'good' : '')).join('')}</tr></tbody></table>`;
+}
+// 보간 그래프: 계약 규격의 단가(점)와 추세선 위에 신규 규격의 산정·제출단가를 찍는다
+function interpChart(r, q) {
+  const u = q.used, s = parseSpec(r.규격);
+  if (!u?.formulas || !s) return '';
+  return `<p class="sub">● 계약단가 ◆ 산정단가 ○ 제출단가</p><div class="graphs">${COST.map((k, i) => {
+    if (u.calc[i] == null) return '';
+    const pts = u.refs.map(c => ({ x: parseSpec(c.규격).n, y: c[k], name: c.규격 })), linear = pts.length >= 3;
+    const fy = x => linear ? forecast(x, pts.map(p => p.y), pts.map(p => p.x)) : pts[0].y / pts[0].x * x;
+    const xs = [...pts.map(p => p.x), s.n], x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const ys = [...pts.map(p => p.y), u.calc[i], r[k], fy(x0), fy(x1)].filter(v => v != null);
+    let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo || hi || 1) * .12; lo -= pad; hi += pad;
+    const X = v => 58 + (x1 === x0 ? .5 : (v - x0) / (x1 - x0)) * 238, Y = v => 150 - (v - lo) / (hi - lo) * 135;
+    const grid = [0, .5, 1].map(t => { const v = lo + (hi - lo) * t; return `<line class="grid" x1="50" x2="304" y1="${Y(v)}" y2="${Y(v)}"/><text x="46" y="${Y(v) + 4}" text-anchor="end">${won(Math.round(v / 100) * 100)}</text>`; }).join('');
+    const tx = X(s.n), sub = r[k], cy = Y(u.calc[i]);
+    return `<figure><figcaption>${k}</figcaption><svg viewBox="0 0 330 180" role="img" aria-label="${k} 보간 그래프. 신규 ${s.n}의 산정 ${won(u.calc[i])}원">${grid}
+      <line class="trend" x1="${X(x0)}" y1="${Y(fy(x0))}" x2="${X(x1)}" y2="${Y(fy(x1))}"/><line class="guide" x1="${tx}" x2="${tx}" y1="15" y2="150"/>
+      ${pts.map(p => `<circle class="ref" cx="${X(p.x)}" cy="${Y(p.y)}" r="5"><title>계약 ${h(p.name)}: ${won(p.y)}원</title></circle><text x="${X(p.x)}" y="164" text-anchor="middle">${p.x}</text>`).join('')}
+      <path class="calc" d="M${tx} ${cy - 8}l8 8-8 8-8-8z"><title>산정단가 (규격 ${s.n}): ${won(u.calc[i])}원</title></path>
+      ${sub == null ? '' : `<circle class="subm${sub === u.calc[i] ? '' : ' ng'}" cx="${tx}" cy="${Y(sub)}" r="10"><title>제출단가: ${won(sub)}원</title></circle>`}
+      <text class="new" x="${tx}" y="176" text-anchor="middle">신규 ${s.n}</text></svg></figure>`;
+  }).join('')}</div>`;
+}
+
+// 당사 산정단가와 협력사 제출단가를 나란한 막대로 비교한다. 차이 나는 부분만 빨갛게
+function compareChart(r, q) {
+  if (!q.calc) return '';
+  const rows = COST.map((k, i) => [k, q.calc[i], r[k]]).filter(v => v[1] != null || v[2] != null);
+  if (!rows.length) return '';
+  if (rows.length === 2 && rows.every(v => v[1] != null && v[2] != null)) rows.push(['합계', rows[0][1] + rows[1][1], rows[0][2] + rows[1][2]]);
+  const col = (val, parts) => `<div class="vs-col"><b>${won(val)}</b>${parts}</div>`;
+  const group = ([k, our, sub]) => {
+    const max = Math.max(our || 0, sub || 0) || 1, px = v => Math.round(v / max * 160), d = our == null || sub == null ? null : sub - our;
+    const bar = (cls, v) => `<u class="${cls}" style="height:${px(v)}px"></u>`;
+    const theirs = sub == null ? '' : d > 0 ? bar('u-over', d) + bar('u-sub', our) : (d < 0 ? bar('u-short', -d) : '') + bar('u-sub' + (d < 0 ? '' : ' top'), sub);
+    const label = d == null ? '비교할 값 없음' : d === 0 ? '✓ 일치' : (d > 0 ? '▲ ' + won(d) + '원 높음' : '▼ ' + won(-d) + '원 낮음') + (our ? ' (' + Math.abs(d / our * 100).toFixed(1) + '%)' : '');
+    return `<div class="vs-g"><h4>${k}</h4><div class="vs-bars">${col(our, our == null ? '' : bar('u-our', our))}${col(sub, theirs)}</div><div class="vs-who"><span>당사</span><span>협력사</span></div><span class="vs-d ${d ? 'ng' : 'ok'}">${label}</span></div>`;
+  };
+  const last = rows.at(-1), d = last[1] == null || last[2] == null ? null : last[2] - last[1], what = last[0];
+  const off = COST.some((k, i) => q.calc[i] != null && r[k] != null && r[k] !== q.calc[i]);
+  const head = d == null ? '' : d > 0 ? `협력사 제출이 ${what} ${won(d)}원 더 높습니다` : d < 0 ? `협력사 제출이 ${what} ${won(-d)}원 더 낮습니다` : off ? '합계는 같지만 재료비·노무비가 다릅니다' : '당사 산정과 협력사 제출이 같습니다';
+  return `<div class="vs">${head ? `<div class="vs-head ${off ? 'ng' : 'ok'}">${head}</div>` : ''}<div class="vs-key"><span><i style="background:#2f7bd8"></i>당사 산정</span><span><i style="background:#8a96a3"></i>협력사 제출</span><span><i style="background:#dc3c3d"></i>차이</span></div><div class="vs-groups">${rows.map(group).join('')}</div></div>`;
+}
+
+/* ===== 화면 ===== */
+const $ = id => document.getElementById(id);
+const h = v => txt(v).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+let shown = null, items = [], sel = 0, base = '', sheets = null, saveKey = '', tab = 'judge', asking = false, signed = null, ink = false, undoLog = [], route = [], lockUntil = 0;   // base: 저장할 파일 이름의 앞부분
+const tag = q => `<span class="tag t${q.판정.slice(0, 2)}">${q.판정}</span>`;
+const nameOf = x => (x.row.품목 + ' ' + (x.row.규격 || '(규격 빈칸)')).trim();
+const year = () => ymOf($('year').value);
+function say(t, err) { $('msg').hidden = !t; $('msg').textContent = t || ''; $('msg').className = 'msg' + (err ? ' err' : ''); }
+
+/* ----- 항목 상태 ----- */
+const needPick = x => x.res.wait || (x.pick.skip === 'hold' && x.res.cands.length > 0);
+const needPrice = x => x.res.price && !x.pick.verify && x.pick.manual !== '물가정보';
+const mustAsk = x => x.res.판정 === '우선순위 위반' || x.res.판정 === '보완요청';     // 협력사 수정 요청 말고는 답이 없는 판정
+const canAccept = x => !needPick(x) && !needPrice(x) && (x.res.판정 === '차이 있음' || x.res.판정 === '확인 필요');
+const bulkOk = x => x.res.판정 === '적정' && !x.check.done;
+const bulkAsk = x => mustAsk(x) && !x.check.done && !x.check.hold;
+const open = x => !x.check.done && !x.check.hold;
+const gapSum = x => (x.res.diff || []).reduce((a, v) => a + Math.abs(v || 0), 0);
+// 판단할 것: 처음 판정이 적정이 아니었던 항목(todo). 전체 보기: 보간법·유사단가가 맨 위
+const QUEUE = [['품목 고르기', x => open(x) && needPick(x)], ['단가 차이 · 우선순위 위반', x => open(x) && !needPick(x) && /차이|위반/.test(x.res.판정), true],
+  ['근거 확인', x => open(x) && !needPick(x) && /확인|적정/.test(x.res.판정)], ['보완요청', x => open(x) && x.res.판정 === '보완요청'],
+  ['보류', x => !x.check.done && x.check.hold], ['처리함', x => x.check.done]];
+const GROUP = [['보간법·유사단가 적용', x => !!x.res.used], ['품목을 골라야 하는 항목', x => !x.res.used && x.res.wait], ['3~6순위 · 보완요청 · 확인 필요', x => !x.res.used && !x.res.wait]];
+function groups() {
+  const all = items.map((x, i) => [x, i]);
+  if (tab === 'all') return GROUP.map(([n, f]) => [n, all.filter(([x]) => f(x) && (!filter || x.res.판정 === filter))]);
+  return QUEUE.map(([n, f, big]) => { const g = all.filter(([x]) => x.todo && f(x)); return [n, big ? g.sort((a, b) => gapSum(b[0]) - gapSum(a[0])) : g]; }).filter(g => g[1].length);
+}
+const order = () => groups().flatMap(g => g[1].map(v => v[1]));
+
+/* ----- 파일 열기 ----- */
+const hash = s => { let a = 5381; for (let i = 0; i < s.length; i++) a = (a * 33 ^ s.charCodeAt(i)) >>> 0; return a.toString(36); };
+async function load(file) {
+  if (!file || !leaveOk()) return;
+  try {
+    addGu(await readXlsx(await file.arrayBuffer()), file.name.replace(/\.xlsx$/i, ''));
+  } catch (e) { showStart(); say(file.name + ': ' + e.message, true); }
+}
+function openList(s, name, k, old) {
+  const l = readList(s);
+  signed = old?.sign || null; ink = false; sheets = s; base = name; saveKey = k; shown = l; filter = ''; undoLog = []; asking = false;
+  $('year').value = old?.year || ''; lastYear = $('year').value;
+  items = l.fresh.map((row, i) => {
+    row.orig = row.g; const w = old?.work[i];
+    if (w?.g) row.g = w.g;
+    const first = judge(row, l.contract, {}, year());
+    return { row, pick: w?.p || {}, res: w ? judge(row, l.contract, w.p, year()) : first, todo: first.판정 !== '적정', check: w?.c || fresh() };
+  });
+  say([l.oneCell && '보간법, 물가정보 같은 칸이 재료비·노무비로 나뉘어 있지 않아 그 칸의 값은 읽지 않았습니다. 신규단가_리스트_양식.xlsx 양식을 써 주세요.',
+    l.skipped && '공종, 품목, 규격, 단위 중 빈칸이 있는 계약단가 ' + l.skipped + '행은 비교에서 뺐습니다.'].filter(Boolean).join('\n'));
+  $('start').hidden = true; $('result').hidden = false; $('fname').textContent = $('fname').title = name;
+  tab = 'judge'; sel = order().find(i => open(items[i])) ?? 0;
+  persist(); showTab(items.some(x => x.todo && open(x)) ? 'judge' : 'down');
+}
+const fresh = () => ({ on: [], memo: '', done: false, accept: false, hold: false });
+function showStart() { $('start').hidden = false; $('result').hidden = true; $('toast').hidden = true; say(''); renderSaved(); }
+
+/* ----- 이 PC에 자동 저장 (브라우저 저장소). 단가가 남으므로 시작 화면에서 지울 수 있다 ----- */
+const PRE = 'newprice|';
+let saveOk = false;
+function stored(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
+function persist() {
+  try {
+    localStorage.setItem(saveKey, JSON.stringify({ sign: signed, name: base, at: Date.now(), year: $('year').value, total: items.length, done: items.filter(x => x.check.done).length, sheets,
+      work: items.map(x => ({ p: x.pick, c: x.check, g: x.pick.manual ? x.row.g : undefined })) }));
+    saveOk = true;
+  } catch { saveOk = false; }
+  $('autosave').textContent = saveOk ? '✓ 자동 저장됨' : '자동 저장 안 됨';
+  renderCos();
+}
+const worked = () => items.some(x => x.check.done || x.check.hold || Object.keys(x.pick).length);
+const leaveOk = () => saveOk || !worked() || window.confirm('자동 저장이 되지 않아 화면에서 한 작업이 지워집니다. 계속할까요?');
+window.onbeforeunload = e => { if (!saveOk && worked()) e.preventDefault(); };
+function renderSaved() {
+  let all = [];
+  try { all = Object.keys(localStorage).filter(k => k.startsWith(PRE)).map(k => [k, stored(k)]).filter(v => v[1]).sort((a, b) => b[1].at - a[1].at); } catch { /* 저장소를 못 쓰는 브라우저 */ }
+  $('saved').innerHTML = all.length ? `<h3 style="margin-top:18px">이어서 하기</h3><p class="sub">이 PC의 브라우저에 단가와 결정 내용이 저장되어 있습니다. 여럿이 쓰는 PC라면 끝난 뒤 지워 주세요.</p>` + all.map(([k, v]) =>
+    `<div class="saved"><span><b>${h(v.name)}</b> <span class="sub">${v.done} / ${v.total}건 완료 · ${new Date(v.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></span><button class="main" data-open="${h(k)}">이어서 하기</button><button data-del="${h(k)}" aria-label="${h(v.name)} 저장 내용 지우기">지우기</button></div>`).join('') : '';
+}
+$('saved').onclick = e => {
+  const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
+  if (o) { const v = stored(o.dataset.open); try { openList(v.sheets, v.name, o.dataset.open, v); } catch (err) { say('저장된 내용을 열지 못했습니다: ' + err.message, true); } }
+  if (d && window.confirm('이 PC에 저장된 검토 내용을 지울까요? 되돌릴 수 없습니다. 내려받은 엑셀은 그대로 남습니다.')) { localStorage.removeItem(d.dataset.del); renderSaved(); }
+};
+$('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+document.ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
+document.ondragleave = e => { if (!e.relatedTarget) $('drop').classList.remove('over'); };
+document.ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); load(e.dataTransfer.files[0]); };
+$('home').onclick = () => { if (leaveOk()) { items = []; showStart(); } };
+$('restart').onclick = () => { if (!worked() || window.confirm('지금까지 고른 품목, 입력, 결정을 모두 지우고 처음부터 할까요?')) openList(sheets, base, saveKey, null); };
+
+/* ----- 결정과 되돌리기 ----- */
+let toastTimer = 0;
+function toast(t, undoable) { $('toastT').textContent = t; $('toastU').hidden = !undoable; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 7000); }
+const rejudge = x => { x.res = judge(x.row, shown.contract, x.pick, year()); };
+// 바꾸기 전 상태를 남기고 fn을 적용한다. go: 'next'면 다음 건으로, 아니면 그 자리에 머문다
+function act(label, idx, fn, go) {
+  const was = route.includes(sel) ? route : order(), at = was.indexOf(sel);
+  undoLog.push({ label, sel, tab, year: $('year').value, before: idx.map(i => ({ i, pick: items[i].pick, check: items[i].check, g: items[i].row.g })) });
+  if (undoLog.length > 100) undoLog.shift();
+  for (const i of idx) { const x = items[i]; x.pick = { ...x.pick }; x.check = { ...x.check }; x.row.g = { ...x.row.g }; fn(x); }
+  asking = false; lockUntil = Date.now() + 300;   // 연달아 누른 클릭이 다음 건에 적용되지 않게 한다
+  persist(); toast(label, true);
+  if (go !== 'next') return render(true);
+  const next = [...was.slice(at + 1), ...was.slice(0, at)].find(i => open(items[i]));
+  if (next == null) return showTab('down');
+  sel = next; route = order(); render(true);
+}
+function undo() {
+  const u = undoLog.pop(); if (!u) return;
+  $('year').value = lastYear = u.year;
+  for (const b of u.before) { const x = items[b.i]; x.pick = b.pick; x.check = b.check; x.row.g = b.g; }
+  items.forEach(x => { if (x.res.price || u.before.some(b => items[b.i] === x)) rejudge(x); });
+  sel = u.sel; asking = false; persist(); showTab(u.tab); toast('되돌림: ' + u.label);
+}
+$('undo').onclick = $('toastU').onclick = undo;
+const finish = (x, c) => { x.check = { ...x.check, on: [true, true, true], hold: false, accept: false, ...c, done: true }; };
+// 고르거나 입력한 뒤 다시 판정한다. 적정이 되면 그대로 완료, 아니면 이어서 결정한다
+function change(label, fn) {
+  const x = items[sel], trial = { ...x, pick: { ...x.pick }, check: fresh(), row: { ...x.row, g: { ...x.row.g } } };
+  fn(trial); rejudge(trial);
+  const ok = trial.res.판정 === '적정' && !trial.pick.verify?.fake;
+  act(nameOf(x) + ': ' + label + (ok ? ' → 적정, 완료' : ''), [sel], y => { y.check = fresh(); fn(y); rejudge(y); if (ok) finish(y); }, ok ? 'next' : '');
+}
+const DECIDE = {
+  ok: () => act(nameOf(items[sel]) + ': 적정 확인', [sel], x => finish(x), 'next'),
+  ask: () => act(nameOf(items[sel]) + ': 협력사에 수정 요청', [sel], x => finish(x), 'next'),
+  accept: () => { asking = true; renderCheck(); $('memo').focus(); },
+  acceptOk: () => { const m = $('memo').value.trim(); if (!m) { $('memoErr').textContent = '사유를 적어 주세요.'; return $('memo').focus(); } act(nameOf(items[sel]) + ': 인정', [sel], x => finish(x, { accept: true, memo: m }), 'next'); },
+  cancel: () => { asking = false; renderCheck(); },
+  hold: () => act(nameOf(items[sel]) + ': 보류', [sel], x => { if (needPick(x)) { x.pick.skip = 'hold'; rejudge(x); } x.check.hold = true; }, 'next'),
+  redo: () => act(nameOf(items[sel]) + ': 다시 결정', [sel], x => { x.check = fresh(); }),
+  bulkOk: () => act('적정 ' + items.filter(bulkOk).length + '건 확인', items.map((x, i) => bulkOk(x) ? i : -1).filter(i => i >= 0), x => finish(x), tab === 'down' ? '' : 'next'),
+  bulkAsk: () => act('위반·보완요청 ' + items.filter(bulkAsk).length + '건 수정 요청', items.map((x, i) => bulkAsk(x) ? i : -1).filter(i => i >= 0), x => finish(x), tab === 'down' ? '' : 'next'),
+};
+
+/* ----- 그리기 ----- */
+function render(move) { renderTop(); renderSign(); if (tab === 'stat') renderDash(); if (tab === 'down') renderDown(); if (tab === 'judge' || tab === 'all') { renderList(); renderDetail(move); renderCheck(); } }
+function renderTop() {
+  const done = items.filter(x => x.check.done).length, left = items.filter(x => x.todo && !x.check.done).length;
+  $('progT').textContent = '완료 ' + done + ' / ' + items.length; $('progB').style.width = done / items.length * 100 + '%';
+  $('undo').disabled = !undoLog.length; $('undo').title = undoLog.length ? undoLog.at(-1).label + ' (Ctrl+Z)' : '';
+  const T = { judge: '판단할 것<b>' + left + '</b>', all: '전체 보기<b>' + items.length + '</b>', stat: '현황', down: '검토완료본 다운로드<b>' + done + '/' + items.length + '</b>' };
+  for (const b of document.querySelectorAll('[data-tab]')) { b.innerHTML = T[b.dataset.tab]; b.setAttribute('aria-selected', b.dataset.tab === tab); }
+}
+function showTab(t) {
+  tab = t;
+  $('pWork').hidden = t !== 'judge' && t !== 'all'; $('pStat').hidden = t !== 'stat'; $('pDown').hidden = t !== 'down';
+  if (t === 'judge' && !items[sel]?.todo) sel = order().find(i => open(items[i])) ?? order()[0] ?? sel;
+  route = order(); render(true);
+}
+document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { if (b.dataset.tab === 'all') filter = ''; asking = false; showTab(b.dataset.tab); } };
+function quick() {
+  const a = items.filter(bulkOk).length, b = items.filter(bulkAsk).length;
+  return (a ? `<button class="${tab === 'down' ? 'main' : ''}" data-do="bulkOk">적정 <b>${a}건</b> 한 번에 확인</button>` : '') + (b ? `<button data-do="bulkAsk">위반·보완요청 <b>${b}건</b> 모두 수정 요청</button>` : '');
+}
+const METHOD = x => { const q = x.res, u = q.used; return u ? (u.formulas ? '보간법' : u.mode) : q.rank ? RANKS.find(v => v[1] === q.rank)?.[0] : '-'; };
+function decideCell(x, i) {
+  const c = x.check, q = x.res, b = (d, t, m) => `<button class="${m ? 'main' : ''}" data-do="${d}" data-row="${i}">${t}</button>`;
+  if (c.done) return `<span class="ok">✔ ${q.판정 === '적정' ? '적정' : toSupplier(x) ? '수정 요청' : '인정'}</span>`;
+  if (needPick(x)) return (c.hold ? '⏸ ' : '') + '<button class="main">품목 고르기</button>';
+  if (needPrice(x)) return (c.hold ? '⏸ ' : '') + '<button class="main">가격 확인</button>';
+  return (c.hold ? '⏸ ' : '') + (q.판정 === '적정' ? b('ok', '확인', 1) : '') + (mustAsk(x) || q.판정 === '차이 있음' ? b('ask', '수정 요청', 1) : '') + (canAccept(x) ? b('accept', '인정') : '');
+}
+function renderList() {
+  const top = $('list').scrollTop, left = $('list').scrollLeft, g = groups(), n = k => items.filter(x => x.res.판정 === k).length;
+  $('tools').innerHTML = tab === 'judge' ? quick() : ['', ...KINDS].map(k => `<button data-only="${k}" aria-pressed="${filter === k}">${k || '전체'} <b>${k ? n(k) : items.length}</b></button>`).join('');
+  const money = (v, c = '') => `<td class="n ${c}">${v == null ? '' : won(v)}</td>`;
+  const line = ([x, i]) => { const { row: r, res: q, check: c } = x, no = needPick(x), d = no ? [] : COST.map((k, j) => q.calc?.[j] == null ? null : (r[k] ?? 0) - q.calc[j]);
+    return `<tr data-i="${i}" class="${i === sel ? 'on' : ''}${c.done ? ' done' : ''}"${i === sel ? ' aria-current="true"' : ''}><th>${r.행}</th><td><b>${h(r.품목)}</b></td><td>${h(r.규격) || '<span class="ng">(빈칸)</span>'}</td><td>${h(r.단위) || '<span class="ng">(빈칸)</span>'}</td>${money(r.재료비)}${money(r.노무비)}${money(no ? null : q.calc?.[0], 'calc-c')}${money(no ? null : q.calc?.[1], 'calc-c')}${d.length ? d.map(v => money(v, v ? 'bad' : v === 0 ? 'good' : '')).join('') : '<td></td><td></td>'}<td>${no ? '-' : METHOD(x)}</td><td>${tag(q)}</td><td class="why-c" title="${h(q.이유)}">${h(q.이유)}</td><td class="act">${decideCell(x, i)}</td></tr>`; };
+  $('list').innerHTML = `<table class="xl big"><thead><tr><th rowspan="2">행</th><th rowspan="2">품목</th><th rowspan="2">규격</th><th rowspan="2">단위</th><th colspan="2">협력사 제출단가</th><th colspan="2">산정단가</th><th colspan="2">차액</th><th rowspan="2">산정 방법</th><th rowspan="2">판정</th><th rowspan="2">이유</th><th rowspan="2" class="act">결정</th></tr><tr>${'<th>재료비</th><th>노무비</th>'.repeat(3)}</tr></thead><tbody>` +
+    (g.some(v => v[1].length) ? g.filter(v => v[1].length).map(([t, v]) => `<tr class="sec"><td colspan="14"><span>${t} ${v.length}건</span></td></tr>` + v.map(line).join('')).join('') : '<tr><td colspan="14">해당하는 항목이 없습니다.</td></tr>') + '</tbody></table>';
+  $('list').scrollTop = top; $('list').scrollLeft = left;
+  const on = $('list').querySelector('tr.on'); if (!on) return;
+  const y = on.offsetTop, H = 62, view = $('list').clientHeight;
+  if (y - H < $('list').scrollTop || y + on.offsetHeight > $('list').scrollTop + view) $('list').scrollTop = y - H - 34;
+}
+// 고르기 전에 결과를 미리 계산해 보여 준다
+function preview(x, pick) {
+  const q = judge(x.row, shown.contract, pick, year());
+  if (q.wait) return '<td colspan="4" class="sub">재질 등이 달라, 고른 뒤 쓸 규격을 한 번 더 고릅니다</td>';
+  if (!q.calc) return `<td colspan="4" class="sub">${h(q.이유)}</td>`;
+  return q.calc.map(v => `<td class="n calc-c">${won(v)}</td>`).join('') + COST.map((k, i) => { const d = (x.row[k] ?? 0) - (q.calc[i] ?? 0); return `<td class="n ${d ? 'bad' : 'good'}">${won(d)}</td>`; }).join('');
+}
+const pickOf = (x, c) => { if (x.res.stage === 'name') return { 품목: c.품목 }; const p = { ...x.pick, item: c.item.행 }; delete p.skip; return p; };
+function candidates(x) {
+  const { row: r, res: q } = x;
+  if (!needPick(x) || x.check.done) return '';
+  const byName = q.stage === 'name', weak = byName && q.cands[0].score < 0.4, none = judge(r, shown.contract, { ...x.pick, skip: 'none' }, year());
+  return `<div class="ask"><b>${weak ? '계약내역에 유사한 품목이 없습니다. 그나마 비슷한 것을 쓸지, 물가정보·기정산단가 등으로 넘길지 고르세요.' : byName ? '계약내역의 어느 품목과 같은 것인가요? 고르면 그 품목의 계약단가로 산정합니다.' : '재질 등이 같은 계약단가가 없습니다. 단가를 그대로 빌려 쓸 규격을 고르세요.'}</b><p class="sub">금액이 맞는 것이 아니라 실제로 같거나 비슷한 품목인지 보고 고르세요.</p>` +
+    `<table class="xl pickt"><thead><tr><th>번호</th><th>${byName ? '계약 품목' : '계약 품목·규격'}</th><th>글자 유사도</th><th>${byName ? '계약 규격' : '계약 행'}</th><th>산정 재료비</th><th>산정 노무비</th><th>차액 재료비</th><th>차액 노무비</th></tr></thead><tbody>` +
+    q.cands.map((c, j) => `<tr data-pick="${j}" data-key="${j + 1}"${!weak && !j ? ' class="best"' : ''}><td><button><kbd>${j + 1}</kbd> 선택</button></td><td><b>${byName ? h(c.품목) : h(c.item.품목 + ' ' + c.item.규격)}</b>${!weak && !j ? '<span class="best-tag">가장 비슷함</span>' : ''}</td><td class="n">${Math.round(c.score * 100)}%</td><td>${byName ? h([...c.규격].slice(0, 4).join(' | ')) + (c.규격.size > 4 ? ' 외 ' + (c.규격.size - 4) + '개' : '') + (key(c.단위) !== key(r.단위) ? ' <span class="ng">단위 다름: ' + h(c.단위) + '</span>' : '') : c.item.행 + '행'}</td>${preview(x, pickOf(x, c))}</tr>`).join('') +
+    `<tr data-pick="none" data-key="4"${weak ? ' class="best"' : ''}><td><button><kbd>4</kbd> 선택</button></td><td colspan="7"><b>물가정보·기정산단가 등으로 넘기기</b> <span class="sub">${none.rank ? '협력사가 적은 근거: ' + none.rank + '순위 ' + h(RANKS.find(v => v[1] === none.rank)?.[0]) : '협력사가 적은 근거 없음. 넘긴 뒤 근거를 직접 입력합니다.'}</span></td></tr></tbody></table></div>`;
+}
+function manualForm(x) {
+  const q = x.res;
+  if (x.check.done || !q.lookup || q.used || q.사유 === 'A' || needPick(x) || (q.price && !x.pick.manual)) return '';
+  const body = `<p class="sub">확인한 자료의 값을 그대로 넣으세요. 여러 근거가 있으면 앞 순위가 적용됩니다.</p>
+  <div class="form"><label>근거 종류<select id="mSrc">${RANKS.map(([n, rank]) => `<option value="${n}">${rank}순위 ${n}</option>`).join('')}</select></label>
+  <label><span id="mProofName">페이지</span><input id="mProof"></label><label id="mMonthBox">발행월<input id="mMonth" placeholder="${year() || '예: 2025-03'}"></label>
+  <label>재료비<input id="mM" inputmode="numeric"></label><label>노무비<input id="mL" inputmode="numeric"></label></div>
+  <div class="bar"><button class="main" data-act="apply">이 근거로 산정</button>${x.pick.manual ? '<button data-act="revert">입력 지우기</button>' : ''}<span class="err" id="mErr"></span></div>`;
+  return q.rank ? `<details><summary>다른 근거를 직접 입력</summary><div class="ask">${body}</div></details>` : `<div class="ask"><b>3~6순위 근거로 산정</b>${body}</div>`;
+}
+function verifyForm(x) {
+  const { row: r, res: q, pick } = x;
+  if (!q.price || x.check.done) return '';
+  if (!year()) return '<div class="ask"><b>협력사와 계약한 달을 먼저 알려 주세요</b><p class="sub">그 달에 나온 물가정보와 비교합니다. 한 번만 넣으면 모든 품목에 쓰입니다.</p><div class="bar"><input id="yearIn" style="width:140px" placeholder="예: 2025-03" aria-label="협력사 계약월"><button class="main" data-act="year">적용</button><span class="err" id="yErr"></span></div></div>';
+  const v = pick.verify || {}, sup = k => r.g['물가정보/' + k];
+  return `<div class="ask"><b>물가정보 ${year()} 발행분에서 이 품목의 가격을 확인해 적어 주세요</b>
+  <p class="sub">협력사 기재: 발행월 ${h(sup('발행월')) || '(없음)'} · 페이지 ${h(sup('페이지'))} · 재료비 ${won(num(sup('재료비')))} · 노무비 ${won(num(sup('노무비')))}<br>품목·규격·단위가 같은지 보고, 물가정보에 없는 비용은 비워 둡니다.</p>
+  <div class="form"><label>발행월<input id="vMonth" value="${h(v.month || year())}"></label><label>페이지<input id="vPage" value="${h(v.page)}"></label>
+  <label>재료비<input id="vM" inputmode="numeric" value="${v.m ?? ''}"></label><label>노무비<input id="vL" inputmode="numeric" value="${v.l ?? ''}"></label></div>
+  <div class="bar"><button class="main" data-act="verify">확인한 값으로 비교</button><button data-act="fake">가상 조회 (시연용, 물가정보 품목 전체)</button>${pick.verify ? '<button data-act="unverify">확인 지우기</button>' : ''}<span class="err" id="vErr"></span></div></div>`;
+}
+function renderDetail(move) {
+  const x = items[sel];
+  if (!x) { $('detail').innerHTML = ''; return; }
+  const { row: r, res: q, pick } = x;
+  const lower = RANKS.map(([n, rank, p]) => ({ n, rank, m: r.g[n + '/재료비'], l: r.g[n + '/노무비'], proof: [r.g[n + '/발행월'], r.g[n + '/' + p]].filter(Boolean).join(' ') })).filter(v => txt(v.m) || txt(v.l));
+  const forms = candidates(x) + verifyForm(x) + manualForm(x);
+  $('detail').innerHTML = `<div${move ? ' class="enter"' : ''}><h2 tabindex="-1">${h(r.품목)} ${h(r.규격) || '(규격 빈칸)'} ${tag(q)}</h2>
+  <p class="sub">${r.행}행 · ${h(r.공종)} · 단위 ${h(r.단위) || '(빈칸)'}${needPick(x) ? ` · 제출 재료비 ${won(r.재료비)}, 노무비 ${won(r.노무비)}` : ''}${r.extra.비고 ? ' · ' + h(r.extra.비고) : ''}</p>
+  ${needPick(x) ? '' : `<p class="why">${/^(재료비|노무비) /.test(q.이유) ? '제출단가가 산정단가보다 ' : ''}${h(q.이유)}</p>`}
+  ${forms}${needPick(x) ? '' : `<div class="two"><div>${compareChart(r, q)}</div><div>${calcSheet(r, q)}</div></div>${q.used?.formulas ? `<details><summary>참고 규격 보간 그래프 보기</summary>${interpChart(r, q)}</details>` : ''}`}
+  ${lower.length ? `<p><b>협력사가 적은 3~6순위 근거</b></p><ul>${lower.map(v => `<li>${v.rank}순위 ${v.n}: 재료비 ${won(num(v.m))}, 노무비 ${won(num(v.l))} (${h(v.proof) || '근거 없음'})</li>`).join('')}</ul>` : ''}
+  ${q.근거 && !needPick(x) ? `<details><summary>계산 근거 자세히</summary><div class="basis">${h(q.근거).replace(/\n/g, '<br>')}</div></details>` : ''}
+  ${Object.keys(pick).length && !needPick(x) ? '<div class="bar"><button data-act="reset">이 항목 처음부터 다시</button></div>' : ''}</div>`;
+  if (move) { $('detail').scrollTop = 0; if (document.activeElement !== $('list')) $('detail').querySelector('h2').focus({ preventScroll: true }); }
+}
+const LOOK = ['품목·규격·단위', '산정 근거', '제출단가와 산정단가의 차이'];
+function renderCheck() {
+  const x = items[sel];
+  if (!x) { $('check').innerHTML = ''; return; }
+  const { res: q, check: c } = x, left = items.filter(v => v.todo && !v.check.done).length;
+  const btn = (k, d, t, s, pri) => `<button class="dec${pri ? ' pri' : ''}" data-do="${d}" data-key="${k}"><kbd>${k}</kbd><b>${t}</b><small>${s}</small></button>`;
+  let body;
+  if (c.done) body = `<p class="why">✔ ${q.판정 === '적정' ? '적정 확인' : toSupplier(x) ? '협력사에 수정 요청' : '인정'}${c.memo ? '<br>사유: ' + h(c.memo) : ''}</p><button data-do="redo">다시 결정</button>`;
+  else if (asking) body = `<label><b>인정하는 사유</b><textarea id="memo" rows="3" placeholder="검토본에 그대로 남습니다">${h(c.memo)}</textarea></label><div class="words">${['원문 대조 완료', '내부 협의 완료', '소액 차이'].map(w => `<button data-word="${w}">${w}</button>`).join('')}</div><p class="err" id="memoErr"></p><div class="bar"><button class="main" data-do="acceptOk">인정하고 다음</button><button data-do="cancel">취소</button></div>`;
+  else {
+    const stop = needPick(x) ? '왼쪽 표에서 품목을 고르면 바로 산정됩니다.' : needPrice(x) ? '왼쪽에서 물가정보 가격을 확인하면 결정할 수 있습니다.' : '';
+    body = stop ? `<p class="why">${stop}</p>` : `<p class="sub">누르기 전에 볼 것</p><ul class="look">${LOOK.map(t => `<li>${t}</li>`).join('')}</ul>`;
+    if (!stop && q.판정 === '적정') body += btn(1, 'ok', '적정 확인', '산정단가와 일치', true);
+    if (!stop && (mustAsk(x) || q.판정 === '차이 있음')) body += btn(1, 'ask', '협력사에 수정 요청', mustAsk(x) ? '고쳐서 다시 받아야 하는 항목' : '보완요청 목록에 들어감', true);
+    if (canAccept(x)) body += btn(2, 'accept', q.판정 === '차이 있음' ? '제출단가 인정' : '확인했고, 인정', '사유를 적어야 함', q.판정 === '확인 필요');
+    body += needPick(x) ? btn(5, 'hold', '보류', '나중에 고름') : btn(3, 'hold', '보류', '나중에 결정');
+  }
+  $('check').innerHTML = `<h2>결정 ${x.todo && !c.done ? `<span class="sub">남은 ${left}건</span>` : ''}</h2>${body}
+  <details><summary>단축키</summary><div class="keys"><kbd>1~5</kbd><span>번호가 적힌 버튼</span><kbd>↑ ↓</kbd><span>항목 이동</span><kbd>Ctrl+Z</kbd><span>되돌리기</span></div></details>`;
+}
+function pickItem(i) { sel = i; route = order(); asking = false; renderList(); renderDetail(true); renderCheck(); }
+function renderDown() {
+  const n = items.length, done = items.filter(x => x.check.done), left = items.map((x, i) => [x, i]).filter(([x]) => !x.check.done), waits = items.filter(x => x.res.wait).length;
+  const ask = done.filter(x => toSupplier(x)).length, auto = done.filter(x => !x.todo).length, mine = done.length - ask - auto, fake = items.filter(x => x.pick.verify?.fake).length, ready = !left.length && !waits;
+  const tile = (t, v, s) => `<div class="tile"><small>${t}</small><b>${v}<em>건</em></b><span>${s}</span></div>`;
+  $('finish').innerHTML = `<h2>${ready ? '✔ ' + n + '건 검토를 마쳤습니다' : '아직 ' + left.length + '건 남았습니다'}</h2>
+  <div class="sum">${tile('자동으로 적정', auto, '산정단가와 일치')}${tile('직접 판단해 통과', mine, '품목 선택·원문 확인·인정')}${tile('협력사 수정 요청', ask, '고쳐서 다시 받을 항목')}</div>
+  ${fake ? `<p class="warnbox">시연용 가상 조회값이 든 품목이 ${fake}건 있습니다. 실제 업무에 쓰지 마세요.</p>` : ''}
+  ${ready ? `<p><b>다음 할 일:</b> 완료본을 회차 폴더에 넣고, Claude Code에 <b>"${ask ? '신규단가 보완요청 만들어 줘' : '상급자 보고 만들어 줘'}"</b>라고 말하세요. 쓰기 전에 원본과 대조해 주세요.</p>` : ''}`;
+  $('saveF').disabled = !ready; $('saveR').disabled = $('saveS').disabled = waits > 0;
+  $('gate').textContent = waits ? '품목을 고르지 않은 ' + waits + '건을 고르거나 보류하면 중간 검토본을 저장할 수 있습니다.' : ready ? '' : '모든 항목을 결정하면 검토완료본을 받을 수 있습니다. 보완요청을 먼저 보내야 하면 중간 검토본을 저장하세요.';
+  const line = ([x, i]) => `<button class="item" data-go="${i}"><b>${h(x.row.품목)}</b> ${h(x.row.규격) || '(규격 빈칸)'} <span class="sub">${x.row.행}행</span> ${tag(x.res)}${x.check.hold ? ' ⏸ 보류' : ''}</button>`;
+  const todo = left.filter(([x]) => x.todo), rest = left.filter(([x]) => !x.todo);
+  $('remain').innerHTML = quick() + (todo.length ? `<h3>판단이 남은 항목 ${todo.length}건</h3>` + todo.map(line).join('') : '') + (rest.length ? `<details><summary>아직 확인하지 않은 적정 ${rest.length}건 보기</summary>${rest.map(line).join('')}</details>` : '');
+}
+
+/* ----- 누르기와 단축키 ----- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
+  if (Date.now() < lockUntil) return;
+  if (b.dataset.row !== undefined && Number(b.dataset.row) !== sel) pickItem(Number(b.dataset.row));
+  DECIDE[b.dataset.do]();
+});
+$('list').onclick = e => { if (e.target.closest('[data-do]')) return; const b = e.target.closest('[data-i]'); if (b) pickItem(Number(b.dataset.i)); };
+$('tools').onclick = e => { const b = e.target.closest('[data-only]'); if (!b) return; filter = b.dataset.only; const o = order(); if (!o.includes(sel) && o.length) sel = o[0]; route = o; render(true); };
+$('check').onclick = e => { const w = e.target.closest('[data-word]'); if (w) { $('memo').value = w.dataset.word; $('memoErr').textContent = ''; $('memo').focus(); } };
+$('remain').onclick = e => { const b = e.target.closest('[data-go]'); if (b) { sel = Number(b.dataset.go); showTab(items[sel].todo ? 'judge' : 'all'); } };
+$('dash').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; tab = 'all'; sel = order()[0] ?? sel; showTab('all'); };
+$('detail').onchange = e => {
+  if (e.target.id !== 'mSrc') return;
+  $('mProofName').textContent = e.target.value === '물가정보' ? '페이지' : '근거';
+  $('mMonthBox').hidden = e.target.value !== '물가정보';
+};
+$('detail').onclick = e => {
+  const b = e.target.closest('[data-pick],[data-act]'); if (!b || Date.now() < lockUntil) return;
+  const x = items[sel], p = b.dataset.pick, a = b.dataset.act;
+  if (p === 'none') return change('물가정보 등으로 넘김', y => { y.pick.skip = 'none'; });
+  if (p !== undefined) { const c = x.res.cands[p], next = pickOf(x, c); return change((c.품목 || c.item.품목 + ' ' + c.item.규격) + ' 선택', y => { y.pick = { ...next }; }); }
+  if (a === 'year') { const v = ymOf($('yearIn').value); if (!v) return void ($('yErr').textContent = '2025-03처럼 적어 주세요.'); $('year').value = v; return setYear(); }
+  if (a === 'verify') {
+    const month = $('vMonth').value.trim(), page = $('vPage').value.trim(), m = $('vM').value.trim(), l = $('vL').value.trim();
+    if (ymOf(month) !== year()) return void ($('vErr').textContent = '계약월 ' + year() + ' 발행분을 확인해 적어 주세요.');
+    if (!page) return void ($('vErr').textContent = '페이지를 적어 주세요.');
+    if ((!m && !l) || [m, l].some(v => v && num(v) == null)) return void ($('vErr').textContent = '확인한 단가를 숫자로 적어 주세요.');
+    return change('물가정보 원문 확인', y => { y.pick.verify = { month, page, m: num(m), l: num(l) }; });
+  }
+  // 시연용: 실제 조회가 아니다. 홀수 행은 협력사 재료비보다 1,000원 낮게 지어낸다
+  if (a === 'fake') return act('가상 조회 (시연용)', items.map((y, i) => y.res.price && !y.pick.verify ? i : -1).filter(i => i >= 0), y => {
+    const g = k => num(y.row.g['물가정보/' + k]), m = g('재료비');
+    y.pick.verify = { month: year(), page: '가상 페이지', m: m != null && y.row.행 % 2 ? Math.max(0, m - 1000) : m, l: g('노무비'), fake: true };
+    y.check = fresh(); rejudge(y);
+  });
+  if (a === 'unverify') return change('물가정보 확인 지움', y => { delete y.pick.verify; });
+  if (a === 'revert') return change('입력 지움', y => { y.row.g = { ...x.row.orig }; delete y.pick.manual; });
+  if (a === 'reset') return change('처음부터 다시', y => { y.row.g = { ...x.row.orig }; y.pick = {}; });
+  if (a === 'apply') {
+    const src = $('mSrc').value, proof = $('mProof').value.trim(), m = $('mM').value.trim(), l = $('mL').value.trim(), month = $('mMonth').value.trim();
+    if (!proof) return void ($('mErr').textContent = $('mProofName').textContent + '를 적어 주세요.');
+    if ((!m && !l) || [m, l].some(v => v && num(v) == null)) return void ($('mErr').textContent = '재료비나 노무비를 숫자로 적어 주세요.');
+    change(src + ' 근거 입력', y => {
+      Object.assign(y.row.g, { [src + '/' + RANKS.find(r => r[0] === src)[2]]: proof, [src + '/재료비']: m, [src + '/노무비']: l });
+      if (src === '물가정보') y.row.g['물가정보/발행월'] = month;
+      y.pick.manual = src;
+    });
+  }
+};
+// 계약월이 바뀌면 물가정보를 쓰는 항목을 다시 판정한다
+let lastYear = '';
+function setYear() {
+  if (ymOf(lastYear) === year()) { lastYear = $('year').value; return; }
+  const now = $('year').value; $('year').value = lastYear;
+  const idx = items.map((x, i) => x.res.price ? i : -1).filter(i => i >= 0);
+  undoLog.push({ label: '계약월 변경', sel, tab, year: lastYear, before: idx.map(i => ({ i, pick: items[i].pick, check: items[i].check, g: items[i].row.g })) });
+  $('year').value = lastYear = now;
+  for (const i of idx) { const x = items[i]; x.pick = { ...x.pick }; delete x.pick.verify; x.check = fresh(); rejudge(x); }
+  persist(); render(); toast(year() ? '계약월 ' + year() + ' 적용' : '계약월을 읽을 수 없습니다. 2025-03처럼 적어 주세요.', true);
+}
+$('year').onchange = setYear;
+document.addEventListener('keydown', e => {
+  if ($('result').hidden || e.isComposing) return;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if (e.key === 'Enter' && typing) {
+    const id = { memo: '[data-do="acceptOk"]', yearIn: '[data-act="year"]', vMonth: '[data-act="verify"]', vPage: '[data-act="verify"]', vM: '[data-act="verify"]', vL: '[data-act="verify"]', mProof: '[data-act="apply"]', mMonth: '[data-act="apply"]', mM: '[data-act="apply"]', mL: '[data-act="apply"]' }[e.target.id];
+    if (id && !e.shiftKey) { e.preventDefault(); document.querySelector(id)?.click(); }
+    return;
+  }
+  if (e.key === 'Escape' && asking) return DECIDE.cancel();
+  if (typing || e.altKey) return;
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); return undo(); }
+  if (e.ctrlKey || e.metaKey || $('pWork').hidden) return;
+  if (/^[1-5]$/.test(e.key) && !e.repeat && !asking) { const b = document.querySelector('#pWork [data-key="' + e.key + '"]'); if (b) { e.preventDefault(); b.click(); } }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const o = order(), to = o[o.indexOf(sel) + (e.key === 'ArrowDown' ? 1 : -1)];
+    e.preventDefault(); if (to != null) pickItem(to);
+  }
+});
+
+/* ----- 담당자 최종 확인 서명. 사람이 직접 적고 그린다. 결정이 바뀌면 서명은 지워진다 ----- */
+const state = () => hash(JSON.stringify([$('year').value, items.map(x => [x.pick, x.check.done, x.check.accept, x.check.memo])]));
+let signKey = '';
+function renderSign() {
+  if (signed && signed.state !== state()) { signed = null; persist(); toast('내용이 바뀌어 최종 확인 서명을 지웠습니다. 다시 서명해 주세요.'); }
+  const left = items.filter(x => !x.check.done).length, k = saveKey + '|' + (signed?.at || '');
+  if (k !== signKey) { signKey = k; ink = false; drawSign(); }
+  if ($('doSign')) { $('doSign').disabled = left > 0; $('signNote').textContent = left ? '남은 ' + left + '건을 모두 결정하면 [서명 확정]을 누를 수 있습니다.' : '모두 결정했습니다. 마우스로 서명하고 확정해 주세요.'; }
+}
+function drawSign() {
+  const title = '<h3>담당자 최종 확인 서명</h3>';
+  if (signed) { $('sign').innerHTML = title + `<img src="${h(signed.img)}" alt="${h(signed.name)} 서명"><div class="row"><span class="ok">✔ ${h(signed.name)}</span><span class="sub">${h(signed.when)}</span><button id="unsign" style="margin-left:auto">서명 취소</button></div>`; return; }
+  $('sign').innerHTML = title + `<canvas id="pad" width="1064" height="380" aria-label="마우스로 서명 그리는 칸"></canvas><div class="row"><input id="signer" maxlength="20" placeholder="담당자 이름"><button id="padClear">지우기</button><button class="main" id="doSign">서명 확정</button></div><p class="sub" id="signNote"></p><p class="err" id="signErr"></p>`;
+  const pad = $('pad'), g = pad.getContext('2d'); g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#111';
+  const at = e => { const b = pad.getBoundingClientRect(); return [(e.clientX - b.left - 2) * pad.width / (b.width - 4), (e.clientY - b.top - 2) * pad.height / (b.height - 4)]; };
+  let down = false;
+  pad.onpointerdown = e => { down = true; pad.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...at(e)); };
+  pad.onpointermove = e => { if (down) { g.lineTo(...at(e)); g.stroke(); ink = true; } };
+  pad.onpointerup = pad.onpointercancel = () => { down = false; };
+}
+$('sign').onclick = e => {
+  if (e.target.id === 'padClear') { $('pad').getContext('2d').clearRect(0, 0, 1064, 380); ink = false; }
+  if (e.target.id === 'unsign') { signed = null; persist(); renderSign(); }
+  if (e.target.id === 'doSign') {
+    const name = $('signer').value.trim();
+    if (!name || !ink) { $('signErr').textContent = !name ? '이름을 적어 주세요.' : '위 칸에 서명을 그려 주세요.'; return; }
+    signed = { name, img: $('pad').toDataURL(), at: Date.now(), when: new Date().toLocaleString('ko-KR'), state: state() };
+    persist(); renderSign();
+  }
+};
+
+/* ----- 공구 탭: 공구마다 리스트와 결정·서명을 따로 저장한다. 다른 공구의 계약단가는 섞이지 않는다 ----- */
+const BUILTIN = JSON.parse(document.getElementById('preload')?.textContent || '[]');
+const GU_KEY = 'gulist';
+let added = stored(GU_KEY) || [];
+const tabs = () => [...BUILTIN, ...added];
+const listKey = v => PRE + v.name + '|' + hash(JSON.stringify(v.sheets));
+function keepAdded() { try { localStorage.setItem(GU_KEY, JSON.stringify(added)); return true; } catch { return false; } }
+function renderCos() {
+  $('cos').hidden = false;
+  $('cos').innerHTML = tabs().map((v, i) => { const k = stored(listKey(v)); return `<span class="gu"><button data-gu="${i}"${listKey(v) === saveKey ? ' aria-current="true"' : ''}>${h(v.gu)}<small>${h(v.co)} · ${k ? '완료 ' + k.done + '/' + k.total + (k.sign ? ' · 서명 ✔' : '') : '시작 전'}</small></button>${i < BUILTIN.length ? '' : `<button class="gu-x" data-rm="${i - BUILTIN.length}" aria-label="${h(v.gu)} 탭 빼기" title="탭 빼기">×</button>`}</span>`; }).join('') +
+    '<label class="addgu">＋ 공구 추가<small>신규단가 엑셀 올리기</small><input type="file" id="addFile" accept=".xlsx"></label>';
+}
+function openGu(i) { const v = tabs()[i], k = listKey(v); openList(v.sheets, v.name, k, stored(k)); }
+// 올린 리스트를 공구 탭으로 더한다. 이름은 리스트의 공종을 쓰고, 여러 공종이 섞였으면 다음 번호를 붙인다
+function addGu(sheets, name) {
+  const l = readList(sheets), v = { name, sheets }, have = tabs().findIndex(t => listKey(t) === listKey(v));
+  if (have >= 0) return openGu(have);
+  const kinds = [...new Set(l.fresh.map(x => txt(x.공종)).filter(Boolean))], next = Math.max(0, ...tabs().map(t => Number(t.gu.match(/(\d+)공구/)?.[1] || 0))) + 1;
+  let gu = kinds.length === 1 ? kinds[0] : '일반배관' + next + '공구';
+  for (let n = 2, first = gu; tabs().some(t => t.gu === gu); n++) gu = first + ' (' + n + ')';
+  added.push({ gu, co: name.replace(/_?신규단가.*$/, '') || name, name, sheets });
+  const kept = keepAdded(); openGu(tabs().length - 1);
+  toast(gu + ' 탭을 더했습니다.' + (kept ? '' : ' 저장 공간이 없어 창을 닫으면 사라집니다.'));
+}
+$('cos').onclick = e => {
+  const b = e.target.closest('[data-gu]'), x = e.target.closest('[data-rm]');
+  if (b && leaveOk()) openGu(Number(b.dataset.gu));
+  if (x) {
+    const v = added[Number(x.dataset.rm)];
+    if (!window.confirm(v.gu + ' 탭을 뺄까요? 이 공구에서 한 결정과 서명도 지워집니다. 올린 엑셀 파일은 그대로 남습니다.')) return;
+    const gone = listKey(v); added.splice(Number(x.dataset.rm), 1); keepAdded(); localStorage.removeItem(gone);
+    if (saveKey !== gone) renderCos(); else if (tabs().length) openGu(0); else { items = []; saveKey = ''; showStart(); renderCos(); }
+  }
+};
+$('cos').onchange = e => { if (e.target.id === 'addFile') load(e.target.files[0]); };
+
+function setTheme(light) { document.documentElement.classList.toggle('light', light); $('theme').textContent = light ? '어둡게' : '밝게'; }
+$('theme').onclick = () => { const light = !document.documentElement.classList.contains('light'); setTheme(light); try { localStorage.setItem('theme', light ? 'light' : 'dark'); } catch { /* 저장 못 해도 동작 */ } };
+try { setTheme(localStorage.getItem('theme') === 'light'); } catch { /* 기본은 검은 화면 */ }
+
+/* ----- 저장 ----- */
+function save(name, s) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(writeXlsx(s)); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+$('saveR').onclick = () => save(base + '_검토본.xlsx', reviewSheets(shown, items, signed));
+$('saveS').onclick = () => save(base + '_보완요청목록.xlsx', requestSheets(items));
+$('saveF').onclick = () => save(base + '_검토완료본.xlsx', reviewSheets(shown, items, signed));
+renderSaved();
+renderCos();
+if (tabs().length) openGu(0);
+</script>
+</body>
+</html>
