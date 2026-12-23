@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일일 투입현황 집계기 (모의)</title>
+<style>
+  :root { --line:#d5dbe2; --ink:#1b222b; --sub:#55606c; --accent:#1a56b0; --soft:#eaf1fb;
+          --warn:#fff3d1; --warnink:#7a4b00; --ok:#e3f4e8; --okink:#17612f; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:64px; }
+  body { margin:0; font:15px/1.55 "Malgun Gothic", system-ui, sans-serif; color:var(--ink); background:#f3f5f8; word-break:keep-all; overflow-wrap:anywhere; }
+  main, .bar { max-width:920px; margin:0 auto; padding:0 16px; }
+  main { padding-bottom:60px; }
+  header { padding:20px 0 12px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; justify-content:space-between; }
+  h1 { font-size:21px; margin:0; }
+  h2 { font-size:17px; margin:0 0 12px; }
+  p { margin:0; }
+  .note { color:var(--sub); font-size:14px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-top:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .gap { margin-top:12px; }
+
+  nav { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); }
+  nav .bar { display:grid; grid-template-columns:repeat(6, 1fr); gap:3px; }
+  nav a { padding:9px 4px; text-decoration:none; color:var(--sub); font-size:12px; line-height:1.35; border-bottom:3px solid transparent; }
+  nav b { display:block; color:var(--ink); font-size:14px; }
+  nav a.ok { border-color:#2f9e57; }
+  nav a.todo { border-color:#e0a100; }
+
+  button { font:inherit; min-height:40px; padding:6px 16px; border:1px solid var(--accent); border-radius:7px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.sub { background:#fff; color:var(--accent); }
+  button.small { min-height:34px; padding:3px 11px; font-size:14px; }
+  button:disabled { background:#e6e9ed; border-color:#e6e9ed; color:#66707b; cursor:default; }
+  select, input[type=date] { font:inherit; min-height:38px; padding:4px 8px; border:1px solid #a9b3be; border-radius:7px; background:#fff; max-width:100%; }
+  :focus-visible { outline:3px solid #7fb0ff; outline-offset:2px; }
+
+  .drop { display:block; border:2px dashed #9db3cf; border-radius:10px; background:var(--soft); padding:20px 14px; text-align:center; cursor:pointer; }
+  .drop b { display:block; font-size:16px; }
+  .drop:focus-within { outline:3px solid #7fb0ff; }
+  body.dragging .drop { background:#d3e4fc; border-color:var(--accent); }
+  .hide { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .samples { border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .file { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); }
+  .file span:nth-child(2) { flex:1; }
+
+  .tag { display:inline-block; padding:2px 9px; border-radius:20px; font-size:13px; white-space:nowrap; background:#e9ecf0; color:var(--sub); }
+  .tag.ok { background:var(--ok); color:var(--okink); }
+  .tag.warn { background:var(--warn); color:var(--warnink); }
+
+  .item { border-top:1px solid var(--line); padding:12px 0; }
+  .item .row b { min-width:58px; }
+  .push { margin-left:auto; }
+  details { margin-top:6px; }
+  summary { cursor:pointer; color:var(--accent); font-size:14px; }
+  pre { font:inherit; font-size:14px; white-space:pre-wrap; background:#f3f5f8; border-radius:7px; padding:10px; margin:6px 0 0; }
+
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(105px, 1fr)); gap:8px; margin-bottom:14px; }
+  .kpi { border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:13px; color:var(--sub); }
+  .kpi b { display:block; font-size:21px; color:var(--ink); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:8px 6px; text-align:left; border-top:1px solid var(--line); }
+  thead th { border-top:0; font-size:13px; color:var(--sub); font-weight:normal; }
+  .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  tr.short td, tr.why td { background:var(--warn); }
+  tr.why td { border-top:0; padding-top:0; font-size:14px; }
+  tr.total td { font-weight:bold; border-top:2px solid var(--ink); }
+
+  .chart { --series:#257de0; border:1px solid var(--line); border-radius:8px; padding:12px; margin:12px 0; }
+  .chart svg { display:block; width:100%; touch-action:pan-y; }
+  .chart text { font-size:12px; fill:var(--sub); }
+  .chart .key { display:inline-block; vertical-align:middle; margin-right:6px; background:var(--series); width:10px; height:12px; border-radius:3px 3px 0 0; }
+  .chart .key.plan { background:var(--ink); width:16px; height:2px; border-radius:0; }
+  .chart .read { min-height:26px; margin:8px 0; }
+  .month { overflow:auto; max-height:70vh; border:1px solid var(--line); border-radius:8px; margin-top:12px; }
+  .month table { border-collapse:separate; border-spacing:0; font-size:14px; }
+  .month th, .month td { padding:6px 9px; white-space:nowrap; text-align:right; background:#fff; border-top:1px solid var(--line); }
+  .month thead th { position:sticky; top:0; z-index:2; border-top:0; background:#eef1f5; }
+  .month tr > :first-child { position:sticky; left:0; z-index:1; text-align:left; border-right:1px solid var(--line); }
+  .month thead tr > :first-child { z-index:3; }
+  .month td b { display:block; }
+  .month td small { color:var(--sub); }
+  .month td.low { background:var(--warn); }
+  .month td.wait, .month td.wait small { color:#66707b; }
+  .month tr.now > * { border-top:2px solid var(--accent); border-bottom:2px solid var(--accent); }
+  .month tr.sum > * { background:var(--soft); font-weight:bold; }
+  .month button { min-height:30px; padding:1px 8px; border-color:transparent; background:transparent; color:var(--accent); white-space:nowrap; }
+  textarea { width:100%; min-height:170px; font:inherit; padding:12px; border:1px solid #a9b3be; border-radius:8px; }
+  label.check { display:flex; gap:9px; align-items:flex-start; padding:7px 0; cursor:pointer; }
+  label.check input { width:19px; height:19px; margin:2px 0 0; flex:none; }
+  .alert { margin-top:12px; padding:10px 14px; border-radius:8px; background:#fdecea; color:var(--bad); }
+  .alert:empty, .status:empty { display:none; }
+  .status { margin-top:10px; padding:9px 13px; border-radius:8px; background:var(--ok); color:var(--okink); }
+  .shell { padding-bottom:96px; }
+  h2:focus { outline:none; }
+  .head { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .head h2 { margin:0; flex:none; }
+  .head .sum { flex:1; min-width:0; }
+  .head .toggle { margin-left:auto; flex:none; }
+  .closed > :not(.head) { display:none; }
+  .closed .head { margin:0; }
+  .dates { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 18px; }
+  .dates > button { padding:6px 13px; }
+  #dateMore:empty { display:none; }
+  fieldset { border:1px solid var(--line); border-radius:8px; margin:8px 0; padding:6px 12px 12px; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
+  legend { font-weight:bold; padding:0 4px; }
+  fieldset label { font-size:13px; color:var(--sub); }
+  input[type=text] { display:block; width:100%; font:inherit; font-size:15px; color:var(--ink); min-height:38px; padding:4px 9px; border:1px solid #a9b3be; border-radius:7px; }
+  input::placeholder { color:#66707b; }
+  .bad { color:var(--bad); }
+  .bad:empty { display:none; }
+  #nextBar { position:fixed; left:0; right:0; bottom:0; z-index:6; background:#fff; border-top:1px solid var(--line); box-shadow:0 -4px 16px #0001; }
+  #nextBar .inner { max-width:1140px; margin:0 auto; padding:10px 16px; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; }
+  #nextBar p { flex:1 1 190px; line-height:1.35; }
+  #nextBar small { display:block; color:var(--sub); }
+  #toast { position:fixed; left:50%; bottom:110px; z-index:7; transform:translate(-50%, 10px); width:max-content; max-width:min(520px, 92vw); padding:10px 18px; border-radius:9px; background:#1b222b; color:#fff; opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; }
+  #toast.on { opacity:1; transform:translate(-50%, 0); }
+  @media (min-width:1080px) {
+    .shell { display:grid; grid-template-columns:190px minmax(0, 920px); justify-content:center; gap:14px; }
+    nav { top:16px; align-self:start; margin-top:92px; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+    nav .bar { display:block; padding:0; }
+    nav a { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 14px; font-size:13px; border-bottom:0; border-left:4px solid transparent; }
+    nav a:hover { background:var(--soft); }
+    html { scroll-padding-top:16px; }
+    main { width:100%; }
+  }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } #toast { transition:none; } }
+  dialog { border:0; border-radius:12px; padding:22px; max-width:min(420px, 92vw); box-shadow:0 10px 40px #0004; }
+  dialog::backdrop { background:#0006; }
+  dialog p { white-space:pre-line; margin-bottom:18px; }
+  dialog .row { justify-content:flex-end; }
+</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="진행 단계"><div class="bar" id="nav"></div></nav>
+<main>
+  <header>
+    <div>
+      <h1>일일 투입현황 집계기 <span id="demoMark" class="tag warn" hidden>가상 예시</span></h1>
+      <p class="note">모의 화면입니다. 메일은 실제로 나가지 않고, 파일은 이 PC 밖으로 나가지 않습니다.</p>
+      <p class="note" id="memo" hidden>넣은 내용은 이 브라우저가 기억합니다. 함께 쓰는 PC라면 끝난 뒤 ‘처음부터’로 지우세요.</p>
+    </div>
+    <div class="row">
+      <button class="sub small" id="demo">가상 데이터 넣기</button>
+      <button class="sub small" id="reset">처음부터</button>
+    </div>
+  </header>
+  <p id="error" class="alert" role="alert"></p>
+
+  <section class="dates" aria-label="집계할 날짜">
+    <button class="sub" id="prev" aria-label="이전 계획 날짜">◀</button>
+    <input type="date" id="date" aria-label="집계할 날짜">
+    <button class="sub" id="next" aria-label="다음 계획 날짜">▶</button>
+    <span id="dateNote" class="note"></span>
+    <span id="dateMore" class="row note"></span>
+  </section>
+
+  <section id="s1">
+    <div class="head"><h2 tabindex="-1">1. 파일 넣기</h2><span class="sum note"></span><button class="sub small toggle"></button></div>
+    <label class="drop">
+      <b>엑셀 파일이나 폴더를 끌어다 놓거나, 눌러서 고르세요</b>
+      <span class="note">월간 계획, 업체 회신, 전에 저장한 집계 파일을 한꺼번에 넣어도 알아서 구분합니다.</span>
+      <input class="hide" type="file" id="files" accept=".xlsx" multiple>
+    </label>
+    <div class="samples gap">
+      <p><b>파일이 없어도 해볼 수 있습니다</b> <span class="note">지어낸 12월 자료가 이 화면에 들어 있습니다.</span></p>
+      <div class="row gap">
+        <button class="sub" data-demo="full">집계 결과 바로 보기</button>
+        <button class="sub" data-demo="issue">문제 있는 회신 처리해 보기</button>
+        <button class="sub" data-demo="flow">메일 요청부터 따라 하기</button>
+      </div>
+    </div>
+    <div id="fileList" class="gap"></div>
+  </section>
+
+  <section id="s2">
+    <div class="head"><h2 tabindex="-1">2. 업체 요청과 회신</h2><span class="sum note"></span><button class="sub small toggle"></button></div>
+    <div id="mails"></div>
+  </section>
+
+  <section id="s3">
+    <h2 tabindex="-1">3. 확인 필요</h2>
+    <div id="checks" aria-live="polite"></div>
+  </section>
+
+  <section id="s4">
+    <h2 tabindex="-1">4. 집계 결과</h2>
+    <div id="table"></div>
+  </section>
+
+  <section id="s5">
+    <h2 tabindex="-1">5. 월간 계획 대비 투입율</h2>
+    <div id="month"></div>
+  </section>
+
+  <section id="s6">
+    <h2 tabindex="-1">6. 보고와 저장</h2>
+    <div id="reportWait" class="note">회신을 넣으면 보고 초안이 나옵니다.</div>
+    <div id="report" hidden>
+      <label for="draft" class="note">보고 초안 (문장은 고칠 수 있습니다. 고치면 아래 확인을 다시 합니다.)</label>
+      <textarea id="draft"></textarea>
+      <p class="gap"><b>보내기 전에 직접 확인하세요</b></p>
+      <label class="check"><input type="checkbox" class="gate"> 집계 숫자가 회신 원본과 같다</label>
+      <label class="check"><input type="checkbox" class="gate"> 인원이 현장 실제와 맞고, 계획 변경분이 반영됐다</label>
+      <label class="check"><input type="checkbox" class="gate"> 사유가 타당하고 대책이 실행 가능하다</label>
+      <div class="row gap"><button id="copy" disabled>보고 문장 복사</button><span id="copyHint" class="note"></span></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <p><b>집계 엑셀</b></p>
+      <p id="bookInfo" class="note"></p>
+      <div class="row gap">
+        <button id="save">집계 엑셀 저장</button>
+        <button class="sub" id="openBook">기존 파일에 이어 쌓기</button>
+        <input type="file" id="bookFile" accept=".xlsx" hidden>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+
+<div id="nextBar" role="region" aria-label="다음 할 일">
+  <div class="inner"><p><small>다음 할 일</small><b id="nextText"></b></p><div class="row" id="nextActions"></div></div>
+</div>
+<div id="toast" role="status"></div>
+
+<dialog id="ask">
+  <p id="askText"></p>
+  <div class="row"><button class="sub" id="askNo">취소</button><button id="askYes">확인</button></div>
+</dialog>
+
+<script id="core">
+// 규칙 영역: .claude/skills/manpower-tally/scripts/tally.py 와 같은 규칙
+const REPLY_COLS = ["날짜","업체기호","공종","투입인원","작업위치","사유","대책"];
+const text = v => v == null ? "" : String(v).trim();
+const count = v => {
+  if (typeof v === "number") return Number.isInteger(v) && v >= 0 ? v : null;
+  return /^\d+$/.test(text(v)) ? Number(text(v)) : null;
+};
+const day = v => typeof v === "number"
+  ? new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10)
+  : text(v);
+const join = list => [...new Set(list.map(text).filter(Boolean))].join(" / ");
+const pct = (a, b) => (a / b * 100).toFixed(1) + "%";
+
+// ---------- xlsx 읽기 ----------
+async function unzip(buffer) {
+  const b = new Uint8Array(buffer), v = new DataView(buffer), files = {};
+  let end = b.length - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("xlsx 파일이 아닙니다");
+  let at = v.getUint32(end + 16, true);
+  for (let i = 0; i < v.getUint16(end + 10, true); i++) {
+    const method = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true);
+    const nameLen = v.getUint16(at + 28, true), local = v.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(b.subarray(at + 46, at + 46 + nameLen));
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const data = b.subarray(start, start + size);
+    files[name] = method === 0 ? data
+      : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    at += 46 + nameLen + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+  }
+  return files;
+}
+const unescapeXml = s => s.replace(/&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, (_, e) =>
+  e[0] === "#" ? String.fromCodePoint(parseInt(e.slice(e[1] === "x" ? 2 : 1), e[1] === "x" ? 16 : 10))
+    : { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }[e]);
+const attr = (s, name) => (s.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`)) || [])[1];
+const runs = s => unescapeXml([...s.replace(/<rPh[\s\S]*?<\/rPh>/g, "").matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m => m[1]).join(""));
+
+async function readXlsx(buffer) {
+  const files = await unzip(buffer);
+  const xml = n => files[n] ? new TextDecoder().decode(files[n]).replace(/<(\/?)\w+:/g, "<$1") : "";
+  const shared = [...xml("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => runs(m[1]));
+  const rels = {};
+  for (const m of xml("xl/_rels/workbook.xml.rels").matchAll(/<Relationship\s([^>]*?)\/?>/g)) {
+    const target = attr(m[1], "Target");
+    rels[attr(m[1], "Id")] = target.startsWith("/") ? target.slice(1) : "xl/" + target;
+  }
+  return [...xml("xl/workbook.xml").matchAll(/<sheet\s([^>]*?)\/?>/g)].map(m => {
+    const rows = [];
+    for (const r of xml(rels[attr(m[1], "r:id")]).matchAll(/<row(?:\s[^>]*)?(?<!\/)>([\s\S]*?)<\/row>/g)) {
+      const row = [];
+      for (const c of r[1].matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const ref = attr(c[1], "r"); // 주소가 없으면 앞 칸의 다음 칸
+        const col = ref ? [...ref.replace(/\d/g, "")].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : row.length;
+        const type = attr(c[1], "t"), body = c[2] || "";
+        const raw = (body.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+        row[col] = type === "s" ? shared[+raw] : type === "inlineStr" ? runs(body)
+          : raw === undefined ? null : type && type !== "n" ? unescapeXml(raw) : Number(raw);
+      }
+      rows.push(row);
+    }
+    return { name: unescapeXml(attr(m[1], "name")), rows };
+  });
+}
+function records(rows, cols) {
+  const head = Array.from(rows[0] || [], text);
+  const missing = cols.filter(c => !head.includes(c));
+  if (missing.length) throw new Error("없는 열: " + missing.join(", "));
+  return rows.slice(1).filter(r => r.some(v => text(v)))
+    .map(r => Object.fromEntries(cols.map(c => [c, r[head.indexOf(c)] ?? null])));
+}
+
+// ---------- 집계 ----------
+function planFor(planRows, date) {
+  const plan = new Map();
+  for (const r of planRows) {
+    if (day(r["날짜"]) !== date) continue;
+    const n = count(r["계획인원"]);
+    if (n === null) throw new Error("계획인원이 숫자가 아닙니다: " + text(r["공종"]));
+    const key = JSON.stringify([text(r["업체기호"]), text(r["공종"])]);
+    plan.set(key, (plan.get(key) || 0) + n);
+  }
+  return plan;
+}
+
+// replies: [{name, received, rows} 또는 {name, error}]
+function tally(planRows, replies, date, alias = {}, choose = {}) {
+  const plan = planFor(planRows, date);
+  if (!plan.size) throw new Error(date + " 계획이 없습니다");
+  const codes = [...new Set([...plan.keys()].map(k => JSON.parse(k)[0]))];
+  const checks = [], raw = [], files = new Map();
+  const check = (code, kind, detail, extra = {}) => checks.push({ code, kind, detail, ...extra });
+
+  for (const f of [...replies].sort((a, b) => a.name < b.name ? -1 : 1)) {
+    if (f.error) { check("?", "양식 오류", `${f.name}: ${f.error}`); continue; }
+    for (const r of f.rows) {
+      const code = text(r["업체기호"]);
+      if (day(r["날짜"]) !== date) { check(code, "날짜 다름", `${f.name}: ${day(r["날짜"]) || "날짜 없음"} ${text(r["공종"])}`); continue; }
+      raw.push([f.received, date, ...REPLY_COLS.slice(1).map(c => r[c]), f.name]);
+      if (!codes.includes(code)) { check(code, "모르는 업체기호", f.name); continue; }
+      if (!files.has(code)) files.set(code, new Map());
+      if (!files.get(code).has(f.name)) files.get(code).set(f.name, []);
+      files.get(code).get(f.name).push(r);
+    }
+  }
+
+  const accepted = new Map(), held = new Set();
+  for (const code of codes) {
+    const sent = files.get(code);
+    if (!sent) { check(code, "미회신", "회신 없음"); continue; }
+    const names = [...sent.keys()];
+    let picked = names[0];
+    if (names.length > 1) {
+      const contents = new Set([...sent.values()].map(v =>
+        JSON.stringify(v.map(r => JSON.stringify(REPLY_COLS.slice(1).map(c => text(r[c])))).sort())));
+      if (sent.has(choose[code])) {
+        picked = choose[code];
+        check(code, "중복·정정 확인", `${names.join(", ")} 중 ${picked} 사용(승인)`);
+      } else if (contents.size === 1) {
+        check(code, "중복·정정 확인", `${names.join(", ")} 내용 같음, 한 번만 반영`);
+      } else {
+        held.add(code);
+        check(code, "중복·정정 확인", `${names.join(", ")} 내용 다름, 합산 보류`, { options: names });
+        continue;
+      }
+    }
+    for (const r of sent.get(picked)) {
+      let trade = text(r["공종"]);
+      trade = alias[`${code}:${trade}`] || trade;
+      const key = JSON.stringify([code, trade]);
+      if (!plan.has(key)) {
+        check(code, "모르는 공종명", `${trade || "(빈칸)"} ${text(r["투입인원"])}명, 합산 안 함`,
+          { unknown: trade, trades: [...plan.keys()].map(k => JSON.parse(k)).filter(k => k[0] === code).map(k => k[1]) });
+        continue;
+      }
+      if (!accepted.has(key)) accepted.set(key, []);
+      accepted.get(key).push(r);
+    }
+  }
+
+  const table = [];
+  for (const [key, planned] of plan) {
+    const [code, trade] = JSON.parse(key);
+    const got = accepted.get(key) || [];
+    const numbers = got.map(r => count(r["투입인원"]));
+    const reason = join(got.map(r => r["사유"])), action = join(got.map(r => r["대책"]));
+    if (!got.length || numbers.includes(null)) {
+      const status = files.has(code) ? "미확인" : "미회신";
+      if (status === "미확인" && !held.has(code)) check(code, "미확인", `${trade} 투입인원 없음`, { trade });
+      table.push({ code, trade, planned, actual: status, rate: status, short: status, reason, action });
+      continue;
+    }
+    const actual = numbers.reduce((a, b) => a + b, 0), short = Math.max(planned - actual, 0);
+    if (short && !(reason && action)) check(code, "사유 누락", `${trade} ${short}명 부족`, { trade });
+    table.push({ code, trade, planned, actual, rate: planned ? pct(actual, planned) : "미확인", short, reason, action });
+  }
+
+  const done = table.filter(r => typeof r.actual === "number");
+  const sum = (list, k) => list.reduce((n, r) => n + r[k], 0);
+  const complete = done.length === table.length;
+  const total = { planned: sum(table, "planned"), actual: sum(done, "actual"), short: sum(done, "short") };
+  total.rate = complete && total.planned ? pct(total.actual, total.planned) : "미확인";
+  total.note = complete ? "" : "미확인 있음";
+
+  const [, m, d] = date.split("-").map(Number);
+  const lines = [complete
+    ? `[${m}/${d} 투입현황] 계획 ${total.planned}명 / 실투입 ${total.actual}명 (${total.rate})`
+    : `[${m}/${d} 투입현황] 미확인 있음: 계획 ${total.planned}명 / 확인된 투입 ${total.actual}명`];
+  for (const r of table) {
+    if (typeof r.actual !== "number") lines.push(`- ${r.trade}(${r.code}) 계획 ${r.planned}명: ${r.actual}`);
+    else if (r.short) lines.push(`- ${r.trade}(${r.code}) ${r.actual}/${r.planned} (${r.rate}): ${r.reason || "사유 미확인"} → ${r.action || "대책 미확인"}`);
+  }
+  if (complete && lines.length - 1 < table.length) lines.push("- 그 외 공종은 계획 이상 투입");
+  if (checks.length) lines.push(`※ 확인필요 ${checks.length}건 (보고 전 확인)`);
+  return { raw, table, checks, total, lines };
+}
+
+// ---------- xlsx 쓰기 (압축 없는 zip) ----------
+function crc32(bytes) {
+  let c = ~0;
+  for (const x of bytes) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+  return ~c >>> 0;
+}
+function zip(entries) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const le = (...pairs) => new Uint8Array(pairs.flatMap(([v, n]) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255)));
+  let offset = 0;
+  for (const [name, content] of entries) {
+    const n = enc.encode(name), data = enc.encode(content);
+    const common = [[20, 2], [0x800, 2], [0, 2], [0, 2], [0x21, 2], [crc32(data), 4], [data.length, 4], [data.length, 4], [n.length, 2], [0, 2]];
+    const local = le([0x04034b50, 4], ...common);
+    central.push(le([0x02014b50, 4], [20, 2], ...common, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]), n);
+    parts.push(local, n, data);
+    offset += local.length + n.length + data.length;
+  }
+  const size = central.reduce((s, p) => s + p.length, 0);
+  const end = le([0x06054b50, 4], [0, 4], [entries.length, 2], [entries.length, 2], [size, 4], [offset, 4], [0, 2]);
+  return new Blob([...parts, ...central, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function writeXlsx(sheets) {
+  const esc = s => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const colName = n => (n > 25 ? colName(Math.floor(n / 26) - 1) : "") + String.fromCharCode(65 + n % 26);
+  // 서식: 1 = 굵게, 2 = 100% 미만 강조, 3 = 둘 다
+  const style = (name, rows, y, v) => (y === 0 || name === "월간현황" && y >= rows.length - 2 ? 1 : 0)
+    + (name === "월간현황" && y && /^[\d.]+%$/.test(v) && parseFloat(v) < 100 ? 2 : 0);
+  const cell = (v, ref, st) => typeof v === "number" ? `<c r="${ref}" s="${st}"><v>${v}</v></c>`
+    : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${esc(v ?? "")}</t></is></c>`;
+  const type = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+  return zip([
+    ["[Content_Types].xml", `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${type}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${type}.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${type}.worksheet+xml"/>`).join("")}</Types>`],
+    ["_rels/.rels", `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `${head}<workbook ${ns} xmlns:r="${rel}"><sheets>${sheets.map(([name], i) => `<sheet name="${esc(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rIdStyle" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", `${head}<styleSheet ${ns}><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF3D1"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">${[[0, 0], [1, 0], [0, 2], [1, 2]].map(([f, b]) => `<xf numFmtId="0" fontId="${f}" fillId="${b}" borderId="0" xfId="0" applyFont="1" applyFill="1"/>`).join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ...sheets.map(([name, rows], i) => [`xl/worksheets/sheet${i + 1}.xml`,
+      `${head}<worksheet ${ns}><sheetViews><sheetView workbookViewId="0">${name === "월간현황" ? '<pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/>' : '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'}</sheetView></sheetViews><sheetFormatPr defaultColWidth="16" defaultRowHeight="15"/><sheetData>${rows.map((r, y) => `<row r="${y + 1}">${r.map((v, x) => cell(v, colName(x) + (y + 1), style(name, rows, y, v))).join("")}</row>`).join("")}</sheetData></worksheet>`]),
+  ]);
+}
+function resultSheets(date, result) {
+  const { raw, table, checks, total, lines } = result;
+  return [
+    ["원본누적", [["수신시각", ...REPLY_COLS, "첨부파일"], ...raw]],
+    ["집계표", [["날짜","업체기호","공종","계획","투입","투입율","부족","사유","대책"],
+      ...table.map(r => [date, r.code, r.trade, r.planned, r.actual, r.rate, r.short, r.reason, r.action]),
+      [date, "", "합계", total.planned, total.actual, total.rate, total.short, total.note, ""]]],
+    ["확인필요", [["날짜","업체기호","문제","내용","처리여부"], ...checks.map(c => [date, c.code, c.kind, c.detail, ""])]],
+    ["보고초안", [["날짜","문장"], ...lines.map(l => [date, l])]],
+  ];
+}
+
+// 기존 집계 파일에 이어 쌓기: 다른 날짜의 행은 남기고 해당 날짜만 새로 쓴다 (tally.py의 save와 같은 규칙)
+function mergeSheets(book, sheets, date) {
+  if (!book) return sheets;
+  const names = [...sheets.map(s => s[0]), "월간현황"];
+  const extra = book.filter(s => !names.includes(s.name)).map(s => s.name);
+  if (extra.length) throw new Error(`집계 파일에 다른 시트(${extra.join(", ")})가 있어 덮어쓰지 않습니다`);
+  return sheets.map(([name, rows]) => {
+    const old = book.find(s => s.name === name);
+    const head = rows[0];
+    if (!old || head.some((h, i) => text(old.rows[0]?.[i]) !== h) || old.rows[0].length !== head.length)
+      throw new Error(`집계 파일이 아니거나 '${name}' 시트의 열이 다릅니다`);
+    const col = head.indexOf("날짜");
+    const kept = old.rows.slice(1)
+      .filter(r => r.some(v => text(v)) && day(r[col]) !== date)
+      .map(r => head.map((_, i) => i === col ? day(r[i]) : r[i] ?? ""));
+    return [name, [head, ...[...kept, ...rows.slice(1)].sort((a, b) => day(a[col]) < day(b[col]) ? -1 : day(a[col]) > day(b[col]) ? 1 : 0)]];
+  });
+}
+
+// 그 달의 계획에 집계표의 실제 투입을 붙인다 (tally.py의 month_rows와 같은 규칙)
+function monthRows(planRows, tallied, date) {
+  const month = date.slice(0, 7), cells = new Map();
+  const at = (code, trade) => {
+    const k = JSON.stringify([code, trade]);
+    if (!cells.has(k)) cells.set(k, new Map());
+    return cells.get(k);
+  };
+  for (const r of planRows) {
+    const d = day(r["날짜"]), n = count(r["계획인원"]);
+    if (d.slice(0, 7) !== month) continue;
+    if (n === null) throw new Error(`계획인원이 숫자가 아닙니다: ${d} ${text(r["공종"])}`);
+    const c = at(text(r["업체기호"]), text(r["공종"]));
+    c.set(d, [(c.get(d)?.[0] || 0) + n, null]);
+  }
+  for (const r of tallied) {
+    const d = day(r[0]), code = text(r[1]), trade = text(r[2]);
+    if (d.slice(0, 7) === month && !(trade === "합계" && !code)) at(code, trade).set(d, [r[3], r[4]]);
+  }
+  const add = (items, i) => items.reduce((n, v) => n + v[i], 0);
+  const triple = items => { // [계획, 투입, 투입율]. 확인되지 않은 값이 섞이면 투입율은 미확인
+    if (!items.length) return ["", "", ""];
+    const planned = add(items, 0), sent = items.filter(v => v[1] !== null);
+    if (!sent.length) return [planned, "", ""];
+    const known = sent.filter(v => typeof v[1] === "number");
+    if (known.length < items.length) return [planned, known.length ? add(known, 1) : sent[0][1], "미확인"];
+    return [planned, add(known, 1), planned ? pct(add(known, 1), planned) : ""];
+  };
+  const list = [...cells.values()], keys = [...cells.keys()].map(k => JSON.parse(k));
+  const days = [...new Set(list.flatMap(c => [...c.keys()]))].sort();
+  const known = list.map(c => [...c.values()].filter(v => typeof v[1] === "number"));
+  return [
+    ["날짜", "요일", ...["전체", ...keys.map(([c, t]) => `${t}(${c})`)].flatMap(n => [`${n} 계획`, `${n} 투입`, `${n} 투입율`])],
+    ...days.map(d => [d, "일월화수목금토"[new Date(d + "T00:00Z").getUTCDay()],
+      ...triple(list.filter(c => c.has(d)).map(c => c.get(d))), ...list.flatMap(c => triple(c.has(d) ? [c.get(d)] : []))]),
+    ["누계", "집계분", ...triple(known.flat()), ...known.flatMap(triple)],
+    ["월 계획", "전체", add(list.flatMap(c => [...c.values()]), 0), "", "", ...list.flatMap(c => [add([...c.values()], 0), "", ""])],
+  ];
+}
+const talliedRows = book => book?.find(s => s.name === "집계표")?.rows.slice(1) || [];
+// 저장할 전체 시트: 월간현황을 맨 앞에 두고 매번 다시 만든다
+function bookSheets(book, planRows, date, result) {
+  const sheets = mergeSheets(book, resultSheets(date, result), date);
+  return [["월간현황", monthRows(planRows, sheets.find(s => s[0] === "집계표")[1].slice(1), date)], ...sheets];
+}
+const datesIn = book => [...new Set((book?.find(s => s.name === "집계표")?.rows.slice(1) || []).map(r => day(r[0])).filter(Boolean))].sort();
+</script>
+
+<script id="ui">
+const $ = id => document.getElementById(id);
+const gates = [...document.querySelectorAll(".gate")];
+// 가상 예시: 주별 계획과, 계획과 다르게 투입한 날 [공종 번호, 투입, 사유, 대책]
+const DEMO = {"trades": [["A", "형틀목공", "101동"], ["A", "비계공", "외부"], ["B", "철근공", "102동"], ["B", "보통인부", "자재 정리"], ["C", "콘크리트공", "지하주차장"]], "weeks": {"1,2,3,4,5": [16, 4, 12, 4, 6], "7,8,9,10,11,12": [18, 6, 14, 4, 8], "14,15,16,17,18,19": [20, 6, 15, 4, 10], "21,22,23,24,26": [20, 6, 15, 4, 10], "28,29,30,31": [18, 4, 12, 4, 8]}, "diff": {"2026-12-02": [[0, 14, "형틀목공 2명 결근", "12/3 대체 인원 2명 투입"]], "2026-12-04": [[2, 10, "철근 자재 반입 지연", "12/5 오전 반입 후 정상 투입"]], "2026-12-08": [[4, 5, "우천으로 타설 일부 연기", "12/9 잔여 물량 타설"]], "2026-12-09": [[4, 10, null, null]], "2026-12-11": [[0, 15, "2명 타 현장 지원, 1명 결근", "12/12부터 정상 복귀"]], "2026-12-12": [[3, 5, null, null]], "2026-12-15": [[1, 4, "강풍으로 외부 비계 작업 축소", "12/16 잔여 구간 작업"]], "2026-12-17": [[2, 12, "선행 거푸집 작업 지연", "12/18 1명 추가 투입"]], "2026-12-18": [[2, 16, null, null]], "2026-12-21": [[0, 17, "형틀목공 3명 타 현장 지원", "12/24까지 순차 복귀"]], "2026-12-22": [[4, 8, "레미콘 공급 지연", "12/23 오전 우선 배차"]], "2026-12-23": [[0, 16, "형틀목공 4명 타 현장 지원", "12/24 4명 추가 투입"], [3, 5, null, null], [4, 7, "한파로 타설 물량 축소", "기온 회복 후 12/26 타설, 3명 증원"]]}};
+const fresh = () => ({ plan: null, planName: "", replies: [], alias: {}, choose: {}, manual: {}, sent: new Set(),
+  book: null, bookName: "", handle: null, restored: false, saved: {}, drafts: {}, copied: {}, trade: 0,
+  datePicked: false, demo: false, demoReplies: {}, open: {}, results: new Map(), result: null });
+let state = fresh();
+
+function el(tag, content, attrs = {}) {
+  const node = Object.assign(document.createElement(tag), attrs);
+  if (content != null) node.append(...[].concat(content));
+  return node;
+}
+const note = s => el("p", s, { className: "note" });
+const tag = (s, kind = "") => el("span", s, { className: "tag " + kind });
+const button = (label, onclick, className = "", disabled = false) => el("button", label, { onclick, className, disabled });
+const fail = message => { $("error").textContent = message; if (message) $("error").scrollIntoView({ block: "center" }); };
+const short = d => d.slice(5).replace("-", "/");
+const uniq = list => [...new Set(list)];
+
+let toastTimer;
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("on"), 4000);
+}
+
+function ask(message, yes) {
+  const box = $("ask");
+  $("askText").textContent = message;
+  $("askYes").textContent = yes;
+  box.returnValue = "";
+  box.showModal();
+  return new Promise(resolve => box.addEventListener("close", () => resolve(box.returnValue === "yes"), { once: true }));
+}
+$("askYes").onclick = () => $("ask").close("yes");
+$("askNo").onclick = () => $("ask").close("");
+
+async function copyText(value) {
+  try { await navigator.clipboard.writeText(value); return true; }
+  catch {
+    const area = el("textarea", null, { value });
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  }
+}
+
+// ---------- 기억하기: 이 PC의 브라우저 안에만 둔다 ----------
+const KEEP = ["plan", "planName", "replies", "alias", "choose", "manual", "sent", "book", "bookName", "handle", "saved", "drafts", "copied", "trade"];
+const memory = (mode, work) => new Promise((resolve, reject) => {
+  const open = indexedDB.open("투입현황_집계기", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("work");
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const db = open.result;
+    try {
+      const tx = db.transaction("work", mode), request = work(tx.objectStore("work"));
+      tx.oncomplete = () => { db.close(); resolve(request.result); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    } catch (e) { db.close(); reject(e); }
+  };
+});
+let rememberTimer;
+function remember() {
+  clearTimeout(rememberTimer);
+  if (state.demo) return; // 예시가 실제 작업을 덮지 않게 한다
+  rememberTimer = setTimeout(() => {
+    if (state.demo || !state.plan && !state.book && !state.replies.length) return;
+    const record = { ...Object.fromEntries(KEEP.map(k => [k, state[k]])), on: today() };
+    memory("readwrite", s => s.put(record, "last")).then(() => $("memo").hidden = false, () => {});
+  }, 300);
+}
+async function recall() {
+  let record;
+  try { record = await memory("readonly", s => s.get("last")); } catch { return false; }
+  if (!record || state.plan || state.replies.length || state.demo) return false;
+  const { on, ...kept } = record;
+  state = { ...fresh(), ...kept, restored: true };
+  if (on !== today()) { // 날이 바뀌면 이미 저장한 회신은 치우고 새 날짜로 시작한다
+    const old = d => state.saved[d] && datesIn(state.book).includes(d);
+    state.replies = state.replies.map(f => f.error ? f : { ...f, rows: f.rows.filter(r => !old(day(r["날짜"]))) }).filter(f => !f.error && f.rows.length);
+  }
+  return true;
+}
+
+// ---------- 날짜 ----------
+const planDates = () => uniq((state.plan || []).map(r => day(r["날짜"])).filter(Boolean)).sort();
+const localTime = t => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString();
+const today = () => localTime(Date.now()).slice(0, 10);
+const rowDates = files => uniq(files.flatMap(f => (f.rows || []).map(r => day(r["날짜"]))));
+const talliedDates = () => uniq([...datesIn(state.book), ...state.results.keys()]).sort();
+
+// 직접 고른 날짜가 없으면: 회신이 있는 가장 최근 날짜 → 오늘 → 계획의 첫 날짜
+function pickDate() {
+  if (state.datePicked) return;
+  const plan = planDates(), replied = rowDates(state.replies).filter(d => plan.includes(d)).sort();
+  $("date").value = replied.at(-1) || (plan.includes(today()) || !plan.length ? today() : plan[0]);
+}
+function go(date) {
+  state.datePicked = true;
+  $("date").value = date;
+  state.open = {};
+  render();
+}
+function renderDate() {
+  const date = $("date").value, dates = planDates();
+  const before = dates.filter(d => d < date).at(-1), after = dates.find(d => d > date);
+  for (const [id, target] of [["prev", before], ["next", after]]) {
+    $(id).disabled = !target;
+    $(id).onclick = () => go(target);
+    $(id).title = target ? short(target) : "";
+  }
+  const status = !dates.length ? "" : !dates.includes(date) ? `계획이 없는 날입니다 (계획: ${short(dates[0])} ~ ${short(dates.at(-1))})`
+    : state.results.has(date) ? (isPending(date) ? "집계함 · 저장 전" : "집계함 · 저장됨")
+    : datesIn(state.book).includes(date) ? "이미 집계한 날짜 (실적은 5번)" : "집계 전";
+  $("dateNote").textContent = status;
+  const waiting = pending().filter(d => d !== date);
+  $("dateMore").replaceChildren(...(waiting.length ? ["저장 전인 다른 날짜: ", ...waiting.map(d => button(short(d), () => go(d), "sub small"))] : []));
+}
+
+// ---------- 1. 파일 ----------
+async function addFiles(files) {
+  const problems = [], added = [], count = { 계획: 0, 회신: 0, "집계 파일": 0 };
+  for (const file of files) {
+    if (file.name.startsWith("~$")) continue;
+    let sheets;
+    try { sheets = await readXlsx(await file.arrayBuffer()); }
+    catch { problems.push(`${file.name}: 읽을 수 없습니다. .xlsx 파일인지 확인하세요.`); continue; }
+    try {
+      if (sheets.some(s => s.name === "집계표")) { useBook(sheets, file.name, null); count["집계 파일"]++; continue; }
+      const plan = sheets.find(s => s.name === "계획");
+      if (plan) {
+        state.plan = records(plan.rows, ["날짜", "업체기호", "공종", "계획인원"]);
+        state.planName = file.name;
+        state.alias = {};
+        state.choose = {};
+        count.계획++;
+        continue;
+      }
+    } catch (e) { problems.push(`${file.name}: ${e.message}`); continue; }
+    const reply = { name: file.name, received: localTime(file.lastModified).slice(0, 16).replace("T", " ") };
+    try { reply.rows = records(sheets[0].rows, REPLY_COLS); }
+    catch (e) { reply.error = e.message; }
+    // 이름이 같아도 날짜가 다르면 다른 회신이다
+    const days = f => rowDates([f]).sort().join();
+    state.replies = [...state.replies.filter(f => f.name !== file.name || days(f) !== days(reply)), reply];
+    for (const r of reply.rows || []) delete state.choose[day(r["날짜"])]?.[text(r["업체기호"])]; // 새 회신이 오면 다시 고른다
+    added.push(reply);
+    count.회신++;
+  }
+  const fits = rowDates(added).filter(d => planDates().includes(d)).sort();
+  if (fits.length && !fits.includes($("date").value)) { state.datePicked = true; $("date").value = fits.at(-1); state.open = {}; }
+  else pickDate();
+  render();
+  const summary = Object.entries(count).filter(([, n]) => n).map(([k, n]) => `${k} ${n}개`).join(", ");
+  if (summary) toast(`${summary}를 넣었습니다${fits.length ? ` · ${short($("date").value)} 집계` : ""}`);
+  if (problems.length) fail(problems.join(" / "));
+}
+
+function renderFiles() {
+  const list = [];
+  const item = (kind, label, drop, bad) => el("div", [tag(kind, bad ? "warn" : "ok"), el("span", label),
+    ...(drop ? [Object.assign(button("빼기", drop, "sub small"), { ariaLabel: `${label} 빼기` })] : [])], { className: "file" });
+  if (state.plan) list.push(item("계획", state.planName));
+  if (state.book) list.push(item("집계", `${state.bookName} · ${datesIn(state.book).length}일치 실적`));
+  for (const f of state.replies) {
+    const codes = uniq((f.rows || []).map(r => text(r["업체기호"]))).join(", ");
+    list.push(item(f.error ? "읽기 오류" : "회신", f.error ? `${f.name} (${f.error})` : `${f.name} · ${codes}업체 · ${rowDates([f]).map(short).join(", ")}`,
+      () => { state.replies = state.replies.filter(x => x !== f); render(); }, f.error));
+  }
+  if (state.replies.length && !state.plan) list.push(note("월간 계획 파일(‘계획’ 시트가 있는 엑셀)도 넣어 주세요."));
+  $("fileList").replaceChildren(...list);
+}
+
+// ---------- 2. 업체 ----------
+function companies(date = $("date").value) {
+  try { return uniq([...planFor(state.plan || [], date).keys()].map(k => JSON.parse(k)[0])); }
+  catch (e) { fail(e.message); return []; }
+}
+const has = (files, code, date) => files.some(f => f.rows?.some(r => text(r["업체기호"]) === code && day(r["날짜"]) === date));
+const replied = code => has(repliesFor($("date").value), code, $("date").value);
+const unsentCodes = () => companies().filter(code => !state.sent.has($("date").value + code) && !replied(code));
+const mailText = code => `받는 곳: ${code}업체
+제목: [투입현황 요청] ${$("date").value} / ${code}
+본문: 첨부 양식에 공종별 투입인원과 작업위치를 적어 회신해 주세요.
+계획보다 적게 투입한 공종은 사유와 대책도 적어 주세요.
+첨부 양식 열: ${REPLY_COLS.join(", ")}`;
+
+async function send(list) {
+  const date = $("date").value;
+  if (!await ask(`${list.map(c => c + "업체").join(", ")}에 ${date} 요청 메일을 보낼까요?\n(모의: 실제로 나가지 않습니다)`, `${list.length}곳에 발송`)) return;
+  list.forEach(code => state.sent.add(date + code));
+  renderCompanies();
+  renderNav();
+  toast(`${list.length}곳 발송됨(모의)`);
+}
+function receiveDemo() {
+  const date = $("date").value;
+  state.replies = [...state.replies, ...state.demoReplies[date]];
+  delete state.demoReplies[date];
+  render();
+  toast("가상 회신을 받았습니다");
+}
+function renderCompanies() {
+  const date = $("date").value, codes = companies();
+  if (!codes.length) {
+    $("mails").replaceChildren(note(state.plan ? "이 날짜의 계획이 없습니다. 날짜를 바꿔 주세요." : "월간 계획을 넣으면 요청할 업체가 나옵니다."));
+    return;
+  }
+  const unsent = unsentCodes();
+  const all = button(unsent.length ? `전체 일괄발송 (${unsent.length}곳)` : "일괄발송 완료", () => send(unsent), "", !unsent.length);
+  all.id = "sendAll";
+  $("mails").replaceChildren(
+    el("div", [all, ...(state.demoReplies[date] ? [button("가상 회신 받기", receiveDemo, "sub")] : []),
+      note("이미 보냈거나 회신이 온 업체는 빼고 보냅니다.")], { className: "row", style: "margin-bottom:12px" }),
+    ...codes.map(code => {
+      const sent = state.sent.has(date + code), got = replied(code), typed = got && !has(state.replies, code, date);
+      const one = button(sent ? "재발송" : "발송", () => send([code]), "sub small push");
+      one.ariaLabel = `${code}업체에 ${one.textContent}`;
+      return el("div", [
+        el("div", [el("b", `${code}업체`), tag(sent ? "발송됨(모의)" : "요청 전", sent ? "ok" : ""),
+          tag(typed ? "직접 입력" : got ? "회신 옴" : "회신 없음", got ? "ok" : "warn"), one], { className: "row" }),
+        el("details", [el("summary", "메일 내용 보기"), el("pre", mailText(code))]),
+      ], { className: "item" });
+    }));
+}
+
+// ---------- 3~6. 집계 ----------
+const TYPED = " (직접 입력)";
+// 계획에 있는 다른 날짜의 회신은 그 날짜를 고를 때 집계한다. 계획에 없는 날짜는 남겨서 확인 필요로 보여 준다
+function repliesFor(date) {
+  const dates = planDates();
+  const files = state.replies.map(f => f.error ? f : { ...f, rows: f.rows.filter(r => day(r["날짜"]) === date || !dates.includes(day(r["날짜"]))).map(r => ({ ...r })) })
+    .filter(f => f.error || f.rows.length);
+  // 전화로 받은 내용: 회신의 빈칸만 채운다. 회신에 적힌 값은 바꾸지 않고, 채운 곳에는 표시를 남긴다
+  for (const [key, v] of Object.entries(state.manual[date] || {})) {
+    const code = key.slice(0, key.indexOf(":")), trade = key.slice(code.length + 1);
+    const own = r => text(r["업체기호"]) === code && day(r["날짜"]) === date;
+    let mine = files.filter(f => f.rows?.some(own));
+    if (!mine.length) {
+      if (v.n === null) continue;
+      mine = [{ name: `직접 입력(${code})`, received: v.at, rows: [] }];
+      files.push(mine[0]);
+    }
+    for (const f of mine) {
+      let rows = f.rows.filter(r => own(r) && (state.alias[date]?.[`${code}:${text(r["공종"])}`] || text(r["공종"])) === trade);
+      if (!rows.length) {
+        if (v.n === null) continue;
+        rows = [{ "날짜": date, "업체기호": code, "공종": trade, "투입인원": v.n, "작업위치": "직접 입력", "사유": null, "대책": null }];
+        f.rows.push(rows[0]);
+      }
+      const blank = v.n === null ? null : rows.find(r => count(r["투입인원"]) === null);
+      if (blank) { blank["투입인원"] = v.n; blank["작업위치"] = join([blank["작업위치"], "인원 직접 입력"]); }
+      for (const [col, value] of [["사유", v.why], ["대책", v.fix]])
+        if (value && rows.every(r => !text(r[col]))) rows[0][col] = value + TYPED;
+    }
+  }
+  return files;
+}
+function resultFor(date) {
+  const files = repliesFor(date);
+  if (!files.length || !companies(date).length) return null;
+  try {
+    const r = tally(state.plan, files, date, state.alias[date] || {}, state.choose[date] || {});
+    return { ...r, lines: r.lines.map(l => l.replaceAll(TYPED, "")) };
+  } catch (e) { fail(e.message); return null; }
+}
+const draftOf = (date, r) => state.drafts[date]?.base === r.lines.join("\n") ? state.drafts[date].text : r.lines.join("\n");
+const signature = (date, r) => JSON.stringify([r.table, r.checks.map(c => [c.kind, c.detail]), draftOf(date, r)]);
+const isPending = date => state.results.has(date) && state.saved[date] !== signature(date, state.results.get(date));
+const pending = () => [...state.results.keys()].filter(isPending).sort();
+const settled = c => c.kind === "중복·정정 확인" && !c.options;
+const openChecks = () => state.result ? state.result.checks.filter(c => !settled(c)) : [];
+
+function inquiry(c) {
+  const what = {
+    "미회신": "투입현황 회신이 아직 없습니다. 첨부 양식에 적어 보내 주세요.",
+    "사유 누락": `${c.detail}입니다. 사유와 대책을 알려 주세요.`,
+    "미확인": `${c.detail}. 투입인원을 숫자로 알려 주세요.`,
+    "모르는 공종명": `'${c.unknown || "빈칸"}'이(가) 계획의 어느 공종인지 알려 주세요.`,
+  }[c.kind] || `회신 내용을 확인해 주세요. (${c.detail})`;
+  return `[투입현황 확인] ${$("date").value} / ${c.code}\n${what}`;
+}
+function applied(message) {
+  render();
+  toast(message);
+  $("s3").querySelector("h2").focus({ preventScroll: true });
+}
+
+// 전화로 받은 답을 그 자리에서 입력한다
+function manualForm(c) {
+  const date = $("date").value, needCount = c.kind !== "사유 누락";
+  const plan = [...planFor(state.plan, date)].map(([k, n]) => [...JSON.parse(k), n]).filter(([code, trade]) => code === c.code && (!c.trade || trade === c.trade));
+  const problem = el("p", null, { className: "bad" });
+  const lines = plan.map(([, trade, planned]) => {
+    const field = (label, attrs, className = "") => { const i = el("input", null, attrs); return [i, el("label", [label, i], { className })]; };
+    const [n, nBox] = field(`투입 (계획 ${planned})`, { type: "text", inputMode: "numeric", autocomplete: "off" }, "count");
+    const [why, whyBox] = field("사유", { type: "text", placeholder: "부족할 때만" });
+    const [fix, fixBox] = field("대책", { type: "text", placeholder: "부족할 때만" });
+    return { trade, n, why, fix, box: el("fieldset", [el("legend", trade), ...(needCount ? [nBox] : []), whyBox, fixBox]) };
+  });
+  const form = el("form", [...lines.map(l => l.box), problem, el("div", [button("적용", null, "small"), note("입력한 곳에는 ‘직접 입력’ 표시가 남습니다.")], { className: "row" })]);
+  form.onsubmit = e => {
+    e.preventDefault();
+    const filled = lines.filter(l => l.n.value.trim() || l.why.value.trim() || l.fix.value.trim());
+    const wrong = needCount && filled.find(l => count(l.n.value) === null);
+    if (!filled.length || wrong) {
+      problem.textContent = wrong ? `${wrong.trade}: 투입인원을 0 이상의 숫자로 적어 주세요.` : "받은 내용을 적어 주세요.";
+      (wrong ? wrong.n : lines[0][needCount ? "n" : "why"]).focus();
+      return;
+    }
+    const all = state.manual[date] ||= {};
+    for (const l of filled) {
+      const key = `${c.code}:${l.trade}`, old = all[key] || {};
+      all[key] = { n: needCount ? count(l.n.value) : old.n ?? null, why: l.why.value.trim() || old.why || "", fix: l.fix.value.trim() || old.fix || "", at: localTime(Date.now()).slice(0, 16).replace("T", " ") };
+    }
+    applied(`${c.code}업체 내용을 반영했습니다`);
+  };
+  return el("details", [el("summary", "전화로 받은 내용 직접 입력"), form]);
+}
+
+function renderChecks() {
+  const date = $("date").value, { checks } = state.result, list = [];
+  const pick = (options, label, apply) => {
+    const select = el("select", [el("option", label, { value: "" }), ...options.map(o => el("option", o, { value: o }))], { ariaLabel: label });
+    const ok = button("적용", () => { apply(select.value); applied("선택을 반영했습니다"); }, "small", true);
+    select.onchange = () => ok.disabled = !select.value;
+    return [select, ok];
+  };
+  for (const c of checks) {
+    // 공종명을 못 알아본 탓에 비어 있는 공종은 위의 공종 선택으로 풀린다
+    const byName = c.kind === "미확인" && checks.some(x => x.code === c.code && x.unknown);
+    const act = [];
+    if (c.unknown) act.push(...pick(c.trades, "계획의 어느 공종인가요?", v => (state.alias[date] ||= {})[`${c.code}:${c.unknown}`] = v));
+    if (c.options) act.push(...pick(c.options, "어느 파일을 쓸까요?", v => (state.choose[date] ||= {})[c.code] = v));
+    if (!settled(c) && !byName && c.code !== "?")
+      act.push(button("문의 문구 복사", async () => toast(await copyText(inquiry(c)) ? `${c.code}업체 문의 문구를 복사했습니다` : "복사하지 못했습니다"), "sub small"));
+    list.push(el("div", [
+      el("div", [el("b", c.code === "?" ? "파일" : `${c.code}업체`), tag(c.kind, settled(c) ? "ok" : "warn"), el("span", c.detail)], { className: "row" }),
+      ...(act.length ? [el("div", act, { className: "row gap" })] : []),
+      ...(byName ? [note("위의 공종명을 먼저 골라 주세요.")] : ["미회신", "사유 누락", "미확인"].includes(c.kind) ? [manualForm(c)] : []),
+    ], { className: "item" }));
+  }
+  // 적용한 선택은 되돌릴 수 있게 보여 준다
+  const undo = (label, group, key) => list.push(el("div", [tag("적용함", "ok"), el("span", label),
+    button("되돌리기", () => { delete group[key]; applied("되돌렸습니다"); }, "sub small push")], { className: "row item" }));
+  for (const [k, v] of Object.entries(state.alias[date] || {})) undo(`${k.replace(":", "업체 ")} → ${v}`, state.alias[date], k);
+  for (const [k, v] of Object.entries(state.choose[date] || {})) undo(`${k}업체는 ${v} 사용`, state.choose[date], k);
+  for (const [k, v] of Object.entries(state.manual[date] || {}))
+    undo(`${k.replace(":", "업체 ")} 직접 입력: ${[v.n === null ? "" : `${v.n}명`, v.why, v.fix].filter(Boolean).join(" / ")}`, state.manual[date], k);
+  $("checks").replaceChildren(...(list.length ? list : [el("p", "확인할 것이 없습니다.")]));
+}
+
+function renderTable() {
+  const { table, total } = state.result;
+  const kpi = (label, value) => el("div", [label, el("b", String(value))], { className: "kpi" });
+  const cells = (r, className) => el("tr", [
+    el("td", r.name), ...[r.planned, r.actual, r.rate, r.short].map(v => el("td", String(v), { className: "num" })),
+  ], { className });
+  const rows = [];
+  for (const r of table) {
+    rows.push(cells({ ...r, name: `${r.trade} (${r.code})` }, r.short !== 0 ? "short" : ""));
+    if (typeof r.short === "number" && r.short)
+      rows.push(el("tr", el("td", `사유: ${r.reason || "없음"} / 대책: ${r.action || "없음"}`, { colSpan: 5 }), { className: "why" }));
+  }
+  rows.push(cells({ ...total, name: total.note ? `합계 (${total.note})` : "합계" }, "total"));
+  $("table").replaceChildren(
+    el("div", [kpi("계획", total.planned + "명"), kpi(total.note ? "확인된 투입" : "투입", total.actual + "명"), kpi("투입율", total.rate),
+      kpi("부족", total.short + "명")], { className: "kpis" }),
+    el("table", [el("thead", el("tr", ["공종 (업체)", "계획", "투입", "투입율", "부족"].map((h, i) => el("th", h, { className: i ? "num" : "" })))), el("tbody", rows)]),
+    note("부족 합계는 모자란 공종만 더합니다. 초과한 공종으로 상쇄하지 않습니다."));
+}
+
+// 막대 = 실제 투입, 가로선 = 계획. 가리키거나 ←→ 키로 옮긴 날의 숫자를 위 줄에 보여 준다
+function monthChart(names, days, triples, date) {
+  if (state.trade >= names.length) state.trade = 0;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  const pick = el("select", names.map((n, i) => el("option", n, { value: i })), { value: state.trade });
+  const read = el("p", null, { className: "read" });
+  const box = el("div", [
+    el("div", [el("label", ["공종 ", pick]), el("span", [el("span", null, { className: "key" }), "실제 투입(명)"]),
+      el("span", [el("span", null, { className: "key plan" }), "계획(명)"])], { className: "row" }),
+    read, svg], { className: "chart" });
+  let at = Math.max(0, days.findIndex(r => r[0] === date)), items = [], bands = [];
+  const show = i => {
+    at = i;
+    bands.forEach((b, j) => b.setAttribute("fill-opacity", j === i ? 0.1 : 0));
+    const [planned, actual, rate] = items[i], when = `${days[i][0].slice(5).replace("-", "/")} (${days[i][1]}) `;
+    read.replaceChildren(when, el("b", planned === "" ? "계획 없음" : actual === "" ? `계획 ${planned}명` : typeof actual === "number" ? `${actual}/${planned}명` : actual),
+      planned === "" ? "" : actual === "" ? " · 아직 집계 전" : typeof actual === "number" ? ` · 투입율 ${rate || "-"}` : ` · 계획 ${planned}명`,
+      ...(days[i][0] === date ? [] : [" ", button("이 날짜로 이동", () => go(days[i][0]), "sub small")]));
+  };
+  const draw = () => {
+    const W = box.clientWidth - 24, H = 220, left = 30, top = 8, bottom = 24;
+    if (W < 100) return;
+    const add = (tag, attrs, content) => {
+      const n = document.createElementNS(NS, tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      if (content != null) n.textContent = content;
+      svg.append(n);
+      return n;
+    };
+    items = days.map(r => triples(r)[state.trade]);
+    svg.replaceChildren();
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("height", H);
+    svg.setAttribute("aria-label", `${names[state.trade]} 날짜별 계획과 실제 투입 인원 그래프. 자세한 숫자는 아래 표에 있습니다.`);
+    const max = Math.max(1, ...items.flatMap(t => t.filter(v => typeof v === "number")));
+    const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(n => max / n <= 5) || max;
+    const limit = Math.ceil(max / step) * step, slot = (W - left) / days.length;
+    const y = v => top + (H - top - bottom) * (1 - v / limit), wide = Math.min(24, Math.max(3, slot * 0.62));
+    for (let v = 0; v <= limit; v += step) {
+      add("line", { x1: left, x2: W, y1: y(v), y2: y(v), stroke: v ? "#e6e9ed" : "#a9b3be" });
+      add("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, v);
+    }
+    bands = days.map((_, i) => add("rect", { x: left + slot * i, y: top, width: slot, height: H - top - bottom, fill: "#1a56b0", "fill-opacity": 0 }));
+    const every = Math.ceil(26 / slot);
+    items.forEach(([planned, actual], i) => {
+      const mid = left + slot * (i + 0.5), x = mid - wide / 2;
+      if (typeof actual === "number" && actual > 0) {
+        const h = y(0) - y(actual), r = Math.min(4, wide / 2, h);
+        add("path", { d: `M${x},${y(0)}v${r - h}q0,${-r} ${r},${-r}h${wide - 2 * r}q${r},0 ${r},${r}v${h - r}z`, fill: "#257de0" });
+      } else if (typeof actual === "string" && actual) add("text", { x: mid, y: y(0) - 6, "text-anchor": "middle" }, "?");
+      if (typeof planned === "number") {
+        add("line", { x1: mid - slot / 2 + 1, x2: mid + slot / 2 - 1, y1: y(planned), y2: y(planned), stroke: "#fff", "stroke-width": 5 });
+        add("line", { x1: mid - slot / 2 + 1, x2: mid + slot / 2 - 1, y1: y(planned), y2: y(planned), stroke: "#1b222b", "stroke-width": 2 });
+      }
+      if (i % every === 0) add("text", { x: mid, y: H - 6, "text-anchor": "middle" }, Number(days[i][0].slice(8)) + (slot * every > 34 ? "일" : ""));
+    });
+    svg.onpointermove = svg.onpointerdown = e => {
+      const i = Math.floor(((e.clientX - svg.getBoundingClientRect().left) * W / svg.getBoundingClientRect().width - left) / slot);
+      if (days[i]) show(i);
+    };
+    show(at);
+  };
+  svg.setAttribute("tabindex", 0);
+  svg.setAttribute("role", "img");
+  svg.onkeydown = e => {
+    const i = at + ({ ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0);
+    if (i !== at && days[i]) { e.preventDefault(); show(i); }
+  };
+  pick.value = state.trade;
+  pick.onchange = () => { state.trade = +pick.value; draw(); };
+  let width = 0;
+  new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; draw(); } }).observe(box);
+  return box;
+}
+
+function renderMonth() {
+  const date = $("date").value;
+  if (!state.plan || !date) return $("month").replaceChildren(note("월간 계획을 넣으면 날짜별 계획과 투입율이 나옵니다."));
+  let rows;
+  try {
+    // 저장한 실적 + 지금 넣은 회신(저장 전인 날짜도 포함)
+    rows = monthRows(state.plan, [...talliedRows(state.book).filter(r => !state.results.has(day(r[0]))),
+      ...[...state.results].flatMap(([d, r]) => resultSheets(d, r)[1][1].slice(1))], date);
+  } catch (e) { fail(e.message); return $("month").replaceChildren(); }
+  const head = rows[0], days = rows.slice(1, -2), total = rows.at(-2), whole = rows.at(-1);
+  if (!days.length) return $("month").replaceChildren(note("이 달의 계획이 없습니다."));
+  const done = days.filter(r => r[3] !== "").length;
+  const kpi = (label, value) => el("div", [label, el("b", value)], { className: "kpi" });
+  const cell = ([planned, actual, rate]) => {
+    if (planned === "") return el("td", "");
+    if (actual === "") return el("td", el("small", `계획 ${planned}`), { className: "wait" });
+    const low = rate === "미확인" || parseFloat(rate) < 100;
+    return el("td", [el("b", rate || "-"), el("small", `${actual}/${planned}`)], { className: low ? "low" : "" });
+  };
+  const triples = r => Array.from({ length: (head.length - 2) / 3 }, (_, i) => r.slice(2 + i * 3, 5 + i * 3));
+  const names = triples(head).map(t => t[0].replace(/ 계획$/, ""));
+  const line = r => {
+    const jump = button(`${short(r[0])} (${r[1]})`, () => { go(r[0]); $("month").querySelector(".now button")?.focus({ preventScroll: true }); });
+    jump.title = "이 날짜로 이동";
+    return el("tr", [el("th", jump), ...triples(r).map(cell)], { className: r[0] === date ? "now" : "" });
+  };
+  // 누계 투입율이 가장 낮은 공종을 짚어 준다
+  const weak = triples(total).map((t, i) => ({ name: names[i], rate: parseFloat(t[2]), i })).slice(1).filter(t => t.rate < 100).sort((a, b) => a.rate - b.rate)[0];
+  const weakDays = weak && days.filter(r => parseFloat(triples(r)[weak.i][2]) < 100).length;
+  const old = $("month").querySelector(".month"), where = old ? [old.scrollLeft, old.scrollTop] : null;
+  const box = el("div", el("table", [
+    el("thead", el("tr", ["날짜", ...names].map(h => el("th", h)))),
+    el("tbody", [el("tr", [el("th", "누계"), ...triples(total).map(cell)], { className: "sum" }), ...days.map(line)]),
+  ]), { className: "month", tabIndex: 0 });
+  $("month").replaceChildren(
+    el("div", [kpi("집계한 날", `${done}/${days.length}일`), kpi("누계 투입율", total[4] || "-"),
+      kpi("누계 투입/계획", `${total[3] || 0}/${total[2] || 0}명`), kpi("한 달 계획", `${whole[2]}명`)], { className: "kpis" }),
+    ...(weak ? [el("p", ["누계 투입율이 가장 낮은 공종은 ", el("b", `${weak.name} ${weak.rate.toFixed(1)}%`), `입니다. 계획보다 적게 투입한 날이 ${weakDays}일 있습니다. `,
+      button("그래프로 보기", () => { state.trade = weak.i; renderMonth(); }, "sub small")])] : []),
+    ...(state.book ? [] : [note("지난 날짜의 실적을 보려면 전에 저장한 집계 파일도 넣으세요.")]),
+    monthChart(names, days, triples, date),
+    el("details", [el("summary", "날짜별 표 보기"), note("누계는 집계한 날만 셉니다. 노란 칸은 계획보다 적게 투입했거나 확인이 덜 된 곳입니다. 날짜를 누르면 그날로 이동합니다."), box],
+      { open: state.open.monthTable ?? true, ontoggle: e => { state.open.monthTable = e.target.open; } }));
+  if (where) box.scrollTo(...where);
+  else { const now = box.querySelector(".now"); if (now) box.scrollTop = now.offsetTop - 150; }
+}
+
+function updateGates() {
+  const left = gates.filter(g => !g.checked).length;
+  $("copy").disabled = !state.result || left > 0;
+  $("copyHint").textContent = left ? `확인 ${left}개를 더 체크하면 복사할 수 있습니다.` : "";
+  renderNav();
+}
+function renderResult() {
+  const date = $("date").value, plan = planDates();
+  state.results = new Map();
+  for (const d of uniq([...rowDates(state.replies), ...Object.keys(state.manual).filter(d => Object.keys(state.manual[d]).length)]).filter(d => plan.includes(d)).sort()) {
+    const r = resultFor(d);
+    if (r && r.raw.length) state.results.set(d, r);
+  }
+  state.result = state.results.get(date) || resultFor(date); // 읽지 못한 파일만 있어도 확인 필요에 보여 준다
+  gates.forEach(g => g.checked = false);
+  $("report").hidden = !state.result;
+  $("reportWait").hidden = !!state.result;
+  if (state.result) {
+    renderChecks();
+    renderTable();
+    $("draft").value = draftOf(date, state.result);
+  } else {
+    const past = datesIn(state.book).includes(date);
+    $("checks").replaceChildren(note(past ? "이미 집계한 날짜입니다. 다시 집계하려면 회신을 넣으세요." : "회신을 넣으면 빠지거나 헷갈리는 내용이 여기에 나옵니다."));
+    $("table").replaceChildren(note(past ? "이 날짜의 실적은 아래 월간 영역에 있습니다." : "회신을 넣으면 자동으로 집계합니다."));
+  }
+  renderMonth();
+  updateGates();
+}
+
+// ---------- 진행 단계와 다음 할 일 ----------
+function fold(id, done, summary) {
+  const open = state.open[id] ?? !done, section = $(id), toggle = section.querySelector(".toggle");
+  section.classList.toggle("closed", !open);
+  section.querySelector(".sum").textContent = open ? "" : summary;
+  toggle.hidden = !done && open;
+  toggle.textContent = open ? "접기" : "펼치기";
+  toggle.ariaExpanded = String(open);
+  toggle.ariaLabel = `${section.querySelector("h2").textContent} ${toggle.textContent}`;
+  toggle.onclick = () => { state.open[id] = !open; fold(id, done, summary); };
+}
+const jumpTo = id => { state.open[id] = true; renderNav(); $(id).scrollIntoView(); $(id).querySelector("h2").focus({ preventScroll: true }); };
+
+function nextStep() {
+  const date = $("date").value, d = short(date), codes = companies(), dates = planDates();
+  const files = ["회신 파일 넣기", () => $("files").click()];
+  if (!state.plan) return ["월간 계획과 회신 파일을 넣으면 시작합니다", ["파일 고르기", files[1]], ["가상 데이터 넣기", () => loadDemo("full")]];
+  if (!codes.length) { const near = dates.find(x => x > date) || dates.at(-1); return near ? [`${d}은(는) 계획이 없는 날입니다`, [`${short(near)}로 이동`, () => go(near)]] : ["계획에 날짜가 없습니다", ["파일 고르기", files[1]]]; }
+  const later = dates.find(x => x > date && !talliedDates().includes(x));
+  if (!state.result) {
+    if (datesIn(state.book).includes(date)) return [`${d}은(는) 이미 집계했습니다`, later ? [`다음 날짜 ${short(later)}`, () => go(later)] : ["월간 현황 보기", () => jumpTo("s5")]];
+    const unsent = unsentCodes();
+    if (unsent.length) return [`${d} 투입현황을 업체 ${unsent.length}곳에 요청하세요`, ["전체 일괄발송", () => send(unsent)], files];
+    return [`${d} 회신을 기다리는 중입니다`, state.demoReplies[date] ? ["가상 회신 받기", receiveDemo] : files];
+  }
+  const open = openChecks().length, wait = codes.filter(c => !replied(c));
+  if (wait.length) return [`${wait.join(", ")}업체 회신이 없습니다`, files, ["직접 입력", () => jumpTo("s3")]];
+  if (open) return [`확인할 것이 ${open}건 있습니다`, ["확인하러 가기", () => jumpTo("s3")]];
+  if (!state.copied[date] && !gates.every(g => g.checked)) return [`${d} 투입율 ${state.result.total.rate}. 보고 내용을 확인하세요`, ["보고 확인하기", () => jumpTo("s6")]];
+  if (!state.copied[date]) return ["확인을 마쳤습니다. 보고 문장을 복사하세요", ["보고 문장 복사", copyReport], ...(pending().length ? [[saveLabel(), saveBook]] : [])];
+  if (pending().length) return ["집계 결과를 엑셀에 저장하세요", [saveLabel(), saveBook]];
+  return [`${d} 업무를 마쳤습니다`, later ? [`다음 날짜 ${short(later)}`, () => { go(later); scrollTo({ top: 0 }); }] : ["월간 현황 보기", () => jumpTo("s5")]];
+}
+
+function renderNav() {
+  const date = $("date").value, codes = companies(), got = codes.filter(replied).length, r = state.result;
+  const open = openChecks().length, checked = gates.every(g => g.checked) || state.copied[date], wait = pending().length;
+  const step = (id, name, status, kind) => el("a", [el("b", name), status], { href: "#" + id, className: kind, onclick: e => { e.preventDefault(); jumpTo(id); } });
+  $("nav").replaceChildren(
+    step("s1", "1 파일", state.plan ? `회신 ${state.replies.length}개` : "계획 필요", state.plan ? "ok" : "todo"),
+    step("s2", "2 업체", codes.length ? `회신 ${got}/${codes.length}` : "-", !codes.length ? "" : got === codes.length ? "ok" : "todo"),
+    step("s3", "3 확인", r ? `${open}건` : "-", !r ? "" : open ? "todo" : "ok"),
+    step("s4", "4 집계", r ? r.total.rate : "-", !r ? "" : r.total.note ? "todo" : "ok"),
+    step("s5", "5 월간", state.plan ? `${talliedDates().filter(d => d.slice(0, 7) === date.slice(0, 7)).length}일 집계` : "-", state.plan ? "ok" : ""),
+    step("s6", "6 보고", !r ? "-" : wait ? "저장 전" : checked ? "완료" : "확인 전", !r ? "" : checked && !wait ? "ok" : "todo"));
+  const all = codes.length > 0 && got === codes.length;
+  fold("s1", !!state.plan && (all || !state.replies.length), [state.planName, state.book && `실적 ${datesIn(state.book).length}일`, state.replies.length && `회신 ${state.replies.length}개`].filter(Boolean).join(" · "));
+  fold("s2", all, `${codes.length}곳 모두 회신`);
+  const [message, ...actions] = nextStep();
+  $("nextText").textContent = message;
+  $("nextActions").replaceChildren(...actions.map(([label, run], i) => button(label, run, i ? "sub" : "")));
+  $("save").textContent = saveLabel();
+  $("save").disabled = !saveDates().length;
+  renderDate();
+  remember();
+}
+
+function renderBook() {
+  const dates = datesIn(state.book);
+  $("bookInfo").textContent = !state.book ? "저장하면 새 파일이 만들어집니다. 전에 저장한 파일이 있으면 먼저 ‘기존 파일에 이어 쌓기’로 여세요."
+    : `${state.bookName}에 이어 쌓습니다. 들어 있는 날짜 ${dates.length}일 (마지막 ${dates.at(-1) || "없음"}).`
+      + (state.restored && !state.handle ? " 지난번에 기억한 내용이 기준입니다. 그 뒤에 엑셀이 바뀌었다면 파일을 다시 넣으세요." : "");
+}
+function render() {
+  fail("");
+  renderResult();
+  renderFiles();
+  renderCompanies();
+  renderBook();
+  $("reset").textContent = state.demo ? "예시 끝내기" : "처음부터";
+  $("demoMark").hidden = !state.demo;
+}
+
+// ---------- 집계 파일 ----------
+const readBook = async file => file.size ? readXlsx(await file.arrayBuffer()) : null;
+function useBook(book, name, handle) {
+  mergeSheets(book, resultSheets("", { raw: [], table: [], checks: [], total: {}, lines: [] }), ""); // 집계 파일인지 확인
+  Object.assign(state, { book, handle, bookName: name, restored: false });
+}
+async function openBook(file, handle) {
+  useBook(await readBook(file), file.name, handle);
+  render();
+  toast(`${file.name}에 이어 쌓습니다`);
+}
+$("openBook").onclick = async () => {
+  if (!window.showOpenFilePicker) return $("bookFile").click();
+  try {
+    const [handle] = await showOpenFilePicker({ types: [{ description: "집계 엑셀", accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }] });
+    await openBook(await handle.getFile(), handle);
+  } catch (e) { if (e.name !== "AbortError") fail(e.message); }
+};
+$("bookFile").onchange = async e => {
+  const file = e.target.files[0];
+  if (file) try { await openBook(file, null); } catch (err) { fail(err.message); }
+  e.target.value = "";
+};
+
+// 저장 전인 날짜를 한 번에 저장한다. 모두 저장했으면 지금 날짜를 다시 저장할 수 있다
+function saveDates() {
+  const wait = pending(), date = $("date").value;
+  return wait.length ? wait : state.results.has(date) ? [date] : [];
+}
+const saveLabel = () => { const n = pending().length; return n > 1 ? `엑셀 저장 (${n}일치)` : n ? "엑셀 저장" : "엑셀 다시 저장"; };
+async function saveBook() {
+  const date = $("date").value, dates = saveDates().sort((a, b) => (a === date) - (b === date)); // 월간현황은 지금 보는 달로 만든다
+  if (!dates.length) return;
+  fail("");
+  $("save").disabled = true;
+  try {
+    if (state.handle?.requestPermission && await state.handle.requestPermission({ mode: "readwrite" }) !== "granted")
+      throw new Error(`${state.bookName}에 쓰는 것을 허용해야 합니다`);
+    // 연 파일에 바로 쓸 수 있으면 저장 직전에 다시 읽어, 그사이 바뀐 내용을 지우지 않는다
+    let book = state.handle ? await readBook(await state.handle.getFile()) : state.book, sheets;
+    const again = dates.filter(d => datesIn(book).includes(d));
+    if (again.length && !await ask(`${again.map(short).join(", ")} 자료가 이미 있습니다.\n새 결과로 바꿀까요? 다른 날짜는 그대로 둡니다.`, "바꾸기")) return;
+    for (const d of dates) {
+      const r = state.results.get(d);
+      sheets = bookSheets(book, state.plan, d, { ...r, lines: draftOf(d, r).split("\n").filter(l => l.trim()) }); // 고친 보고 문장을 저장한다
+      book = sheets.map(([name, rows]) => ({ name, rows }));
+    }
+    const blob = writeXlsx(sheets);
+    if (state.handle) {
+      const out = await state.handle.createWritable();
+      await out.write(blob);
+      await out.close();
+    } else {
+      const link = el("a", null, { href: URL.createObjectURL(blob), download: state.bookName || "투입현황_집계.xlsx" });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      state.bookName ||= "투입현황_집계.xlsx";
+    }
+    state.book = book;
+    for (const d of dates) state.saved[d] = signature(d, state.results.get(d));
+    renderBook();
+    renderFiles();
+    renderMonth();
+    const list = [...dates].sort().map(short).join(", ");
+    toast(state.handle ? `${list} 자료를 ${state.bookName}에 저장했습니다` : `${list} 자료가 담긴 엑셀을 다운로드 폴더로 보냈습니다`);
+  } catch (e) {
+    fail(`저장 실패: ${e.message} (파일이 Excel에서 열려 있으면 닫고 다시 하세요)`);
+  } finally { renderNav(); }
+}
+$("save").onclick = saveBook;
+
+// ---------- 연결 ----------
+$("files").onchange = async e => { const list = [...e.target.files]; e.target.value = ""; await addFiles(list); };
+// 폴더째 끌어다 놓아도 안의 엑셀을 찾는다
+async function filesIn(entry) {
+  if (entry.isFile) return [await new Promise((ok, no) => entry.file(ok, no))];
+  const reader = entry.createReader(), found = [];
+  for (;;) {
+    const batch = await new Promise((ok, no) => reader.readEntries(ok, no));
+    if (!batch.length) return found;
+    for (const e of batch) found.push(...(await filesIn(e)).filter(f => /\.xlsx$/i.test(f.name)));
+  }
+}
+let depth = 0;
+const hasFiles = e => e.dataTransfer?.types.includes("Files");
+addEventListener("dragenter", e => { if (hasFiles(e)) { depth++; document.body.classList.add("dragging"); } });
+addEventListener("dragleave", e => { if (hasFiles(e) && --depth <= 0) { depth = 0; document.body.classList.remove("dragging"); } });
+addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener("drop", async e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  depth = 0;
+  document.body.classList.remove("dragging");
+  const plain = [...e.dataTransfer.files], entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.some(x => x.isDirectory)) return addFiles(plain);
+  try { await addFiles((await Promise.all(entries.map(filesIn))).flat()); }
+  catch { fail("폴더를 읽지 못했습니다. 폴더 안의 엑셀 파일을 골라 넣어 주세요."); }
+});
+$("date").onchange = () => { if ($("date").value) go($("date").value); };
+$("draft").oninput = () => {
+  const date = $("date").value;
+  state.drafts[date] = { base: state.result.lines.join("\n"), text: $("draft").value };
+  delete state.copied[date];
+  gates.forEach(g => g.checked = false);
+  updateGates();
+};
+gates.forEach(g => g.onchange = updateGates);
+async function copyReport() {
+  if (!await copyText($("draft").value)) {
+    jumpTo("s6");
+    $("draft").select();
+    return toast("자동 복사가 막혀 있습니다. 문장을 선택해 두었으니 Ctrl+C를 누르세요");
+  }
+  state.copied[$("date").value] = true;
+  renderNav();
+  toast("보고 문장을 복사했습니다. 메신저에 붙여 넣어 직접 보내세요");
+}
+$("copy").onclick = copyReport;
+
+async function start() {
+  const back = await recall();
+  pickDate();
+  render();
+  $("memo").hidden = !back;
+  if (back) toast("지난번 작업을 이어서 합니다");
+}
+$("reset").onclick = async () => {
+  if (state.demo) { state = fresh(); return start(); } // 예시 전에 하던 작업으로 돌아간다
+  if ((state.plan || state.replies.length || state.book) && !await ask("넣은 파일과 기억한 내용을 모두 비울까요?\n저장한 엑셀은 그대로 있습니다.", "비우기")) return;
+  clearTimeout(rememberTimer);
+  state = fresh();
+  try { await memory("readwrite", s => s.delete("last")); } catch {}
+  await start();
+};
+// 파일 없이 해보기. full: 12/23 회신까지 채움, issue: 12/24에 확인할 것이 있음, flow: 요청 메일부터
+async function loadDemo(mode) {
+  if (!state.demo && (state.plan || state.replies.length || state.book) && !await ask($("memo").hidden
+    ? "지금 넣은 파일을 비우고 가상 데이터를 넣을까요?" : "가상 데이터를 넣을까요?\n하던 작업은 ‘예시 끝내기’를 누르면 돌아옵니다.", "가상 데이터 넣기")) return;
+  const d = "2026-12-23", { trades, weeks, diff } = DEMO, plan = [], replies = {};
+  for (const [list, numbers] of Object.entries(weeks)) for (const n of list.split(",")) {
+    const date = `2026-12-${n.padStart(2, "0")}`;
+    trades.forEach(([code, trade, place], i) => {
+      plan.push({ "날짜": date, "업체기호": code, "공종": trade, "계획인원": numbers[i] });
+      if (date > "2026-12-24") return;
+      const [, actual, why, fix] = (diff[date] || []).find(x => x[0] === i) || [i, numbers[i], null, null];
+      const file = ((replies[date] ||= {})[code] ||= { name: `${code}_회신(가상)`, received: "예시", rows: [] });
+      // 12/24는 확인할 것이 생기는 예: 다른 공종 이름, 사유 빠짐
+      const practice = date === "2026-12-24";
+      file.rows.push(Object.fromEntries(REPLY_COLS.map((k, j) => [k, [date, code, practice && i === 0 ? "목수" : trade, practice && i === 4 ? 9 : actual, place, why, fix][j]])));
+    });
+  }
+  let sheets = null;
+  const now = mode === "issue" ? "2026-12-24" : d; // 이 날짜 전까지는 이미 집계한 것으로 둔다
+  for (const date of Object.keys(replies).sort()) if (date < now)
+    sheets = bookSheets(sheets?.map(([name, rows]) => ({ name, rows })), plan, date, tally(plan, Object.values(replies[date]), date));
+  const waiting = Object.fromEntries(Object.entries(replies).filter(([date]) => date >= now).map(([date, files]) => [date, Object.values(files)]));
+  state = { ...fresh(), demo: true, datePicked: true, plan, planName: "가상 월간계획 2026-12", demoReplies: waiting,
+    book: sheets.map(([name, rows]) => ({ name, rows })), bookName: "투입현황_집계(가상).xlsx" };
+  if (mode !== "flow") { state.replies = waiting[now]; delete waiting[now]; }
+  $("date").value = now;
+  render();
+  $({ full: "s4", issue: "s3", flow: "s2" }[mode]).scrollIntoView();
+  toast(`가상 데이터를 넣었습니다 · ${short(now)}`);
+}
+$("demo").onclick = () => loadDemo("full");
+document.querySelectorAll("[data-demo]").forEach(b => b.onclick = () => loadDemo(b.dataset.demo));
+start();
+</script>
+</body>
+</html>
