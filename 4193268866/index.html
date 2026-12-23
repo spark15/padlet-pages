@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>협력사 기성 검토</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f7;color:#1d232b;font:14px/1.55 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1100px;margin:0 auto;padding:20px 14px 60px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:16px 0 6px}
+p{margin:0 0 8px}.sub{color:#5b6573;font-size:12.5px}
+.card{background:#fff;border:1px solid #dfe3e8;border-radius:12px;padding:16px;margin-top:14px;min-width:0}
+.files{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.file{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px dashed #aab3bf;border-radius:10px;padding:9px 4px;text-align:center;min-width:0;cursor:pointer}
+.file:hover,.file:focus-within{border-color:#1f5fbf;background:#f2f7ff}.file.on{border-style:solid;border-color:#2f9159;background:#eef8f1}
+.file svg{width:24px;height:24px;fill:none;stroke:#1f5fbf;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.file b{font-size:12.5px;white-space:nowrap;letter-spacing:-.4px}
+.file .name{width:100%;font-size:12.5px;color:#5b6573;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.ded{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.ded label{display:flex;flex-direction:column;font-size:12.5px;color:#5b6573;gap:2px}
+.ded input,.ded select{font:inherit;padding:7px 9px;border:1px solid #c3cad3;border-radius:8px;background:#fff;color:#1d232b;width:150px}
+.keyin summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}.keyin summary::-webkit-details-marker{display:none}
+.keyin summary h2{margin:0}.keyin summary svg{width:24px;height:24px;fill:none;stroke:#1f5fbf;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.keyin summary::after{content:"▾";margin-left:auto;color:#5b6573;font-size:18px}.keyin[open] summary::after{content:"▴"}.keyin[open] summary{margin-bottom:12px}
+#dedMsg{color:#a3241a;margin:6px 0 0}
+#dedList .scroll table{min-width:0}#dedList td:last-child{white-space:nowrap}#dedList button{padding:2px 8px;font-size:12.5px}#dedList th,#dedList td{padding:5px 4px}
+@media (max-width:520px){.files{grid-template-columns:repeat(3,minmax(0,1fr))}.ded label,.ded input,.ded select{width:100%}}
+.tag{display:inline-block;border-radius:6px;padding:0 7px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.req{background:#fde6e4;color:#a3241a}.opt{background:#e9ecf1;color:#5b6573}
+.rule{background:#e3edfb;color:#154a94}.ai{background:#f1e6fb;color:#5b2a8c}.man{background:#fdf0d5;color:#7a4f00}
+button,select,input[type=text]{font:inherit}
+button{padding:8px 14px;border-radius:8px;border:1px solid #c3cad3;background:#fff;cursor:pointer}
+button.primary{background:#1f5fbf;border-color:#1f5fbf;color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.tiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tile{display:flex;align-items:center;gap:8px;border-radius:99px;padding:5px 14px}.tile strong{font-size:16px}
+.tile:hover:enabled{border-color:#1f5fbf;background:#f2f7ff}.tile:disabled{cursor:default;color:#8a929c}
+.tile[data-kind=불일치]:enabled{border-color:#e3a29c;color:#a3241a}.tile[data-kind="연결 불가"]:enabled,.tile[data-kind="입력 확인"]:enabled{border-color:#e6c36a;color:#845500}
+#pick{width:min(360px,calc(100vw - 32px));max-height:70vh;overflow:auto;padding:0;border:1px solid #aab3bf;border-radius:12px;box-shadow:0 12px 40px rgba(20,30,50,.3);color:#1d232b}
+#pick::backdrop{background:rgba(20,30,50,.35)}
+#pick header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #e6e9ed;position:sticky;top:0;background:#fff}
+#pick header button{padding:0 10px;font-size:18px}
+#pick ul{list-style:none;margin:0;padding:6px}#pick li button{display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:6px 8px}
+#pick li button:hover,#pick li button:focus-visible{background:#e8f0fc}#pick li span{display:block;font-size:12.5px;color:#5b6573}
+tr.hit td{background:#fff1a8}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;margin-top:14px;border-bottom:2px solid #dfe3e8;scroll-margin-top:64px}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:none;margin-bottom:-2px;padding:9px 14px;color:#4a5462}
+.tabs button:hover{background:#e9edf3}.tabs button[aria-selected=true]{border-bottom-color:#1f5fbf;background:#fff;color:#154a94;font-weight:700}
+.tabs .neck{color:#a3241a}.tabs .neck[aria-selected=true]{border-bottom-color:#b3261e;color:#a3241a}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+.scroll table{min-width:640px}
+th,td{border-bottom:1px solid #e6e9ed;padding:7px 8px;text-align:left;vertical-align:top}
+th{font-size:12.5px;color:#5b6573;background:#f7f8fa}
+td.n{text-align:right;white-space:nowrap}
+.v{display:inline-block;padding:0 8px;border-radius:99px;font-size:12.5px;white-space:nowrap}
+.v통과{background:#e3f4e7;color:#1c6b31}.v불일치{background:#fde6e4;color:#a3241a}.v연결{background:#fdf0d5;color:#845500}.v입력{background:#fdf0d5;color:#845500}
+.who{margin-top:14px;padding:8px 12px;border-left:4px solid #e0a100;background:#fff8e6;border-radius:0 8px 8px 0}
+.who{display:flex;align-items:center;justify-content:space-between;gap:10px}.who>div:first-child{min-width:0}
+.sig{flex:none;width:84px;height:36px;border:1px solid #444;border-radius:4px;background:#fff;padding:0 4px}.sig span{font-size:12.5px;color:#8a929c}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:#5b6573}.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px}.legend em{width:2px;height:12px;background:#6b7280}
+.s1{background:#2a78d6}.s2{background:#eb6834}
+.grow{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eef0f3}
+.glabel{font-size:12.5px}.over{display:inline-block;margin-left:6px;color:#a3241a;font-size:12.5px;font-weight:700;white-space:nowrap}
+.bline{display:flex;align-items:center;gap:6px;height:16px}.bline:hover{background:#f2f4f7}
+.btrack{position:relative;flex:1;height:100%;min-width:0}.btrack i{position:absolute;left:0;top:3px;height:10px;border-radius:0 4px 4px 0}
+.btrack em{position:absolute;top:0;bottom:0;width:1px;background:#6b7280;opacity:.6}
+.bval{flex:none;width:52px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
+@media (max-width:520px){.grow{grid-template-columns:1fr;gap:2px}}
+.warn{border:1px solid #e3a29c;border-left:5px solid #b3261e;background:#fdf0ef;color:#8c1f16;border-radius:8px;padding:8px 12px;margin-bottom:10px}
+.flag{display:inline-block;margin-left:6px;font-size:12.5px;font-weight:700;white-space:nowrap}.flag.ok{color:#1c6b31}.flag.bad{color:#a3241a}.flag.none{color:#5b6573}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cgroup{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid #e6e9ed;border-radius:10px;padding:8px 2px;text-align:center;min-width:0}
+.cgroup.bad{border-color:#d9817a;background:#fdf6f5}.cgroup .flag{margin:auto 0 0}
+.cplot{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:2px;height:142px;width:100%;border-bottom:1px solid #9aa3af}
+.cplot em{position:absolute;left:8%;right:8%;height:1px;background:#6b7280;opacity:.6}
+.col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:40px;height:100%}.col span{font-size:12.5px;font-variant-numeric:tabular-nums}.col i{width:20px;border-radius:4px 4px 0 0}
+.clabel{font-size:12.5px;line-height:1.35}.clabel b{display:block}
+.only:has(+.all[open]){display:none}.only .scroll table,.all .scroll table{min-width:0}.only th,.only td,.all th,.all td{padding:6px 4px}.items{margin-top:12px}.items summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;border:1px solid #c3cad3;border-radius:8px;padding:7px 12px;list-style:none}
+.items summary::-webkit-details-marker{display:none}.items summary::after{content:"▾";color:#5b6573}.items[open] summary::after{content:"▴"}
+.items summary svg{width:20px;height:20px;fill:none;stroke:#1f5fbf;stroke-width:2;stroke-linecap:round}
+.checks th,.checks td{border:1px solid #9aa3af;padding:4px 5px;vertical-align:middle;font-size:12.5px}.checks th,.checks td.c{text-align:center}
+.checks input{width:16px;height:16px;margin:0;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media (max-width:520px){.checks th,.checks td{padding:3px 2px;font-size:12.5px}}
+.money.four{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips span{border:1px solid #e3a29c;background:#fdf0ef;color:#8c1f16;border-radius:99px;padding:1px 10px;font-size:12.5px}
+.first{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.first button{text-align:left;padding:6px 10px;font-size:13px}
+.progress{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:13px}.progress progress{flex:1;min-width:120px;height:12px;accent-color:#2f9159}
+.work{border-top:1px solid #e6e9ed;padding-top:10px}.work select{padding:6px 8px;border-radius:8px;border:1px solid #c3cad3}
+.work .btn{position:relative;padding:8px 14px;border-radius:8px;border:1px solid #c3cad3;cursor:pointer}.work .btn:focus-within{outline:2px solid #1f5fbf}.work .btn input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}
+.filters{display:flex;gap:4px;margin-bottom:6px}.filters button{padding:4px 10px;font-size:12.5px}.filters button[aria-pressed=true]{background:#26344a;border-color:#26344a;color:#fff}
+.ilist ul{list-style:none;margin:0;padding:0;max-height:70vh;overflow:auto;border:1px solid #e6e9ed;border-radius:10px}
+.ilist li button{display:flex;gap:6px;align-items:center;width:100%;border:0;border-bottom:1px solid #eef0f3;border-radius:0;text-align:left;padding:7px 8px;font-size:13px}
+.ilist li button[aria-current=true]{background:#e8f0fc;box-shadow:inset 3px 0 #1f5fbf}.ilist li b{white-space:nowrap}.ilist li .nm{flex:1;min-width:0}
+.st{font-size:12.5px;font-weight:700;white-space:nowrap;border-radius:5px;padding:0 5px}.st확인{background:#e3f4e7;color:#1c6b31}.st보완요청{background:#fde6e4;color:#a3241a}.st보류{background:#fdf0d5;color:#845500}
+.detail{min-width:0;outline:none}.detail h3{border-bottom:1px solid #e6e9ed;padding-bottom:3px}
+.detail .scroll table{min-width:0;font-size:12.5px}.detail th,.detail td{padding:5px 4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:0}.facts div{background:#f7f8fa;border-radius:8px;padding:5px 8px}.facts dt{font-size:12.5px;color:#5b6573}.facts dd{margin:0;font-weight:700}
+.act{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.act button[aria-pressed=true]{color:#fff;border-color:transparent}
+.act [data-status=확인][aria-pressed=true]{background:#2f7d46}.act [data-status=보완요청][aria-pressed=true]{background:#b3261e}.act [data-status=보류][aria-pressed=true]{background:#8a6100}
+.detail textarea{width:100%;min-height:60px;font:inherit;padding:8px;border:1px solid #c3cad3;border-radius:8px}
+.nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+@media (max-width:760px){.split{grid-template-columns:1fr}.ilist ul{max-height:230px}.money.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.appbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#26344a;color:#fff;border-radius:12px;padding:8px 12px;margin-top:8px}
+.appbar .src{font-weight:700;margin-right:auto}.appbar button,.appbar .btn{background:transparent;color:#fff;border:1px solid #6c7b95;border-radius:8px;padding:6px 12px;cursor:pointer}
+.appbar button:hover,.appbar .btn:hover{background:#3a4a66}.appbar button[aria-pressed=true]{background:#fff;color:#26344a}
+.appbar .btn{position:relative}.appbar .btn:focus-within{outline:2px solid #fff}.appbar .btn input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.appbar select{font:inherit;padding:5px 8px;border-radius:8px;border:0}.appbar .saved{width:100%;font-size:12.5px;color:#c9d3e6}.appbar .saved:empty{display:none}
+.appbar .ghost{border-color:transparent;color:#c9d3e6}
+#summary{margin-top:10px}
+.kpi{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end}.kpi div{display:flex;flex-direction:column}.kpi span{font-size:12.5px;color:#5b6573}.kpi b{font-size:18px}
+.kpi .total strong{font-size:32px;line-height:1.2;color:#154a94}
+.kpi .prog{margin-left:auto;min-width:220px}.kpi .prog b{font-size:15px}.kpi progress{width:100%;height:10px;accent-color:#2f9159}
+#sumBottom .chips{margin:8px 0}
+.ilist{position:sticky;top:62px}.ilist ul{max-height:calc(100vh - 120px);position:relative}
+.detail{border:1px solid #e6e9ed;border-radius:10px}
+.dbody{padding:10px 12px}.dbody h3{margin-top:12px}
+.dfoot{position:sticky;bottom:0;z-index:3;border-top:2px solid #c3cad3;background:#f7f8fa;padding:8px 12px;border-radius:0 0 10px 10px;box-shadow:0 -6px 14px rgba(20,30,50,.08)}
+.dfoot .act{margin:0;align-items:center}.dfoot .act button{font-weight:700;padding:7px 16px}.dfoot .act .gap{margin-left:auto}.dfoot .act [data-move]{font-weight:400;padding:7px 10px}
+.dfoot textarea{min-height:36px;height:36px;padding:5px 8px;margin-top:6px;display:block}
+.dfoot .foot{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;margin-top:4px}.dfoot .foot p{margin:0}.dfoot .foot button{padding:2px 8px;font-size:12.5px}
+kbd{font:inherit;font-size:12.5px;border:1px solid #c3cad3;border-bottom-width:2px;border-radius:4px;padding:0 5px;background:#fff}
+@media (max-width:760px){.ilist{position:static}.appbar,.dfoot{position:static}.detail .scroll table{min-width:520px}.detail td{overflow-wrap:normal}.ilist ul{max-height:220px}.dfoot .act .gap{margin-left:0}.kpi .prog{margin-left:0;width:100%}.keys{display:none}}
+#error{border-color:#e3a29c;background:#fdf0ef;color:#8c1f16}
+[hidden]{display:none!important}
+/* 6단계: 1장 보고서 */
+#report{background:#fff;border:1px solid #9aa3af;padding:18px;margin-top:10px}
+.rhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.sign{width:auto;border:1px solid #111}.sign th,.sign td{border:1px solid #111;background:#fff;color:#111;text-align:center;width:72px;padding:2px 4px;font-size:12.5px}.sign td{height:48px}
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.money div{background:#e8f0fc;border-radius:8px;padding:8px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.money strong{display:block;font-size:18px}
+.opinion{border:1px solid #888;height:52px}
+@media (max-width:520px){.money{grid-template-columns:1fr}.sign th,.sign td{width:64px}}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff;font-size:11px}
+  body:has(#report) main>:not(#result),body:has(#report) #result>:not(#panel),body:has(#report) #panel>:not(#report){display:none!important}
+  main{max-width:none;padding:0;margin:0}#panel{border:0;padding:0;margin:0}
+  #report{border:0;margin:0;padding:0}
+  #report table{font-size:10px}#report th,#report td{padding:2px 6px}#report .sign td{height:40px}
+  #report h3{margin:7px 0 3px}#report .checks td,#report .checks th{padding:1px 5px}#report .checks input{width:11px;height:11px}#report p{margin:0 0 4px}.money{margin:6px 0}.money strong{font-size:15px}.opinion{height:40px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>협력사 기성 검토</h1>
+<p class="sub" id="intro">파일은 이 PC 안에서만 읽고 밖으로 보내지 않습니다. 승인·반려와 발송은 사람이 합니다.</p>
+
+<div id="setup">
+<section class="card">
+  <h2>입력 파일</h2>
+  <div class="files">
+    <label class="file" title="계약수량, 전회누계, 금회신청"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14h7M9 17h4"/></svg><b>내역서</b><span class="tag req">필수</span><span class="name">파일 선택</span><input type="file" data-key="내역서" accept=".xlsx" aria-label="내역서 파일"></label>
+    <label class="file" title="항목번호별 산출 근거"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 6h8v3H8zM8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg><b>수량산출서</b><span class="tag req">필수</span><span class="name">파일 선택</span><input type="file" data-key="수량산출서" accept=".xlsx" aria-label="수량산출서 파일"></label>
+    <label class="file" title="누계공정률"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/></svg><b>공정진행현황</b><span class="tag opt">선택</span><span class="name">파일 선택</span><input type="file" data-key="공정진행현황" accept=".xlsx" aria-label="공정진행현황 파일"></label>
+    <label class="file" title="계약단가, 신청단가"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M7 9l2.5 7L12 10l2.5 6L17 9M6.5 12h11"/></svg><b>단가</b><span class="tag opt">선택</span><span class="name">파일 선택</span><input type="file" data-key="단가" accept=".xlsx" aria-label="단가 파일"></label>
+    <label class="file" title="판독하지 않고 열어 보기만 합니다"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></svg><b>도면</b><span class="tag opt">선택</span><span class="name">파일 선택</span><input type="file" id="drawings" accept=".pdf,.dwg,.dxf" multiple aria-label="도면 파일"></label>
+  </div>
+</section>
+
+<details class="card keyin" id="dedBox">
+  <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-2.3-1.5L14.4 21l-2.4-1.5L9.6 21l-2.3-1.5L5 21zM9 12h6"/></svg><h2>공제 입력</h2></summary>
+  <form class="ded" id="dedForm" novalidate>
+    <label>구분<select name="kind"><option>선급금</option><option>기타</option></select></label>
+    <label data-for="기타">항목명<input name="name" autocomplete="off"></label>
+    <label data-for="기타">입력 방식<select name="mode"><option value="rate">비율(%)</option><option value="amount">금액(원)</option></select></label>
+    <label><span id="dedValueLabel">공제율(%)</span><input name="value" inputmode="decimal" autocomplete="off"></label>
+    <label data-for="기타">근거 (선택)<input name="basis" autocomplete="off"></label>
+    <button class="primary">추가</button>
+  </form>
+  <p class="sub" id="dedMsg" role="alert"></p>
+  <div id="dedList"></div>
+  <p class="sub" style="margin-top:6px">비율은 선급금·기타 모두 <b>신청액</b>에 곱해 원 단위로 반올림합니다. 신청액은 단가 파일이 있어야 계산됩니다.</p>
+</details>
+
+<details class="card keyin" id="costBox">
+  <summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5.5a3.5 3.5 0 010 6M18 14.5c2 .8 3 2.800 3 5.5"/></svg><h2>투입원가 입력</h2></summary>
+  <form class="ded" id="costForm" novalidate>
+    <label>투입공수(인·일)<input name="공수" inputmode="decimal" autocomplete="off"></label>
+    <label>평균단가(원)<input name="평균단가" inputmode="numeric" autocomplete="off"></label>
+    <label>노무비율(%)<input name="노무비율" inputmode="decimal" autocomplete="off"></label>
+  </form>
+  <p class="sub" id="costMsg" role="alert"></p>
+  <div id="costOut" aria-live="polite"></div>
+  <p class="sub" style="margin-top:6px">노무비 = 투입공수 × 평균단가, 전체원가 = 노무비 ÷ 노무비율. 전체원가가 지급 검토액(신청액 − 공제액)보다 크면 경고, 같거나 작으면 OK입니다. 지급 검토액은 공제를 입력해야 계산됩니다.</p>
+</details>
+
+<section class="card">
+  <div class="bar" style="margin-top:0">
+    <button class="primary" id="run">점검 시작</button>
+    <button id="blind">내 판정 먼저 적기 (합격선 확인)</button>
+    <span class="sub">가짜 샘플:</span>
+    <button data-sample="기본">기본</button>
+    <button data-sample="철골">하이테크 철골</button>
+  </div>
+  </section>
+
+</div>
+
+<section class="card" id="error" role="alert" hidden></section>
+
+<section class="card" id="human" hidden>
+  <h2>내 판정 먼저 적기 <span class="tag man">사람</span></h2>
+  <p class="sub">에이전트 결과를 보기 전에 원본 파일을 보고 적습니다. 합격선은 <b>전 항목 일치</b>입니다.</p>
+  <div class="scroll"><table><thead><tr><th>항목</th><th>품명</th><th>내 판정</th><th>비교 결과</th></tr></thead><tbody id="humanRows"></tbody></table></div>
+  <div class="bar"><button class="primary" id="compare">비교하기</button><strong id="score"></strong></div>
+</section>
+
+<div id="result" hidden>
+  <div class="appbar" id="appbar"></div>
+  <section class="card" id="summary" aria-label="결론 요약"><div id="sumTop"></div><div class="tiles" id="tiles"></div><div id="sumBottom"></div></section>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <section class="card" id="panel"></section>
+</div>
+</main>
+
+<div id="pick" popover aria-label="항목 목록"></div>
+
+<script>
+'use strict';
+const SAMPLES = {"기본":{"입력":{"내역서":[[{"v":"항목번호","dec":null},{"v":"품명","dec":null},{"v":"단위","dec":null},{"v":"계약수량","dec":null},{"v":"전회누계","dec":null},{"v":"금회신청","dec":null}],[{"v":"S-001","dec":null},{"v":"철골 세우기","dec":null},{"v":"t","dec":null},{"v":50,"dec":null},{"v":20,"dec":null},{"v":10,"dec":2}],[{"v":"S-002","dec":null},{"v":"고력볼트 체결","dec":null},{"v":"개","dec":null},{"v":3000,"dec":null},{"v":1000,"dec":null},{"v":500,"dec":null}],[{"v":"S-003","dec":null},{"v":"데크플레이트 설치","dec":null},{"v":"㎡","dec":null},{"v":800,"dec":null},{"v":700,"dec":null},{"v":150,"dec":null}],[{"v":"S-004","dec":null},{"v":"앵커볼트 설치","dec":null},{"v":"개","dec":null},{"v":200,"dec":null},{"v":100,"dec":null},{"v":40,"dec":null}],[{"v":"S-005","dec":null},{"v":"내화뿜칠","dec":null},{"v":"㎡","dec":null},{"v":1000,"dec":null},{"v":300,"dec":null},{"v":200,"dec":null}],[{"v":"S-006","dec":null},{"v":"스터드볼트 설치","dec":null},{"v":"개","dec":null},{"v":2000,"dec":null},{"v":800,"dec":null},{"v":300,"dec":null}]],"수량산출서":[[{"v":"항목번호","dec":null},{"v":"부재","dec":null},{"v":"규격","dec":null},{"v":"길이(m)","dec":null},{"v":"단위중량(kg/m)","dec":null},{"v":"개수","dec":null},{"v":"수량","dec":null},{"v":"수량단위","dec":null}],[{"v":"S-001","dec":null},{"v":"C1 기둥","dec":null},{"v":"H-400×200×8×13","dec":null},{"v":8,"dec":null},{"v":66,"dec":null},{"v":8,"dec":null},{"v":4224,"dec":null},{"v":"kg","dec":null}],[{"v":"S-001","dec":null},{"v":"G1 보","dec":null},{"v":"H-300×150×6.5×9","dec":null},{"v":6,"dec":null},{"v":36.7,"dec":null},{"v":14,"dec":null},{"v":3082.8,"dec":null},{"v":"kg","dec":null}],[{"v":"S-001","dec":null},{"v":"B1 작은보","dec":null},{"v":"H-200×100×5.5×8","dec":null},{"v":5,"dec":null},{"v":21.3,"dec":null},{"v":16,"dec":null},{"v":1704,"dec":null},{"v":"kg","dec":null}],[{"v":"S-002","dec":null},{"v":"볼트","dec":null},{"v":"M20","dec":null},null,null,null,{"v":500,"dec":null},{"v":"개","dec":null}],[{"v":"S-003","dec":null},{"v":"데크","dec":null},null,null,null,null,{"v":150,"dec":null},{"v":"㎡","dec":null}],[{"v":"S-004","dec":null},{"v":"앵커","dec":null},{"v":"M24","dec":null},null,null,null,{"v":40,"dec":null},{"v":"개","dec":null}],[{"v":"S-005","dec":null},{"v":"보 뿜칠","dec":null},null,null,null,null,{"v":200,"dec":null},{"v":"㎡","dec":null}],[null,{"v":"가새","dec":null},{"v":"L-75×75×6","dec":null},{"v":4,"dec":null},{"v":6.85,"dec":null},{"v":10,"dec":null},{"v":274,"dec":null},{"v":"kg","dec":null}]],"공정진행현황":[[{"v":"항목번호","dec":null},{"v":"품명","dec":null},{"v":"누계공정률(%)","dec":null}],[{"v":"S-001","dec":null},{"v":"철골 세우기","dec":null},{"v":60,"dec":null}],[{"v":"S-002","dec":null},{"v":"고력볼트 체결","dec":null},{"v":50,"dec":null}],[{"v":"S-003","dec":null},{"v":"데크플레이트 설치","dec":null},{"v":100,"dec":null}],[{"v":"S-004","dec":null},{"v":"앵커볼트 설치","dec":null},{"v":60,"dec":null}],[{"v":"S-005","dec":null},{"v":"내화뿜칠","dec":null},{"v":50,"dec":null}],[{"v":"S-006","dec":null},{"v":"스터드볼트 설치","dec":null},{"v":60,"dec":null}]]},"단가":{"단가":[[{"v":"항목번호","dec":null},{"v":"계약단가","dec":null},{"v":"신청단가","dec":null}],[{"v":"S-001","dec":null},{"v":450000,"dec":null},{"v":450000,"dec":null}],[{"v":"S-002","dec":null},{"v":1200,"dec":null},{"v":1500,"dec":null}],[{"v":"S-003","dec":null},{"v":30000,"dec":null},{"v":30000,"dec":null}],[{"v":"S-004","dec":null},{"v":8000,"dec":null},{"v":8000,"dec":null}],[{"v":"S-005","dec":null},{"v":15000,"dec":null},{"v":15000,"dec":null}],[{"v":"S-006","dec":null},{"v":2000,"dec":null},{"v":2000,"dec":null}]]},"공제":{"계약조건":[[{"v":"구분","dec":null},{"v":"값","dec":null}],[{"v":"선급금공제율","dec":null},{"v":10,"dec":null}]],"대납비용":[[{"v":"발생월","dec":null},{"v":"내용","dec":null},{"v":"금액","dec":null},{"v":"증빙","dec":null}],[{"v":"2026-12","dec":null},{"v":"장비 대여 대납","dec":null},{"v":300000,"dec":null},{"v":"가짜증빙-01","dec":null}],[{"v":"2026-12","dec":null},{"v":"전기·용수 대납","dec":null},{"v":50000,"dec":null},{"v":"가짜증빙-02","dec":null}]],"기타공제":[[{"v":"내용","dec":null},{"v":"금액","dec":null},{"v":"근거","dec":null}]]}},"철골":{"입력":{"내역서":[[{"v":"항목번호","dec":null},{"v":"품명","dec":null},{"v":"단위","dec":null},{"v":"계약수량","dec":null},{"v":"전회누계","dec":null},{"v":"금회신청","dec":null}],[{"v":"ST-01","dec":null},{"v":"철골기둥 설치","dec":null},{"v":"t","dec":null},{"v":1200,"dec":null},{"v":600,"dec":null},{"v":106.76,"dec":null}],[{"v":"ST-02","dec":null},{"v":"대형 트러스 설치","dec":null},{"v":"t","dec":null},{"v":900,"dec":null},{"v":300,"dec":null},{"v":118,"dec":null}],[{"v":"ST-03","dec":null},{"v":"철골 큰보 설치","dec":null},{"v":"t","dec":null},{"v":1500,"dec":null},{"v":800,"dec":null},{"v":147.42,"dec":null}],[{"v":"ST-04","dec":null},{"v":"철골 작은보 설치","dec":null},{"v":"t","dec":null},{"v":700,"dec":null},{"v":350,"dec":null},{"v":70.55,"dec":null}],[{"v":"ST-05","dec":null},{"v":"브레이스 설치","dec":null},{"v":"t","dec":null},{"v":150,"dec":null},{"v":60,"dec":null},{"v":10.73,"dec":null}],[{"v":"ST-06","dec":null},{"v":"고력볼트 본조임","dec":null},{"v":"개","dec":null},{"v":80000,"dec":null},{"v":40000,"dec":null},{"v":9600,"dec":null}],[{"v":"ST-07","dec":null},{"v":"데크플레이트 설치","dec":null},{"v":"㎡","dec":null},{"v":24000,"dec":null},{"v":21000,"dec":null},{"v":3500,"dec":null}],[{"v":"ST-08","dec":null},{"v":"스터드볼트 용접","dec":null},{"v":"개","dec":null},{"v":60000,"dec":null},{"v":20000,"dec":null},{"v":8000,"dec":null}],[{"v":"ST-09","dec":null},{"v":"앵커볼트 설치","dec":null},{"v":"개","dec":null},{"v":1600,"dec":null},{"v":1400,"dec":null},{"v":120,"dec":null}],[{"v":"ST-10","dec":null},{"v":"철골 내화뿜칠","dec":null},{"v":"㎡","dec":null},{"v":18000,"dec":null},{"v":5000,"dec":null},{"v":2000,"dec":null}]],"수량산출서":[[{"v":"항목번호","dec":null},{"v":"부재","dec":null},{"v":"규격","dec":null},{"v":"길이(m)","dec":null},{"v":"단위중량(kg/m)","dec":null},{"v":"개수","dec":null},{"v":"수량","dec":null},{"v":"수량단위","dec":null}],[{"v":"ST-01","dec":null},{"v":"C1 기둥","dec":null},{"v":"H-400×400×13×21","dec":null},{"v":10.5,"dec":null},{"v":172,"dec":null},{"v":40,"dec":null},{"v":72240,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-01","dec":null},{"v":"C2 기둥","dec":null},{"v":"H-350×350×12×19","dec":null},{"v":10.5,"dec":null},{"v":137,"dec":null},{"v":24,"dec":null},{"v":34524,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-02","dec":null},{"v":"TR1 상현재","dec":null},{"v":"H-400×400×13×21","dec":null},{"v":18,"dec":null},{"v":172,"dec":null},{"v":16,"dec":null},{"v":49536,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-02","dec":null},{"v":"TR1 하현재","dec":null},{"v":"H-350×350×12×19","dec":null},{"v":18,"dec":null},{"v":137,"dec":null},{"v":16,"dec":null},{"v":39456,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-02","dec":null},{"v":"TR1 사재","dec":null},{"v":"H-200×200×8×12","dec":null},{"v":4.5,"dec":null},{"v":49.9,"dec":null},{"v":96,"dec":null},{"v":21556.8,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-03","dec":null},{"v":"G1 큰보","dec":null},{"v":"H-900×300×16×28","dec":null},{"v":12,"dec":null},{"v":243,"dec":null},{"v":30,"dec":null},{"v":87480,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-03","dec":null},{"v":"G2 큰보","dec":null},{"v":"H-700×300×13×24","dec":null},{"v":9,"dec":null},{"v":185,"dec":null},{"v":36,"dec":null},{"v":59940,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-04","dec":null},{"v":"B1 작은보","dec":null},{"v":"H-600×200×11×17","dec":null},{"v":9,"dec":null},{"v":106,"dec":null},{"v":48,"dec":null},{"v":45792,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-04","dec":null},{"v":"B2 작은보","dec":null},{"v":"H-400×200×8×13","dec":null},{"v":6,"dec":null},{"v":66,"dec":null},{"v":60,"dec":null},{"v":24760,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-05","dec":null},{"v":"BR1 수직브레이스","dec":null},{"v":"L-100×100×10","dec":null},{"v":6,"dec":null},{"v":14.9,"dec":null},{"v":120,"dec":null},{"v":10728,"dec":null},{"v":"kg","dec":null}],[null,{"v":"BR3 수평브레이스","dec":null},{"v":"L-90×90×10","dec":null},{"v":5,"dec":null},{"v":13.3,"dec":null},{"v":40,"dec":null},{"v":2660,"dec":null},{"v":"kg","dec":null}],[{"v":"ST-06","dec":null},{"v":"고력볼트","dec":null},{"v":"M22","dec":null},null,null,null,{"v":9600,"dec":null},{"v":"개","dec":null}],[{"v":"ST-07","dec":null},{"v":"데크","dec":null},{"v":"THK 1.2","dec":null},null,null,null,{"v":3500,"dec":null},{"v":"㎡","dec":null}],[{"v":"ST-08","dec":null},{"v":"스터드","dec":null},{"v":"Ø19","dec":null},null,null,null,{"v":8000,"dec":null},{"v":"개","dec":null}],[{"v":"ST-09","dec":null},{"v":"앵커","dec":null},{"v":"M30","dec":null},null,null,null,{"v":120,"dec":null},{"v":"개","dec":null}]],"공정진행현황":[[{"v":"항목번호","dec":null},{"v":"품명","dec":null},{"v":"누계공정률(%)","dec":null}],[{"v":"ST-01","dec":null},{"v":"철골기둥 설치","dec":null},{"v":60,"dec":null}],[{"v":"ST-02","dec":null},{"v":"대형 트러스 설치","dec":null},{"v":50,"dec":null}],[{"v":"ST-03","dec":null},{"v":"철골 큰보 설치","dec":null},{"v":60,"dec":null}],[{"v":"ST-04","dec":null},{"v":"철골 작은보 설치","dec":null},{"v":65,"dec":null}],[{"v":"ST-05","dec":null},{"v":"브레이스 설치","dec":null},{"v":50,"dec":null}],[{"v":"ST-06","dec":null},{"v":"고력볼트 본조임","dec":null},{"v":65,"dec":null}],[{"v":"ST-07","dec":null},{"v":"데크플레이트 설치","dec":null},{"v":100,"dec":null}],[{"v":"ST-08","dec":null},{"v":"스터드볼트 용접","dec":null},{"v":50,"dec":null}],[{"v":"ST-09","dec":null},{"v":"앵커볼트 설치","dec":null},{"v":100,"dec":null}],[{"v":"ST-10","dec":null},{"v":"철골 내화뿜칠","dec":null},{"v":40,"dec":null}]]},"단가":{"단가":[[{"v":"항목번호","dec":null},{"v":"계약단가","dec":null},{"v":"신청단가","dec":null}],[{"v":"ST-01","dec":null},{"v":450000,"dec":null},{"v":450000,"dec":null}],[{"v":"ST-02","dec":null},{"v":620000,"dec":null},{"v":620000,"dec":null}],[{"v":"ST-03","dec":null},{"v":430000,"dec":null},{"v":430000,"dec":null}],[{"v":"ST-04","dec":null},{"v":430000,"dec":null},{"v":430000,"dec":null}],[{"v":"ST-05","dec":null},{"v":480000,"dec":null},{"v":480000,"dec":null}],[{"v":"ST-06","dec":null},{"v":1100,"dec":null},{"v":1350,"dec":null}],[{"v":"ST-07","dec":null},{"v":18000,"dec":null},{"v":18000,"dec":null}],[{"v":"ST-08","dec":null},{"v":1500,"dec":null},{"v":1500,"dec":null}],[{"v":"ST-09","dec":null},{"v":12000,"dec":null},{"v":12000,"dec":null}],[{"v":"ST-10","dec":null},{"v":14000,"dec":null},{"v":14000,"dec":null}]]},"공제":{"계약조건":[[{"v":"구분","dec":null},{"v":"값","dec":null}],[{"v":"선급금공제율","dec":null},{"v":10,"dec":null}]],"대납비용":[[{"v":"발생월","dec":null},{"v":"내용","dec":null},{"v":"금액","dec":null},{"v":"증빙","dec":null}],[{"v":"2026-12","dec":null},{"v":"타워크레인 사용료 대납","dec":null},{"v":12000000,"dec":null},{"v":"가짜증빙-01","dec":null}],[{"v":"2026-12","dec":null},{"v":"가설전기 사용료 대납","dec":null},{"v":1800000,"dec":null},{"v":"가짜증빙-02","dec":null}]],"기타공제":[[{"v":"내용","dec":null},{"v":"금액","dec":null},{"v":"근거","dec":null}]]}}};
+
+/* ===== 엑셀 읽기 ===== */
+const unxml = s => s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (m, e) =>
+  e[0] === '#' ? String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[e]);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const attr = (s, name) => (s.match(new RegExp('(?:^|\\s)' + name + '="([^"]*)"')) || [])[1];
+const textOf = xml => [...xml.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '').matchAll(/<(?:\w+:)?t(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?t>/g)].map(m => unxml(m[1])).join('');
+
+/* { 시트이름: [[{v, dec}]] }  dec = 표시 서식의 소수 자릿수(일반 서식이면 null) */
+function parseXlsx(get) {
+  const shared = [...get('xl/sharedStrings.xml').matchAll(/<(?:\w+:)?si>([\s\S]*?)<\/(?:\w+:)?si>/g)].map(m => textOf(m[1]));
+  const styles = get('xl/styles.xml');
+  const codes = {};
+  for (const m of styles.matchAll(/<(?:\w+:)?numFmt\s([^>]*?)\/?>/g)) codes[attr(m[1], 'numFmtId')] = unxml(attr(m[1], 'formatCode') || '');
+  const builtin = { 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%' };
+  const xfs = (styles.match(/<(?:\w+:)?cellXfs\b[^>]*>([\s\S]*?)<\/(?:\w+:)?cellXfs>/) || [])[1] || '';
+  const formats = [...xfs.matchAll(/<(?:\w+:)?xf\b([^>]*)>/g)].map(m => { const id = attr(m[1], 'numFmtId'); return codes[id] || builtin[id] || ''; });
+  const targets = {};
+  for (const m of get('xl/_rels/workbook.xml.rels').matchAll(/<Relationship\s([^>]*?)\/?>/g)) targets[attr(m[1], 'Id')] = attr(m[1], 'Target');
+  const sheets = {};
+  for (const m of get('xl/workbook.xml').matchAll(/<(?:\w+:)?sheet\s([^>]*?)\/?>/g)) {
+    const t = targets[attr(m[1], 'r:id')];
+    const rows = [];
+    for (const r of get(t[0] === '/' ? t.slice(1) : 'xl/' + t).matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+      const row = [];
+      let col = 0;
+      for (const c of (r[2] || '').matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
+        const ref = attr(c[1], 'r');
+        if (ref) col = [...ref.match(/^[A-Z]+/)[0]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+        const type = attr(c[1], 't'), body = c[2] || '', format = formats[Number(attr(c[1], 's') || 0)] || '';
+        const raw = (body.match(/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/) || [])[1];
+        let v = '', dec = null;
+        if (type === 'inlineStr') v = textOf(body);
+        else if (raw !== undefined) v = type === 's' ? shared[Number(raw)] : type === 'str' || type === 'e' ? unxml(raw) : Number(raw);
+        else if (/<(?:\w+:)?f\b/.test(body)) v = '#계산값없음';
+        if (typeof v === 'number') {
+          const zeros = (format.split(';')[0].match(/0(?:\.(0+))?(?=[^0]*$)/) || null);
+          if (zeros) dec = (zeros[1] || '').length;
+          if (format.includes('%')) v = Number((v * 100).toFixed(8));
+        }
+        row[col++] = { v, dec };
+      }
+      rows[attr(r[1], 'r') ? Number(attr(r[1], 'r')) - 1 : rows.length] = row;
+    }
+    sheets[unxml(attr(m[1], 'name'))] = Array.from(rows, r => r || []);
+  }
+  return sheets;
+}
+
+
+async function openXlsx(buf) {
+  const b = new Uint8Array(buf), v = new DataView(b.buffer);
+  let end = b.length - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('xlsx 파일이 아니거나 암호가 걸려 있습니다.');
+  let p = v.getUint32(end + 16, true);
+  const files = {};
+  for (let i = 0, count = v.getUint16(end + 10, true); i < count; i++) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), len = v.getUint16(p + 28, true), local = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + len));
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const data = b.subarray(start, start + size);
+    if (/\.(xml|rels)$/.test(name)) files[name] = method ? await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : new TextDecoder().decode(data);
+    p += 46 + len + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return parseXlsx(name => files[name] || '');
+}
+
+/* ===== 계산 로직 (scripts/gisung.js와 동일) ===== */
+const books = {};
+const opt = { 입력: '입력 파일', 단가: '단가 파일', 공제: '공제 파일', 원가: '원가 파일' };
+const book = key => books[key] || null;
+function fail(message) { throw new Error(message); }
+const norm = s => String(s ?? '').replace(/\(.*?\)|\s/g, '');
+const fmt = n => (n === null || n === undefined ? '미확인' : n.toLocaleString('ko-KR', { maximumFractionDigits: 3 }));
+
+
+/* 시트를 객체 목록으로. 파일이 없으면 null, 시트나 열이 없으면 중단 */
+function table(key, sheet, cols) {
+  const b = book(key);
+  if (!b) return null;
+  const rows = b[sheet];
+  if (!rows) fail(`${opt[key]}에 "${sheet}" 시트가 없습니다.`);
+  const at = rows.findIndex(r => r.some(c => c && norm(c.v) === cols[0]));
+  if (at < 0) fail(`${opt[key]} ${sheet}: "${cols[0]}" 머리글이 없습니다.`);
+  const names = Array.from(rows[at], c => norm(c && c.v));
+  const missing = cols.filter(c => !names.includes(c));
+  if (missing.length) fail(`${opt[key]} ${sheet}: 빠진 열 (${missing.join(', ')})`);
+  return rows.slice(at + 1).map((r, i) => {
+    const rec = { line: at + i + 2, dec: {} };
+    for (const c of cols) { const cell = r[names.indexOf(c)]; rec[c] = String(cell ? cell.v : '').trim(); rec.dec[c] = cell ? cell.dec : null; }
+    return rec;
+  }).filter(rec => cols.some(c => rec[c] !== '') && !['합계', '소계', '총계'].includes(norm(rec[cols[0]])));
+}
+
+/* 빈칸·문자는 null (0으로 바꾸지 않는다) */
+const num = s => { if (s === '' || s === undefined) return null; const n = Number(String(s).replace(/[,%]/g, '')); return Number.isFinite(n) ? n : null; };
+/* 허용 오차: 표시된 소수 자릿수로 반올림해 같으면 같은 값 */
+const decimals = (value, dec) => dec ?? (String(Number(value.toFixed(6))).split('.')[1] || '').length;
+const round = (v, d) => Math.round(v * 10 ** d + 1e-7) / 10 ** d;
+const same = (a, b, d) => round(a, d) === round(b, d);
+const unit = s => { const u = s.toLowerCase().replace(/\s/g, ''); return { ton: 't', '톤': 't', m2: '㎡', 'm²': '㎡', ea: '개', m3: '㎥', 'm³': '㎥' }[u] || u; };
+
+function load() {
+  const boq = table('입력', '내역서', ['항목번호', '품명', '단위', '계약수량', '전회누계', '금회신청']);
+  const calc = table('입력', '수량산출서', ['항목번호', '부재', '규격', '길이', '단위중량', '개수', '수량', '수량단위']);
+  if (!boq || !calc) fail(`필수 입력 파일이 없습니다: ${opt.입력}`);
+  const ids = boq.map(b => b.항목번호).filter(Boolean);
+  const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
+  if (dup.length) fail(`내역서 항목번호 중복: ${[...new Set(dup)].join(', ')}`);
+  return { boq, calc, ids: new Set(ids) };
+}
+
+function intake() {
+  const { boq, calc, ids } = load();
+  const unlinked = [
+    ...boq.filter(b => !b.항목번호).map(b => ({ key: `내역서 ${b.line}행`, name: b.품명, spec: '', reason: '항목번호 없음' })),
+    ...calc.filter(c => !ids.has(c.항목번호)).map(c => ({ key: `산출서 ${c.line}행`, name: c.부재, spec: c.규격, reason: c.항목번호 ? `내역서에 없는 항목번호 ${c.항목번호}` : '항목번호 없음' }))
+  ];
+  return { 내역항목: ids.size, 산출행: calc.length, 연결불가: unlinked, 내역목록: boq.map(b => ({ id: b.항목번호, name: b.품명 })) };
+}
+
+/* 공정률·기성률 비교. 전체는 계약금액(계약수량 × 계약단가) 가중. 값이 하나라도 없으면 전체는 미확인 */
+function rates(boq, progressItems) {
+  const rows = table('단가', '단가', ['항목번호', '계약단가', '신청단가']);
+  const price = new Map((rows || []).map(r => [r.항목번호, num(r.계약단가)]));
+  const one = v => (v === null ? null : Math.round(v * 10 + 1e-7) / 10);
+  const raw = boq.filter(b => b.항목번호).map(b => {
+    const [q, prev, claim] = ['계약수량', '전회누계', '금회신청'].map(k => num(b[k])), p = price.get(b.항목번호) ?? null;
+    const billed = q > 0 && prev !== null && claim !== null ? (prev + claim) / q * 100 : null;
+    return { id: b.항목번호, name: b.품명, rate: progressItems[b.항목번호]?.rate ?? null, billed, amount: q !== null && p !== null ? Math.round(q * p) : null };
+  });
+  const sum = raw.reduce((s, x) => s + (x.amount ?? 0), 0);
+  const ready = sum > 0 && raw.every(x => x.rate !== null && x.billed !== null && x.amount !== null);
+  const weighted = key => one(raw.reduce((s, x) => s + x.amount * x[key], 0) / sum);
+  const total = ready ? { 공정률: weighted('rate'), 기성률: weighted('billed') } : { 공정률: null, 기성률: null };
+  total.차이 = ready ? one(total.기성률 - total.공정률) : null;
+  return { 전체: total, 항목: raw.map(x => ({ id: x.id, name: x.name, 공정률: x.rate, 기성률: one(x.billed), 계약금액: x.amount })) };
+}
+
+function progress() {
+  const { boq } = load();
+  const rows = book('입력')['공정진행현황'] ? table('입력', '공정진행현황', ['항목번호', '품명', '누계공정률']) : null;
+  if (!rows) return { 상태: '미확인', 사유: '공정진행현황 없음', items: {}, 비율: rates(boq, {}) };
+  const map = new Map();
+  for (const r of rows) { if (map.has(r.항목번호)) fail(`공정진행현황 항목번호 중복: ${r.항목번호}`); map.set(r.항목번호, r); }
+  const items = {};
+  for (const b of boq.filter(b => b.항목번호)) {
+    const p = map.get(b.항목번호), rate = p ? num(p.누계공정률) : null;
+    const [q, prev, claim] = ['계약수량', '전회누계', '금회신청'].map(k => num(b[k]));
+    if (rate === null || rate < 0 || rate > 100) { items[b.항목번호] = { rate: null, check: `공정률 확인 필요${p ? ` (${p.line}행)` : ''}` }; continue; }
+    if (q === null || prev === null || claim === null) { items[b.항목번호] = { rate, check: '내역서 수량 값 확인' }; continue; }
+    const total = prev + claim, allowed = q * rate / 100, d = decimals(claim, b.dec.금회신청);
+    items[b.항목번호] = { rate, allowed, total, issue: round(total, d) > round(allowed, d) ? `공정률 초과: 공정 ${fmt(rate)}% 기준 ${fmt(allowed)}${b.단위}, 누계 신청 ${fmt(total)}` : null };
+  }
+  return { 상태: '대조함', items, 비율: rates(boq, items) };
+}
+
+function quantity() {
+  const { boq, calc } = load();
+  const items = {};
+  for (const b of boq.filter(b => b.항목번호)) {
+    const issues = [], checks = [], notes = [], members = calc.filter(c => c.항목번호 === b.항목번호);
+    const [q, prev, claim] = ['계약수량', '전회누계', '금회신청'].map(k => num(b[k]));
+    for (const [k, v] of [['계약수량', q], ['전회누계', prev], ['금회신청', claim]]) if (v === null) checks.push(`내역서 ${b.line}행 ${k} 값 확인`);
+    const u = unit(b.단위);
+    let sum = 0, ok = members.length > 0;
+    for (const m of members) {
+      const where = `산출서 ${m.line}행 ${m.부재}`;
+      const bad = ['길이', '단위중량', '개수', '수량'].filter(k => m[k] !== '' && num(m[k]) === null);
+      if (bad.length) { checks.push(`${where}: ${bad.join(', ')} 숫자 아님`); ok = false; continue; }
+      const [len, w, n, stated] = ['길이', '단위중량', '개수', '수량'].map(k => num(m[k]));
+      const formula = len !== null && w !== null && n !== null ? len * w * n : null;
+      const mu = unit(m.수량단위) || (stated === null ? 'kg' : u);
+      let value = stated;
+      if (formula !== null) {
+        const expected = mu === 't' ? formula / 1000 : formula;
+        if (stated === null) value = expected;
+        else if (!same(expected, stated, decimals(stated, m.dec.수량))) issues.push(`산식 불일치(${m.부재}): 계산 ${fmt(expected)}${mu}, 기재 ${fmt(stated)}${mu}`);
+      }
+      if (value === null) { checks.push(`${where}: 수량 없음`); ok = false; continue; }
+      if (mu === u) sum += value;
+      else if (mu === 'kg' && u === 't') sum += value / 1000;
+      else if (mu === 't' && u === 'kg') sum += value * 1000;
+      else { checks.push(`${where}: 단위 ${mu}가 내역 단위 ${u}와 다름`); ok = false; }
+    }
+    if (!members.length && claim > 0) issues.push('산출 근거 없음');
+    if (ok && claim !== null) {
+      const d = decimals(claim, b.dec.금회신청);
+      if (!same(sum, claim, d)) issues.push(`수량 불일치: 신청 ${fmt(claim)}${b.단위}, 산출 ${fmt(sum)}${b.단위}`);
+      else if (Math.abs(sum - claim) > 1e-6) notes.push(`반올림으로 통과: 신청 ${fmt(claim)}, 산출 ${fmt(sum)} (소수 ${d}자리 기준)`);
+    }
+    if (q !== null && prev !== null && claim !== null && prev + claim > q + 1e-6) issues.push(`계약수량 초과: 누계 ${fmt(prev + claim)}, 계약 ${fmt(q)}`);
+    items[b.항목번호] = { name: b.품명, unit: b.단위, claim, sum: ok ? sum : null, issues, checks, notes, members: members.map(m => m.line) };
+  }
+  return { items };
+}
+
+function price() {
+  const rows = table('단가', '단가', ['항목번호', '계약단가', '신청단가']);
+  const { boq } = load();
+  if (!rows) return { 상태: '미확인', 사유: '단가 파일 없음', items: {}, 신청액: null };
+  const map = new Map();
+  for (const r of rows) { if (map.has(r.항목번호)) fail(`단가 항목번호 중복: ${r.항목번호}`); map.set(r.항목번호, r); }
+  const items = {};
+  let total = 0, known = true;
+  for (const b of boq) {
+    const p = b.항목번호 ? map.get(b.항목번호) : null;
+    const contract = p ? num(p.계약단가) : null, applied = p ? num(p.신청단가) : null, claim = num(b.금회신청);
+    const amount = applied !== null && claim !== null ? Math.round(applied * claim) : null;
+    if (amount === null) known = false; else total += amount;
+    if (!b.항목번호) continue;
+    if (contract === null || applied === null) items[b.항목번호] = { check: '단가 확인 필요' };
+    else items[b.항목번호] = { contract, applied, amount, issue: contract !== applied ? `단가 불일치: 계약 ${fmt(contract)}원, 신청 ${fmt(applied)}원` : null };
+  }
+  return { 상태: '대조함', items, 신청액: known ? total : null };
+}
+
+function deduction() {
+  const p = price();
+  const terms = table('공제', '계약조건', ['구분', '값']);
+  const paid = table('공제', '대납비용', ['발생월', '내용', '금액', '증빙']);
+  const etc = table('공제', '기타공제', ['내용', '금액', '근거']);
+  if (!terms) return { 상태: '미확인', 사유: '공제 파일 없음', 신청액: p.신청액, 공제: [], 공제액: null, 지급검토액: null, 확인: [] };
+  const checks = [], list = [];
+  const term = terms.find(t => norm(t.구분) === '선급금공제율'), rate = term ? num(term.값) : null;
+  if (rate === null || rate < 0 || rate > 100) list.push({ 구분: '선급금', 내용: '공제율 확인 필요', 금액: null });
+  else list.push({ 구분: '선급금', 내용: `신청액 × ${rate}%`, 금액: p.신청액 === null ? null : Math.round(p.신청액 * rate / 100) });
+  for (const [kind, rows, basis] of [['대납비용', paid, '증빙'], ['기타', etc, '근거']]) {
+    for (const r of rows) {
+      list.push({ 구분: kind, 내용: r.내용, 금액: num(r.금액) });
+      if (num(r.금액) === null) checks.push(`${kind} ${r.line}행: 금액 확인`);
+      if (!r[basis]) checks.push(`${kind} ${r.line}행: ${basis} 없음`);
+    }
+  }
+  const total = list.every(x => x.금액 !== null) ? list.reduce((s, x) => s + x.금액, 0) : null;
+  return { 상태: '계산함', 신청액: p.신청액, 공제: list, 공제액: total, 지급검토액: total === null || p.신청액 === null ? null : p.신청액 - total, 확인: checks };
+}
+
+function cost() {
+  const rates = table('원가', '노무단가', ['직종', '노무단가']);
+  const labor = table('원가', '투입인력', ['직종', '공수']);
+  if (!rates) return { 상태: '미확인', 사유: '원가 파일 없음', 투입원가: null, 비율: null, 내역: [] };
+  const map = new Map(rates.map(r => [r.직종, num(r.노무단가)]));
+  const list = labor.map(l => { const manday = num(l.공수), rate = map.get(l.직종) ?? null; return { 직종: l.직종, 공수: manday, 노무단가: rate, 금액: manday !== null && rate !== null ? Math.round(manday * rate) : null }; });
+  const total = list.length && list.every(x => x.금액 !== null) ? list.reduce((s, x) => s + x.금액, 0) : null;
+  const claim = price().신청액;
+  return { 상태: total === null ? '미확인' : '계산함', 범위: '노무비만 (장비·자재 제외)', 투입원가: total, 신청액: claim, 비율: total !== null && claim ? Math.round(total / claim * 1000) / 10 : null, 내역: list };
+}
+
+/* 직접 입력한 값으로 전체원가를 역산: 노무비 = 공수 × 평균단가, 전체원가 = 노무비 ÷ 노무비율. 지급 검토액보다 크면 경고 */
+function keyedCost(manday, rate, ratio, net) {
+  const ok = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const labor = ok(manday) && ok(rate) ? Math.round(manday * rate) : null;
+  const total = labor !== null && ok(ratio) && ratio <= 100 ? Math.round(labor * 100 / ratio) : null;
+  const both = total !== null && net !== null && net !== undefined;
+  return { 상태: total === null ? '미확인' : '계산함', 공수: manday, 평균단가: rate, 노무비율: ratio, 노무비: labor, 전체원가: total, 지급검토액: net ?? null,
+    차이: both ? total - net : null, 결과: both ? (total > net ? '경고' : 'OK') : null };
+}
+
+/* 항목별 최종 판정 */
+function verdicts() {
+  const q = quantity(), pg = progress(), pr = price(), intk = intake();
+  const list = Object.entries(q.items).map(([id, it]) => {
+    const issues = [...it.issues], checks = [...it.checks];
+    for (const src of [pg, pr]) { const x = src.items[id]; if (x?.issue) issues.push(x.issue); if (x?.check) checks.push(x.check); }
+    return { 키: id, 품명: it.name, 단위: it.unit, 신청: it.claim, 산출: it.sum, 공정률: pg.items[id]?.rate ?? null, 신청액: pr.items[id]?.amount ?? null,
+      판정: issues.length ? '불일치' : checks.length ? '입력 확인' : '통과', 사유: [...issues, ...checks], 참고: it.notes, 산출행: it.members };
+  });
+  for (const u of intk.연결불가) list.push({ 키: u.key, 품명: u.name, 판정: '연결 불가', 사유: [u.reason], 참고: [], 산출행: [] });
+  return { list, pg, pr };
+}
+
+const csvCell = v => { let s = String(v ?? ''); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+
+
+/* ===== 화면 ===== */
+const $ = id => document.getElementById(id);
+const esc2 = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const won = n => n === null || n === undefined ? '미확인' : n.toLocaleString('ko-KR') + '원';
+const num3 = n => n === null || n === undefined ? '-' : n.toLocaleString('ko-KR', { maximumFractionDigits: 3 });
+const badge = v => `<span class="v v${v.split(' ')[0]}">${v}</span>`;
+const tag = t => `<span class="tag ${{ 규칙: 'rule', 'AI 판단': 'ai', 사람: 'man' }[t]}">${{ 규칙: '자동 계산', 'AI 판단': 'AI 필요', 사람: '사람 확인' }[t]}</span>`;
+const grid = (heads, rows) => rows.length ? `<div class="scroll"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="sub">해당 없음</p>';
+let data = null, tab = 0, sourceName = {}, drawingList = [];
+
+function download(name, rows) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv' }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function showError(e) { $('error').textContent = e.message || String(e); $('error').hidden = false; $('result').hidden = true; data = null; syncSetup(); }
+function reset() { showSetup = false; $('setup').hidden = false; $('intro').hidden = false; checked.clear(); draw.clear(); reviews = {}; sel = null; filter = '전체'; savedNote = ''; if ($('pick').matches(':popover-open')) $('pick').hidePopover(); $('result').hidden = true; $('human').hidden = true; $('error').hidden = true; data = null; }
+const PARTS = ['내역서', '수량산출서', '공정진행현황'], parts = {};
+function showLoaded() {
+  for (const input of document.querySelectorAll('input[data-key]')) {
+    const key = input.dataset.key, label = input.closest('.file'), name = sourceName[key];
+    label.classList.toggle('on', !!name);
+    label.querySelector('.name').textContent = name || '파일 선택';
+  }
+}
+function setFile(key, sheets, name) {
+  if (PARTS.includes(key)) {
+    delete parts[key];
+    if (sheets) parts[key] = sheets[key] || sheets[Object.keys(sheets)[0]];
+    if (Object.keys(parts).length) books.입력 = { ...parts }; else delete books.입력;
+  } else if (sheets) books[key] = sheets; else delete books[key];
+  if (sheets) sourceName[key] = name; else delete sourceName[key];
+}
+function requireInputs() {
+  const missing = PARTS.slice(0, 2).filter(k => !parts[k]);
+  if (missing.length) fail(`필수 파일을 올려 주세요: ${missing.join(', ')}`);
+}
+
+let deductions = [];
+function claimAmount() {
+  try { return books.입력 && books.단가 ? price().신청액 : null; } catch { return null; }
+}
+function manualDeduction(claim) {
+  const list = deductions.map(x => ({ 구분: x.kind, 내용: x.kind === '선급금' ? `신청액 × ${x.value}%` : x.mode === 'rate' ? `${x.name} (신청액 × ${x.value}%)` : x.name,
+    금액: x.mode === 'amount' ? x.value : claim === null ? null : Math.round(claim * x.value / 100) }));
+  if (!list.length) return { 상태: '미확인', 신청액: claim, 공제: [], 공제액: null, 지급검토액: null, 확인: [] };
+  const total = list.every(x => x.금액 !== null) ? list.reduce((s, x) => s + x.금액, 0) : null;
+  return { 상태: '계산함', 신청액: claim, 공제: list, 공제액: total, 지급검토액: total === null || claim === null ? null : claim - total,
+    확인: deductions.filter(x => x.kind === '기타' && !x.basis).map(x => `${x.name}: 근거 없음`) };
+}
+function renderDeductions() {
+  const rows = manualDeduction(claimAmount()).공제;
+  $('dedList').innerHTML = rows.length ? grid(['구분', '내용', '근거', '금액', ''], rows.map((r, i) => [r.구분, esc2(r.내용), esc2(deductions[i].basis || '-'), won(r.금액), `<button type="button" data-del="${i}" aria-label="${esc2(r.내용)} 삭제">삭제</button>`])) : '<p class="sub" style="margin-top:8px">입력한 공제가 없습니다. 입력 전에는 공제액을 "미확인"으로 둡니다.</p>';
+}
+function changed() {
+  checked.clear();
+  renderDeductions();
+  renderCost();
+  if (!data) return;
+  try { data = compute(); render(); save(); } catch (e) { showError(e); }
+}
+function dedFields() {
+  const f = $('dedForm').elements, etc = f.kind.value === '기타';
+  for (const el of document.querySelectorAll('#dedForm [data-for]')) el.hidden = !etc;
+  $('dedValueLabel').textContent = !etc || f.mode.value === 'rate' ? (etc ? '비율(%)' : '공제율(%)') : '금액(원)';
+}
+$('dedForm').onchange = dedFields;
+$('dedForm').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements, kind = f.kind.value, mode = kind === '기타' ? f.mode.value : 'rate';
+  const name = f.name.value.trim(), basis = f.basis.value.trim(), raw = f.value.value.trim().replace(/[,%원\s]/g, '');
+  const value = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : null;
+  const problem = kind === '기타' && !name ? '항목명을 입력해 주세요.' : value === null ? '값은 0 이상의 숫자로 입력해 주세요.'
+    : mode === 'rate' && value > 100 ? '비율은 0~100 사이로 입력해 주세요.' : mode === 'amount' && !Number.isInteger(value) ? '금액은 원 단위 정수로 입력해 주세요.' : '';
+  $('dedMsg').textContent = problem;
+  if (problem) return;
+  const item = { kind, mode, value, name: kind === '기타' ? name : '', basis: kind === '기타' ? basis : '' };
+  const at = kind === '선급금' ? deductions.findIndex(x => x.kind === '선급금') : -1;
+  if (at < 0) deductions.push(item); else deductions[at] = item;
+  f.name.value = f.value.value = f.basis.value = '';
+  changed();
+};
+$('dedList').onclick = e => { const i = e.target.dataset.del; if (i !== undefined) { deductions.splice(Number(i), 1); changed(); } };
+
+const COST_KEYS = ['공수', '평균단가', '노무비율'];
+let costInput = { 공수: '', 평균단가: '', 노무비율: '' };
+const costNum = v => { const s = String(v ?? '').replace(/[,%원\s]/g, ''); return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? Number(s) : null; };
+const costOf = net => keyedCost(costNum(costInput.공수), costNum(costInput.평균단가), costNum(costInput.노무비율), net);
+const costFlag = c => c.결과 === '경고' ? '<span class="flag bad">▲ 경고</span>' : c.결과 === 'OK' ? '<span class="flag ok">✓ OK</span>' : '<span class="flag none">미확인</span>';
+function costResult(c) {
+  if (c.전체원가 === null) return '<p class="sub">세 값을 모두 입력하면 전체원가를 역산합니다.</p>';
+  const gap = c.결과 === null ? '지급 검토액이 없어 비교하지 못했습니다 (단가 파일과 공제 입력 필요).' : c.결과 === '경고' ? `역산 원가가 지급 검토액보다 ${won(c.차이)} 큽니다.` : c.차이 === 0 ? '역산 원가와 지급 검토액이 같습니다.' : `역산 원가가 지급 검토액보다 ${won(-c.차이)} 작습니다.`;
+  return `${facts([['노무비', won(c.노무비)], ['역산 전체원가', won(c.전체원가)], ['지급 검토액', won(c.지급검토액)]])}<p class="${c.결과 === '경고' ? 'warn' : ''}">${costFlag(c)} ${gap}</p>`;
+}
+function renderCost() {
+  const bad = COST_KEYS.filter(k => String(costInput[k]).trim() && (costNum(costInput[k]) === null || (k === '노무비율' && costNum(costInput[k]) > 100)));
+  $('costMsg').textContent = bad.length ? `${bad.join(', ')}: ${bad.includes('노무비율') ? '0보다 큰 숫자(노무비율은 100 이하)' : '0보다 큰 숫자'}로 입력해 주세요.` : '';
+  $('costOut').innerHTML = costResult(costOf(manualDeduction(claimAmount()).지급검토액));
+}
+function fillCost() {
+  for (const k of COST_KEYS) $('costForm').elements[k].value = costInput[k];
+  renderCost();
+}
+$('costForm').onsubmit = e => e.preventDefault();
+$('costForm').oninput = e => {
+  costInput = { ...costInput, [e.target.name]: e.target.value.slice(0, 20) };
+  checked.clear();
+  renderCost();
+  if (!data) return;
+  try { data = compute(); render(); save(); } catch (err) { showError(err); }
+};
+
+/* 가짜 샘플의 공제를 입력값으로 옮긴다 */
+function sampleDeductions(sheets) {
+  const rows = name => (sheets[name] || []).slice(1).map(r => Array.from(r, c => String(c ? c.v : '').trim())).filter(r => r.some(Boolean));
+  const rate = rows('계약조건').find(r => norm(r[0]) === '선급금공제율');
+  const list = rate ? [{ kind: '선급금', mode: 'rate', value: num(rate[1]), name: '', basis: '' }] : [];
+  for (const r of rows('대납비용')) list.push({ kind: '기타', mode: 'amount', value: num(r[2]), name: r[1], basis: r[3] });
+  for (const r of rows('기타공제')) list.push({ kind: '기타', mode: 'amount', value: num(r[1]), name: r[0], basis: r[2] });
+  return list;
+}
+
+/* 검토 작업: 처리 상태·의견·도면 확인·체크. 같은 자료(지문)일 때만 다시 불러온다 */
+const STATUS = ['확인', '보완요청', '보류'];
+let reviews = {}, role = '', sel = null, filter = '전체';
+const draw = new Set();
+function fingerprint() {
+  const s = JSON.stringify([books.입력, books.단가 || null]);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16) + '-' + s.length;
+}
+const snapshot = () => ({ 종류: '기성검토 작업', 지문: fingerprint(), 저장시각: new Date().toLocaleString('sv-SE'), role, items: reviews, draw: [...draw], checks: [...checked], deductions, cost: costInput });
+/* 저장본은 외부 입력이므로 아는 값만 받는다 */
+function cleanReview(raw) {
+  const str = (v, n) => String(v ?? '').slice(0, n), keys = new Set(data.list.map(i => i.키)), items = {};
+  for (const [k, v] of Object.entries(raw.items || {})) {
+    if (!keys.has(k) || !v) continue;
+    items[k] = { status: STATUS.includes(v.status) ? v.status : '', note: str(v.note, 500), by: ROLES.includes(v.by) ? v.by : '', at: str(v.at, 20) };
+  }
+  const list = v => (Array.isArray(v) ? v : []);
+  return { cost: Object.fromEntries(COST_KEYS.map(k => [k, costNum(raw.cost?.[k]) === null ? '' : str(raw.cost[k], 20)])), items, role: ROLES.includes(raw.role) ? raw.role : '',
+    draw: list(raw.draw).filter(Number.isInteger),
+    checks: list(raw.checks).filter(c => /^[0-3]-[0-3]$/.test(c) && CHECKS[c[0]][1].includes(Number(c[2]))),
+    deductions: list(raw.deductions).filter(d => d && ['선급금', '기타'].includes(d.kind) && ['rate', 'amount'].includes(d.mode) && Number.isFinite(d.value) && d.value >= 0 && (d.mode === 'amount' || d.value <= 100))
+      .map(d => ({ kind: d.kind, mode: d.mode, value: d.value, name: str(d.name, 100), basis: str(d.basis, 100) })) };
+}
+function applyReview(s, useSavedDeductions, useSavedCost = useSavedDeductions) {
+  if (useSavedCost) costInput = s.cost;
+  const same = JSON.stringify(s.deductions) === JSON.stringify(deductions);
+  if (useSavedDeductions) deductions = s.deductions;
+  reviews = s.items; role = s.role || role;
+  draw.clear(); s.draw.forEach(x => draw.add(x));
+  checked.clear(); if (useSavedDeductions || same) s.checks.forEach(x => checked.add(x));
+  renderDeductions();
+  fillCost();
+  data = compute();
+}
+let savedNote = '';
+function save() {
+  if (!data) return;
+  try { localStorage.setItem('gisung-review:' + fingerprint(), JSON.stringify(snapshot())); savedNote = '자동 저장 ' + new Date().toLocaleTimeString('sv-SE'); }
+  catch { savedNote = '자동 저장 불가. "작업 저장"으로 파일에 남겨 주세요.'; }
+  if ($('saved')) $('saved').textContent = savedNote;
+}
+function openReview() {
+  savedNote = '';
+  try {
+    const raw = JSON.parse(localStorage.getItem('gisung-review:' + fingerprint()));
+    if (!raw) return;
+    applyReview(cleanReview(raw), deductions.length === 0, COST_KEYS.every(k => !costInput[k]));
+    savedNote = '이전 작업을 이어 불러왔습니다 (' + String(raw.저장시각).slice(0, 16) + ')';
+  } catch { savedNote = '저장된 작업을 읽지 못했습니다.'; }
+}
+
+function compute() {
+  const { list, pg, pr } = verdicts(), q = quantity(), intk = intake(), d = manualDeduction(pr.신청액), c = costOf(d.지급검토액);
+  return { list, pg, pr, q, intk, d, c };
+}
+
+/* 1-4 보완요청 초안: 화면에서는 정해진 문구를 쓴다 */
+const requestText = i => i.판정 === '연결 불가' ? '내역서 항목번호를 기재해 다시 제출해 주세요.' : i.판정 === '입력 확인' ? '빠졌거나 읽을 수 없는 값을 확인해 주세요.' : '아래 사유의 근거 자료를 보내시거나 수정해 다시 제출해 주세요.';
+const badItems = () => data.list.filter(i => i.판정 !== '통과');
+const fixItems = () => { const marked = data.list.filter(i => reviewOf(i.키).status === '보완요청'); return marked.length ? marked : badItems(); };
+
+/* 6-1 검토 요약: 규칙으로 만드는 3줄 */
+function summary() {
+  const count = k => data.list.filter(i => i.판정 === k).length;
+  const top = data.list.filter(i => i.판정 === '불일치').sort((a, b) => (b.신청액 || 0) - (a.신청액 || 0))[0];
+  return [`불일치 ${count('불일치')}건, 통과 ${count('통과')}건, 연결 불가 ${count('연결 불가')}건. 지급 검토액 ${won(data.d.지급검토액)} (불일치를 빼기 전 금액).`,
+    top ? `먼저 볼 항목: ${top.키} ${top.품명} - ${top.사유[0]}` : '신청액 기준으로 먼저 볼 불일치가 없습니다.',
+    '도면, 실제 시공, 설계변경, 공제의 적정성은 사람이 확인해야 합니다.'];
+}
+
+const resultRows = () => data.list.map(i => [i.키, i.품명, i.판정, i.신청 ?? '', i.산출 ?? '', i.신청 != null && i.산출 != null ? Number((i.신청 - i.산출).toFixed(6)) : '', i.공정률 ?? '', i.사유.join(' / '), i.산출행.map(n => '수량산출서 ' + n + '행').join(' ')]);
+const RESULT_HEAD = ['항목번호', '품명', '판정', '신청', '산출', '차이', '공정률(%)', '사유', '근거'];
+
+const drawingLinks = () => drawingList.length ? drawingList.map(f => `<a href="${f.url}" target="_blank" rel="noopener"${/\.pdf$/i.test(f.name) ? '' : ` download="${esc2(f.name)}"`}>${esc2(f.name)}</a>`).join(' · ') : '첨부 없음';
+const who = (name, what) => `<div class="who"><div>${tag('사람')} <b>${name}</b>: ${what}</div><div class="sig" role="img" aria-label="${name} 서명란"><span>서명</span></div></div>`;
+
+/* 공정률(파랑)과 기성률(주황)을 같은 눈금에 나란히 */
+function pairChart(rows, max) {
+  const bar = (cls, label, v) => `<div class="bline" title="${label} ${v === null ? '미확인' : v + '%'}"><span class="btrack">${v === null ? '' : `<i class="${cls}" style="width:${v / max * 100}%"></i>`}<em style="left:${100 / max * 100}%"></em></span><span class="bval">${v === null ? '미확인' : v + '%'}</span></div>`;
+  return `<div class="chart">${rows.map(r => `<div class="grow"><div class="glabel"><b>${esc2(r.label)}</b>${mark(r.over)}</div><div>${bar('s1', r.label + ' 공정률', r.공정률)}${bar('s2', r.label + ' 기성률', r.기성률)}</div></div>`).join('')}</div>`;
+}
+/* over: true 초과, false OK, null 미확인 */
+const mark = over => over === null ? '<span class="flag none">미확인</span>' : over ? '<span class="flag bad">▲ 초과</span>' : '<span class="flag ok">✓ OK</span>';
+function columnChart(rows, max) {
+  const bar = (cls, label, v) => `<div class="col" title="${label} ${v === null ? '미확인' : v + '%'}"><span>${v === null ? '-' : v + '%'}</span>${v === null ? '' : `<i class="${cls}" style="height:${v / max * 120}px"></i>`}</div>`;
+  return `<div class="cols">${rows.map(r => `<div class="cgroup${r.over ? ' bad' : ''}"><div class="cplot"><em style="bottom:${100 / max * 120}px"></em>${bar('s1', r.label + ' 공정률', r.공정률)}${bar('s2', r.label + ' 기성률', r.기성률)}</div><div class="clabel">${r.head ? `<b>${esc2(r.head)}</b>` : ''}${esc2(r.name)}</div>${mark(r.over)}</div>`).join('')}</div>`;
+}
+function progressCharts() {
+  const { 전체, 항목 } = data.pg.비율;
+  const max = Math.max(100, ...항목.flatMap(x => [x.공정률 ?? 0, x.기성률 ?? 0]));
+  /* 항목의 초과 여부는 점검 판정(수량 비교)과 같게 */
+  const overOf = x => x.공정률 === null || x.기성률 === null ? null : !!data.pg.items[x.id]?.issue;
+  const row = x => ({ label: `${x.id} ${x.name}`, head: x.id, name: x.name, 공정률: x.공정률, 기성률: x.기성률, over: overOf(x) });
+  const major = 항목.filter(x => x.계약금액 !== null).sort((a, b) => b.계약금액 - a.계약금액).slice(0, 3);
+  const totalOver = 전체.차이 === null ? null : 전체.차이 > 0;
+  const overs = 항목.filter(x => overOf(x));
+  const warn = [totalOver ? `전체 기성률이 공정률보다 ${전체.차이}%p 높습니다.` : '', overs.length ? `공정률을 초과한 항목 ${overs.length}건: ${overs.map(x => esc2(x.id + ' ' + x.name)).join(', ')}` : ''].filter(Boolean);
+  return `${warn.length ? `<div class="warn" role="alert"><b>▲ 초과 경고</b> ${warn.join(' / ')}</div>` : ''}
+    <div class="legend"><span><i class="s1"></i>공정률 (누계)</span><span><i class="s2"></i>기성률 (전회누계 + 금회신청)</span><span><em></em>100%</span></div>
+    <h3>전체 · 대표항목 <span class="sub">(대표항목은 계약금액이 큰 3개)</span></h3>
+    ${columnChart([{ label: '전체 공정', name: '전체 공정', 공정률: 전체.공정률, 기성률: 전체.기성률, over: totalOver }, ...major.map(row)], max)}
+    <p class="sub">${전체.공정률 === null ? '전체 값은 모든 항목의 공정률, 내역 수량, 계약단가(단가 파일)가 있어야 계산합니다.' : '전체는 계약금액 가중 평균입니다. 전체가 OK여도 항목별로는 초과일 수 있습니다.'}</p>
+    <details class="items"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>항목별 비교 보기</summary>
+    ${pairChart(항목.map(row), max)}</details>`;
+}
+
+/* 수량 대조표: 불일치만 먼저, 전체는 눌러서 */
+function qtyTables() {
+  if (data.pg.상태 === '미확인') return '<p>공정진행현황이 없어 대조하지 않았습니다 (미확인).</p>';
+  const all = Object.entries(data.pg.items);
+  const table = list => grid(['항목번호', '공정률', '허용 수량', '누계 신청', '결과'], list.map(([id, p]) => [esc2(id), p.rate === null ? '-' : p.rate + '%', num3(p.allowed), num3(p.total), p.issue ? badge('불일치') + ' ' + esc2(p.issue) : p.check ? badge('입력 확인') + ' ' + esc2(p.check) : badge('통과')]));
+  const bad = all.filter(([, p]) => p.issue), checks = all.filter(([, p]) => !p.issue && p.check).length;
+  return `<div class="only"><p class="sub">불일치 ${bad.length}건 (전체 ${all.length}건)${checks ? ` · 입력 확인 ${checks}건은 전체 보기에 있습니다` : ''}</p>${bad.length ? table(bad) : '<p>불일치 항목이 없습니다.</p>'}</div>
+    <details class="items all"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14"/></svg>전체 보기</summary>${table(all)}</details>`;
+}
+
+/* 사람이 확인할 사항: 담당 칸만 체크. 기획서의 담당 구분을 따른다 */
+const ROLES = ['공사담당자', '공사팀장', '공무담당자', '공무팀장'];
+const CHECKS = [['도면 치수·개소와 산출 근거', [0, 1, 3]], ['실제 시공 여부', [0, 1, 3]], ['설계변경 인정 범위', [2, 3]], ['계약조건과 공제의 적정성', [2, 3]]];
+const checked = new Set();
+const checkedBy = i => ROLES.filter((_, r) => checked.has(i + '-' + r)).join(', ') || '미확인';
+function checkTable() {
+  return `<table class="checks"><thead><tr><th>확인 사항</th>${ROLES.map(r => `<th>${r}</th>`).join('')}<th>체크한 담당자</th></tr></thead><tbody>${CHECKS.map(([name, who], i) => `<tr><td>${name}</td>${ROLES.map((role, r) => `<td class="c">${who.includes(r) ? `<input type="checkbox" data-check="${i}-${r}" aria-label="${name} - ${role} 확인"${checked.has(i + '-' + r) ? ' checked' : ''}>` : '—'}</td>`).join('')}<td data-by="${i}">${checkedBy(i)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+const reviewOf = key => reviews[key] || { status: '', note: '', by: '', at: '' };
+const stMark = key => { const s = reviewOf(key).status; return s ? `<span class="st st${s}">${s}</span>` : ''; };
+const stCount = s => data.list.filter(i => reviewOf(i.키).status === s).length;
+const visible = i => filter === '전체' || (filter === '확인 필요' ? i.판정 !== '통과' : !reviewOf(i.키).status);
+
+function appbar() {
+  return `<span class="src">${esc2(sourceName['내역서'] || '')}</span>
+    <button type="button" data-work="setup" aria-pressed="${showSetup}">자료 바꾸기</button><button type="button" data-work="ded">공제 ${deductions.length}건</button><button type="button" data-work="cost">투입원가 입력</button>
+    <label>검토자 <select id="role"><option value="">선택</option>${ROLES.map(r => `<option${r === role ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
+    <button type="button" data-work="export">작업 저장</button><label class="btn">불러오기<input type="file" id="workFile" accept=".json" aria-label="작업 파일 불러오기"></label>
+    <button type="button" class="ghost" data-work="clear">처음부터</button><span class="saved" id="saved" role="status">${esc2(savedNote)}</span>`;
+}
+function summaryTop() {
+  const d = data.d, total = data.list.length, done = data.list.filter(i => reviewOf(i.키).status).length;
+  return `<div class="kpi"><div class="total"><span>지급 검토액 (불일치를 빼기 전)</span><strong>${won(d.지급검토액)}</strong></div>
+    <div><span>신청액</span><b>${won(d.신청액)}</b></div><div><span>공제액</span><b>${won(d.공제액)}</b></div><div><span>역산 전체원가</span><b>${won(data.c.전체원가)} ${data.c.결과 ? costFlag(data.c) : ''}</b></div>
+    <div class="prog"><b>처리 ${done} / ${total}건</b><progress max="${total}" value="${done}" aria-label="처리 진행률"></progress><span>확인 ${stCount('확인')} · 보완요청 ${stCount('보완요청')} · 보류 ${stCount('보류')}</span></div></div>`;
+}
+function summaryBottom() {
+  const has = re => data.list.filter(i => i.사유.some(r => re.test(r))).length;
+  const chips = [['공정률 초과', has(/^공정률 초과/)], ['계약수량 초과', has(/^계약수량 초과/)], ['수량·산식 불일치', has(/^(수량|산식) 불일치/)], ['산출 근거 없음', has(/^산출 근거 없음/)], ['단가 불일치', has(/^단가 불일치/)]].filter(c => c[1]);
+  const next = badItems().filter(i => !reviewOf(i.키).status).sort((a, b) => (b.신청액 || 0) - (a.신청액 || 0)).slice(0, 3);
+  return `<div class="chips">${chips.map(([k, n]) => `<span>${k} ${n}</span>`).join('')}</div>
+    <div class="first"><b>먼저 볼 항목</b>${next.map(i => `<button type="button" data-open="${esc2(i.키)}"><b>${esc2(i.키)}</b> ${esc2(i.품명)} · ${esc2((i.사유[0] || '').split(':')[0])}</button>`).join('') || '<span class="sub">확인이 필요한 항목을 모두 처리했습니다.</span>'}</div>`;
+}
+
+const facts = list => `<dl class="facts">${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+function calcTable(rows) {
+  return grid(['도면 확인', '행', '부재', '규격', '길이(m)', '단위중량', '개수', '기재 수량'], rows.map(m => [`<input type="checkbox" data-draw="${m.line}" aria-label="산출서 ${m.line}행 도면 확인"${draw.has(m.line) ? ' checked' : ''}>`, m.line, esc2(m.부재), esc2(m.규격), esc2(m.길이 || '-'), esc2(m.단위중량 || '-'), esc2(m.개수 || '-'), esc2(m.수량 || '-') + ' ' + esc2(m.수량단위)]));
+}
+function detail(i) {
+  const { boq, calc } = load(), b = boq.find(x => x.항목번호 === i.키), r = reviewOf(i.키);
+  const lines = b ? i.산출행 : [Number((i.키.match(/^산출서 (\d+)행$/) || [])[1])];
+  const rows = calc.filter(c => lines.includes(c.line));
+  const pg = data.pg.items[i.키], rate = data.pg.비율.항목.find(x => x.id === i.키), pr = data.pr.items[i.키];
+  const step = ['1. 접수', '2. 공정 대비', '3. 정합성', '5. 공제'][[1, 2, 3, 5].indexOf(tabFor(i))];
+  return `<div class="dbody"><h2>${esc2(i.키)} ${esc2(i.품명)} ${badge(i.판정)}</h2>
+    ${i.사유.length ? `<div class="warn"><b>사유</b><br>${i.사유.map(esc2).join('<br>')}</div>` : '<p>규칙 점검에서 걸린 사유가 없습니다.</p>'}
+    ${(i.참고 || []).map(n => `<p class="sub">${esc2(n)}</p>`).join('')}
+    ${b ? `<h3>수량 (${esc2(b.단위)})</h3>${facts([['계약수량', esc2(b.계약수량 || '미확인')], ['전회누계', esc2(b.전회누계 || '미확인')], ['금회신청', esc2(b.금회신청 || '미확인')], ['산출 합계', num3(i.산출)], ['차이 (신청−산출)', i.신청 != null && i.산출 != null ? num3(Number((i.신청 - i.산출).toFixed(6)) + 0) : '-']])}` : ''}
+    <h3>산출 근거 (${rows.length}행)</h3>${calcTable(rows)}<p class="sub">도면은 읽지 않습니다. 첨부 도면: ${drawingLinks()}</p>
+    ${b ? `<h3>공정 ${pg && rate && rate.공정률 !== null && rate.기성률 !== null ? mark(!!pg.issue) : mark(null)}</h3>${facts([['공정률', rate?.공정률 == null ? '미확인' : rate.공정률 + '%'], ['기성률', rate?.기성률 == null ? '미확인' : rate.기성률 + '%'], ['허용 수량', num3(pg?.allowed)], ['누계 신청', num3(pg?.total)]])}
+    <h3>단가</h3>${facts([['계약단가', won(pr?.contract)], ['신청단가', won(pr?.applied)], ['신청액', won(pr?.amount)]])}` : ''}
+    </div><div class="dfoot">
+    <div class="act">${STATUS.map((s, n) => `<button type="button" data-status="${s}" aria-pressed="${r.status === s}">${s === '확인' ? '확인 완료' : s} <kbd>${n + 1}</kbd></button>`).join('')}
+      <button type="button" class="gap" data-move="-1">← 이전</button><button type="button" data-move="1">다음 →</button><button type="button" data-move="todo">다음 미처리 <kbd>N</kbd></button></div>
+    <textarea id="note" maxlength="500" aria-label="의견 (내부용)" placeholder="의견 (내부용, 보완요청에는 넣지 않음)">${esc2(r.note)}</textarea>
+    <div class="foot"><p class="sub" id="actMsg" role="alert">${r.status ? `${esc2(r.by)} · ${esc2(r.at)}` : '아직 처리하지 않았습니다. 승인·반려가 아닌 검토 표시입니다.'}</p>
+    <p class="sub"><span class="keys">단축키 <kbd>↑</kbd><kbd>↓</kbd> 항목 이동 · </span><button type="button" data-step="${esc2(i.키)}">${step} 탭에서 보기</button></p></div></div>`;
+}
+function reviewTab() {
+  const list = data.list.filter(visible);
+  if (!data.list.some(i => i.키 === sel)) sel = (badItems()[0] || data.list[0])?.키 ?? null;
+  const cur = data.list.find(i => i.키 === sel);
+  return `<div class="split"><div class="ilist"><div class="filters">${['전체', '확인 필요', '미처리'].map(n => `<button type="button" data-filter="${n}" aria-pressed="${filter === n}">${n}</button>`).join('')}</div>
+    <ul>${list.map(i => `<li><button type="button" data-item="${esc2(i.키)}" aria-current="${i.키 === sel}"><b>${esc2(i.키)}</b><span class="nm">${esc2(i.품명)}</span>${badge(i.판정)}${stMark(i.키)}</button></li>`).join('') || '<li class="sub" style="padding:10px">해당 항목 없음</li>'}</ul></div>
+    <article class="detail" tabindex="-1" data-key="${esc2(sel)}">${cur ? detail(cur) : ''}</article></div>`;
+}
+
+const TABS = [
+  ['항목 검토', reviewTab],
+  ['1. 접수', () => `<h2>접수 점검</h2>
+    <p>${tag('규칙')} 1-1 파일·열 확인: 내역 항목 ${data.intk.내역항목}개, 산출 ${data.intk.산출행}행을 읽었습니다.</p>
+    <h3>${tag('규칙')} 1-2 항목번호 누락·계약 외 행</h3>
+    ${grid(['위치', '품명·부재', '규격', '사유'], data.intk.연결불가.map(u => [esc2(u.key), esc2(u.name), esc2(u.spec), esc2(u.reason)]))}
+    <h3>${tag('AI 판단')} 1-3 연결 후보</h3><p class="sub">이 화면은 AI를 호출하지 않습니다. 후보 제시는 검토부서_기성접수 에이전트에서 하며, 확정 전에는 계산에 넣지 않습니다.</p>
+    <h3>1-4 보완요청 초안 <span class="sub">(정해진 문구, 발송하지 않음)</span></h3>
+    <p class="sub">${stCount('보완요청') ? '항목 검토에서 "보완요청"으로 표시한 항목만 담았습니다.' : '"보완요청"으로 표시한 항목이 없어 통과가 아닌 항목을 모두 담았습니다.'}</p>
+    ${grid(['항목번호', '품명', '사유', '요청'], fixItems().map(i => [esc2(i.키), esc2(i.품명), i.사유.map(esc2).join('<br>'), requestText(i)]))}
+    <div class="bar"><button data-act="fix">보완요청 목록 내려받기</button></div>
+    ${who('공사담당자', '연결이 맞는지, 보완요청을 보낼지 확인')}`],
+  ['2. 공정 대비', () => `<h2>공정 대비 ${tag('규칙')}</h2><p class="sub">전회누계 + 금회신청 ≤ 계약수량 × 누계공정률</p>
+    ${progressCharts()}
+    <h3>수량 대조표</h3>${qtyTables()}`],
+  ['3. 정합성 ⚠ 병목', () => `<h2>정합성 검토 (병목)</h2>
+    <p class="sub">${tag('규칙')} 3-1 합계 · 3-2 산식 · 3-3 계약수량. 허용 오차: 표시된 소수 자릿수로 반올림해 같으면 통과.</p>
+    ${grid(['항목번호', '품명', '신청', '산출', '결과와 근거'], Object.entries(data.q.items).map(([id, i]) => [esc2(id), esc2(i.name), `${num3(i.claim)} ${esc2(i.unit)}`, num3(i.sum),
+      (i.issues.length ? badge('불일치') : i.checks.length ? badge('입력 확인') : badge('통과')) + ' ' + [...i.issues, ...i.checks, ...i.notes].map(esc2).join('<br>') + (i.members.length ? `<div class="sub">산출서 ${i.members.join(', ')}행</div>` : '')]))}
+    <h3>${tag('사람')} 3-4 도면 대조 · 3-5 최신본·설계변경</h3>
+    <p class="sub">도면은 읽지 않습니다. 아래 값은 산출서에 적힌 그대로입니다. 첨부 도면: ${drawingLinks()}</p>
+    ${grid(['확인', '항목', '부재', '규격', '길이(m)', '개수', '산출서 행'], table('입력', '수량산출서', ['항목번호', '부재', '규격', '길이', '단위중량', '개수', '수량', '수량단위']).filter(m => m.길이 || m.개수).map(m => [`<input type="checkbox" data-draw="${m.line}" aria-label="산출서 ${m.line}행 도면 확인"${draw.has(m.line) ? ' checked' : ''}>`, esc2(m.항목번호 || '(없음)'), esc2(m.부재), esc2(m.규격), esc2(m.길이), esc2(m.개수), m.line]))}
+    ${who('공사담당자', '도면 치수·개소, 실제 시공 여부')}${who('공사팀장', '물량 및 실시공 여부와의 정합성 검토')}`],
+  ['4. 투입원가', () => `<h2>투입원가 비교 ${tag('규칙')}</h2><p class="sub">직접 입력한 투입공수·평균단가·노무비율로 전체원가를 역산해 지급 검토액(신청액 − 공제액)과 비교합니다.</p>
+    ${facts([['투입공수(인·일)', num3(data.c.공수)], ['평균단가', won(data.c.평균단가)], ['노무비율', data.c.노무비율 === null ? '미확인' : data.c.노무비율 + '%']])}
+    <h3>결과</h3>${costResult(data.c)}
+    <div class="bar"><button type="button" data-act="cost">값 입력·수정</button></div>
+    ${who('공무담당자', '노무비율의 근거와 원가가 적정한지 확인')}`],
+  ['5. 공제', () => `<h2>단가·공제 ${tag('규칙')}</h2>
+    <h3>단가 대조</h3>${data.pr.상태 === '미확인' ? '<p>단가 파일이 없습니다 (미확인).</p>' : grid(['항목번호', '계약단가', '신청단가', '신청액', '결과'], Object.entries(data.pr.items).map(([id, p]) => [esc2(id), won(p.contract), won(p.applied), won(p.amount), p.issue ? badge('불일치') : p.check ? badge('입력 확인') : badge('통과')]))}
+    <h3>공제</h3>${data.d.상태 === '미확인' ? '<p>입력한 공제가 없습니다 (미확인). 위의 "공제 입력"에서 추가해 주세요.</p>' : grid(['구분', '내용', '금액'], data.d.공제.map(x => [esc2(x.구분), esc2(x.내용), won(x.금액)])) + (data.d.확인.length ? `<p class="sub">확인 필요: ${data.d.확인.map(esc2).join(', ')}</p>` : '')}
+    <p><b>신청액 ${won(data.d.신청액)} − 공제액 ${won(data.d.공제액)} = 지급 검토액 ${won(data.d.지급검토액)}</b></p>
+    ${who('공무담당자', '설계변경 인정 범위, 계약조건, 공제')}`],
+  ['6. 보고·승인', () => {
+    const bad = badItems().slice().sort((a, b) => (b.신청액 || 0) - (a.신청액 || 0));
+    return `<h2>검토 보고</h2><div class="bar"><button class="primary" data-act="print">인쇄 / PDF 저장</button><button data-act="result">점검 결과표</button><button data-act="lead">팀장 확인용 목록</button></div>
+    <div id="report">
+      <div class="rhead"><div><h2 style="font-size:20px;margin-bottom:2px">기성 적정성 검토 (초안)</h2><div class="sub">작성일 ${new Date().toLocaleDateString('sv-SE')} · 항목 ${data.list.length}건</div></div>
+        <table class="sign"><tr><th>공사담당자</th><th>공사팀장</th><th>공무담당자</th><th>공무팀장</th></tr><tr><td></td><td></td><td></td><td></td></tr></table></div>
+      <div class="money"><div>신청액<strong>${won(data.d.신청액)}</strong></div><div>공제액<strong>${won(data.d.공제액)}</strong></div><div>지급 검토액<strong>${won(data.d.지급검토액)}</strong></div></div>
+      <p class="sub">공제: ${data.d.공제.map(x => `${esc2(x.구분)} ${esc2(x.내용)} ${won(x.금액)}`).join(' / ') || '미확인'} · 역산 전체원가 ${won(data.c.전체원가)}${data.c.결과 ? ` (${data.c.결과 === '경고' ? '▲ 경고: 지급 검토액 초과' : 'OK: 지급 검토액 이하'}, 노무비율 ${data.c.노무비율}%)` : ''}</p>
+      <p>${summary().map(esc2).join('<br>')}</p>
+      <h3>확인이 필요한 항목 (${bad.length}건 중 ${Math.min(bad.length, 8)}건, 신청액 큰 순)</h3>
+      ${grid(['항목', '품명', '판정', '사유', '처리'], bad.slice(0, 8).map(i => [esc2(i.키), esc2(i.품명), badge(i.판정), i.사유.map(esc2).join(' / '), reviewOf(i.키).status ? `${reviewOf(i.키).status}<br>${esc2(reviewOf(i.키).by)}`.replace('<br>', ' · ') : '미처리']))}
+      <p class="sub">처리 현황: 확인 ${stCount('확인')} · 보완요청 ${stCount('보완요청')} · 보류 ${stCount('보류')} · 미처리 ${data.list.length - data.list.filter(i => reviewOf(i.키).status).length}</p>
+      <h3>사람이 확인할 사항</h3>${checkTable()}
+      <h3>결재 의견</h3><div class="opinion"></div>
+    </div>
+    ${who('공무팀장', '원본과 대조한 뒤 승인. 서명은 인쇄한 문서에 본인이 직접')}`;
+  }]
+];
+
+let showSetup = false;
+/* 결과가 있으면 입력부는 접는다 */
+function syncSetup() {
+  const hide = !!data && !showSetup;
+  $('setup').hidden = hide; $('intro').hidden = hide;
+}
+function render() {
+  const count = k => data.list.filter(i => i.판정 === k).length;
+  const tiles = [['전체', data.list.length], ['통과', count('통과')], ['불일치', count('불일치')], ['연결 불가', count('연결 불가')]];
+  if (count('입력 확인')) tiles.push(['입력 확인', count('입력 확인')]);
+  $('tiles').innerHTML = tiles.map(([k, n]) => `<button type="button" class="tile" data-kind="${k}"${n ? '' : ' disabled'}>${k}<strong>${n}</strong></button>`).join('');
+  $('tabs').innerHTML = TABS.map(([name], i) => `<button role="tab" data-tab="${i}" aria-selected="${i === tab}" class="${i === 3 ? 'neck' : ''}">${name}</button>`).join('');
+  $('appbar').innerHTML = appbar();
+  $('sumTop').innerHTML = summaryTop();
+  $('sumBottom').innerHTML = summaryBottom();
+  /* 다시 그려도 목록과 근거의 스크롤 위치를 유지 */
+  const listY = $('panel').querySelector('.ilist ul')?.scrollTop || 0, before = $('panel').querySelector('.detail')?.dataset.key;
+  $('panel').innerHTML = TABS[tab][1]();
+  $('result').hidden = false;
+  syncSetup();
+  const ul = $('panel').querySelector('.ilist ul');
+  if (!ul) return;
+  if (before && before !== sel && $('tabs').getBoundingClientRect().top < 0) $('tabs').scrollIntoView();
+  ul.scrollTop = listY;
+  const cur = ul.querySelector('[aria-current=true]');
+  if (cur && (cur.offsetTop < ul.scrollTop || cur.offsetTop + cur.offsetHeight > ul.scrollTop + ul.clientHeight)) ul.scrollTop = cur.offsetTop - ul.clientHeight / 2;
+}
+function start() {
+  reset();
+  try { requireInputs(); data = compute(); openReview(); tab = 0; render(); window.scrollTo(0, 0); } catch (e) { showError(e); }
+}
+
+for (const input of document.querySelectorAll('input[data-key]')) input.onchange = async () => {
+  const key = input.dataset.key, file = input.files[0];
+  reset(); setFile(key, null);
+  if (file) {
+    try { setFile(key, await openXlsx(await file.arrayBuffer()), file.name); }
+    catch (e) { input.value = ''; showError(new Error(`${file.name}: ${e.message}`)); }
+  }
+  showLoaded(); renderDeductions(); renderCost();
+};
+$('drawings').onchange = () => {
+  drawingList.forEach(f => URL.revokeObjectURL(f.url));
+  drawingList = [...$('drawings').files].map(f => ({ name: f.name, url: URL.createObjectURL(/\.pdf$/i.test(f.name) ? new Blob([f], { type: 'application/pdf' }) : f) }));
+  const label = $('drawings').closest('.file');
+  label.classList.toggle('on', drawingList.length > 0);
+  label.querySelector('.name').textContent = drawingList.length ? drawingList.map(f => f.name).join(', ') : '파일 선택';
+  if (data) render();
+};
+for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => {
+  reset();
+  for (const input of document.querySelectorAll('input[data-key]')) input.value = '';
+  const sample = SAMPLES[b.dataset.sample], label = b.textContent + ' 샘플';
+  for (const key of PARTS) setFile(key, { [key]: sample.입력[key] }, label);
+  setFile('단가', sample.단가, label);
+  costInput = { 공수: '', 평균단가: '', 노무비율: '' };
+  deductions = sampleDeductions(sample.공제);
+  showLoaded(); renderDeductions(); fillCost(); start();
+};
+$('run').onclick = start;
+
+$('blind').onclick = () => {
+  reset();
+  try {
+    requireInputs();
+    const { boq } = load();
+    const keys = [...boq.filter(b => b.항목번호).map(b => [b.항목번호, b.품명]), ...intake().연결불가.map(u => [u.key, u.name])];
+    $('humanRows').innerHTML = keys.map(([k, n]) => `<tr data-key="${esc2(k)}"><td>${esc2(k)}</td><td>${esc2(n)}</td><td><select aria-label="${esc2(k)} 판정"><option value="">선택</option><option>통과</option><option>불일치</option><option>연결 불가</option><option>입력 확인</option></select></td><td>-</td></tr>`).join('');
+    $('score').textContent = '';
+    $('human').hidden = false;
+  } catch (e) { showError(e); }
+};
+$('compare').onclick = () => {
+  const rows = [...$('humanRows').rows];
+  if (rows.some(r => !r.querySelector('select').value)) { $('score').textContent = '모든 항목의 판정을 먼저 선택해 주세요.'; return; }
+  try {
+    const agent = new Map(verdicts().list.map(i => [i.키, i.판정]));
+    let same = 0;
+    for (const r of rows) {
+      const mine = r.querySelector('select').value, theirs = agent.get(r.dataset.key);
+      if (mine === theirs) same++;
+      r.cells[3].innerHTML = mine === theirs ? '일치' : `다름: 에이전트 ${badge(theirs || '없음')}`;
+      r.querySelector('select').disabled = true;
+    }
+    $('score').textContent = `${rows.length}건 중 ${same}건 일치 → ${same === rows.length ? '합격' : '불합격'}`;
+    data = compute(); openReview(); tab = 0; render();
+  } catch (e) { showError(e); }
+};
+
+/* 결과 숫자 → 항목 목록 팝업 → 항목 상세 */
+const tabFor = i => i.판정 === '연결 불가' ? 1 : /^공정/.test(i.사유[0] || '') ? 2 : /^단가/.test(i.사유[0] || '') ? 5 : 3;
+function openItem(key) {
+  tab = 0; sel = key; filter = '전체'; render();
+  const el = $('panel').querySelector('.detail');
+  el.focus({ preventScroll: true }); $('tabs').scrollIntoView();
+}
+function showStep(key) {
+  const item = data.list.find(i => i.키 === key);
+  tab = tabFor(item); render();
+  const row = [...$('panel').querySelectorAll('tbody tr')].find(tr => tr.cells[0].textContent.trim() === key);
+  if (!row) return;
+  row.closest('details')?.setAttribute('open', '');
+  row.classList.add('hit'); row.tabIndex = -1; row.focus({ preventScroll: true }); row.scrollIntoView({ block: 'center' });
+}
+$('tiles').onclick = e => {
+  const b = e.target.closest('[data-kind]');
+  if (!b) return;
+  const kind = b.dataset.kind, list = data.list.filter(i => kind === '전체' || i.판정 === kind);
+  $('pick').innerHTML = `<header><b>${kind} ${list.length}건</b><button type="button" data-close aria-label="닫기">×</button></header><ul>${list.map(i => `<li><button type="button" data-key="${esc2(i.키)}"><b>${esc2(i.키)}</b> ${esc2(i.품명)} ${kind === '전체' ? badge(i.판정) : ''} ${stMark(i.키)}<span>${esc2(i.사유[0] || '사유 없음')}</span></button></li>`).join('')}</ul>`;
+  $('pick').showPopover();
+};
+$('pick').onclick = e => {
+  if (e.target.closest('[data-close]')) { $('pick').hidePopover(); return; }
+  const b = e.target.closest('[data-key]');
+  if (!b) return;
+  $('pick').hidePopover();
+  openItem(b.dataset.key);
+};
+
+$('appbar').addEventListener('change', async e => {
+  if (e.target.id === 'role') { role = e.target.value; save(); return; }
+  if (e.target.id !== 'workFile' || !e.target.files[0]) return;
+  try {
+    const raw = JSON.parse(await e.target.files[0].text());
+    if (raw?.종류 !== '기성검토 작업') throw new Error('이 화면에서 저장한 작업 파일이 아닙니다.');
+    if (raw.지문 !== fingerprint()) throw new Error('지금 올린 자료와 다른 자료에서 저장한 작업이라 불러오지 않았습니다.');
+    applyReview(cleanReview(raw), true); render(); save(); savedNote = '작업 파일을 불러왔습니다.'; $('saved').textContent = savedNote;
+  } catch (err) { $('saved').textContent = err instanceof SyntaxError ? '읽을 수 없는 파일입니다.' : err.message; e.target.value = ''; }
+});
+$('summary').addEventListener('click', e => {
+  const open = e.target.closest('[data-open]');
+  if (open) openItem(open.dataset.open);
+});
+$('appbar').onclick = e => {
+  const work = e.target.closest('[data-work]');
+  if (!work) return;
+  if (work.dataset.work === 'setup') { showSetup = !showSetup; render(); window.scrollTo(0, 0); return; }
+  if (work.dataset.work === 'ded') { showSetup = true; render(); $('dedBox').open = true; $('dedBox').scrollIntoView({ block: 'center' }); return; }
+  if (work.dataset.work === 'cost') { openCost(); return; }
+  if (work.dataset.work === 'export') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' }));
+    a.download = `기성검토작업_${new Date().toLocaleDateString('sv-SE')}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } else if (!work.dataset.sure) {
+    work.dataset.sure = '1'; work.textContent = '한 번 더 누르면 처리 기록을 지웁니다';
+  } else {
+    reviews = {}; draw.clear(); checked.clear(); render(); save();
+  }
+};
+
+function openCost() { showSetup = true; render(); $('costBox').open = true; $('costBox').scrollIntoView({ block: 'center' }); $('costForm').elements.공수.focus({ preventScroll: true }); }
+
+/* 항목 검토: 목록, 처리, 이동 */
+function setStatus(status) {
+  if (!role) { $('actMsg').textContent = '위의 "지금 검토하는 사람"을 먼저 선택해 주세요.'; $('role').focus(); return; }
+  const r = reviewOf(sel), next = r.status === status ? '' : status;
+  reviews[sel] = { status: next, note: r.note, by: next ? role : '', at: next ? new Date().toLocaleString('sv-SE').slice(0, 16) : '' };
+  save(); render();
+  $('panel').querySelector(`[data-status="${status}"]`).focus({ preventScroll: true });
+}
+function move(step) {
+  const all = data.list, at = all.findIndex(i => i.키 === sel);
+  const ok = step === 'todo' ? i => !reviewOf(i.키).status : visible, dir = step === '-1' ? -1 : 1;
+  for (let n = 1; n < all.length; n++) {
+    const i = all[(at + dir * n + all.length * 2) % all.length];
+    if (ok(i)) { sel = i.키; render(); $('panel').querySelector(`[data-move="${step}"]`).focus({ preventScroll: true }); return; }
+  }
+}
+$('panel').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.item) { sel = b.dataset.item; render(); $('panel').querySelector('[aria-current=true]').focus({ preventScroll: true }); }
+  if (b.dataset.filter) { filter = b.dataset.filter; render(); }
+  if (b.dataset.status) setStatus(b.dataset.status);
+  if (b.dataset.move) move(b.dataset.move);
+  if (b.dataset.step) showStep(b.dataset.step);
+});
+$('panel').addEventListener('input', e => {
+  if (e.target.id !== 'note') return;
+  reviews[sel] = { ...reviewOf(sel), note: e.target.value };
+  save();
+});
+$('panel').addEventListener('change', e => {
+  const line = e.target.dataset.draw;
+  if (!line) return;
+  if (e.target.checked) draw.add(Number(line)); else draw.delete(Number(line));
+  save();
+});
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = Number(b.dataset.tab); render(); } };
+$('panel').addEventListener('change', e => {
+  const key = e.target.dataset.check;
+  if (!key) return;
+  if (e.target.checked) checked.add(key); else checked.delete(key);
+  e.target.toggleAttribute('checked', e.target.checked);
+  const i = key.split('-')[0];
+  $('panel').querySelector(`[data-by="${i}"]`).textContent = checkedBy(Number(i));
+  save();
+});
+$('panel').onclick = e => {
+  const act = e.target.dataset.act;
+  if (act === 'print') window.print();
+  if (act === 'cost') openCost();
+  if (act === 'fix') download('보완요청목록.csv', [['항목번호', '품명', '판정', '사유', '요청'], ...fixItems().map(i => [i.키, i.품명, i.판정, i.사유.join(' / '), requestText(i)])]);
+  if (act === 'result') download('점검결과표.csv', [RESULT_HEAD, ...resultRows()]);
+  if (act === 'lead') download('팀장확인용.csv', [[...RESULT_HEAD, '도면 확인', '처리 상태', '처리 담당자', '의견', '실제 시공 확인'], ...resultRows().map((r, n) => { const i = data.list[n], v = reviewOf(i.키), seen = i.산출행.filter(l => draw.has(l)).length; return [...r, i.산출행.length ? `${seen}/${i.산출행.length}행` : '', v.status, v.by, v.note, '']; })]);
+};
+document.addEventListener('keydown', e => {
+  if (!data || tab !== 0 || e.ctrlKey || e.metaKey || e.altKey || $('pick').matches(':popover-open')) return;
+  if (e.target.closest('input, textarea, select, summary')) return;
+  const status = { 1: '확인', 2: '보완요청', 3: '보류' }[e.key];
+  if (status) setStatus(status);
+  else if (e.key === 'ArrowDown') move('1');
+  else if (e.key === 'ArrowUp') move('-1');
+  else if (e.code === 'KeyN') move('todo');
+  else return;
+  e.preventDefault();
+});
+dedFields(); renderDeductions(); renderCost();
+</script>
+</body>
+</html>
