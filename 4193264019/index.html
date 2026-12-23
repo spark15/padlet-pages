@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>00프로젝트 현장관리비 금액 및 인력투입계획</title>
+<style>
+  :root{--line:#d9dee5;--bg:#f4f6f8;--ink:#1d2733;--sub:#64707d;--acc:#1f5fbf;--bad:#b3261e;--ok:#1b7f4b;--warn:#8a5a00}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Malgun Gothic",system-ui,sans-serif}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;background:#fff;border-bottom:1px solid var(--line)}
+  h1{font-size:19px;margin:0} h2{font-size:14px;margin:0 0 10px}
+  header small{color:var(--sub);display:block}
+  main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:14px;padding:14px 20px}
+  @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+  main>*{min-width:0}
+  section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+  label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+  input,select{font:inherit;border:1px solid var(--line);border-radius:5px;padding:4px 6px;width:120px;text-align:right;background:#fff;color:inherit}
+  select{text-align:left}
+  input[readonly]{background:#eef1f4;color:var(--sub);cursor:not-allowed}
+  button{font:inherit;border:1px solid var(--acc);background:#fff;color:var(--acc);border-radius:6px;padding:5px 12px;cursor:pointer}
+  button.primary{background:var(--acc);color:#fff}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;white-space:nowrap}
+  th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  td input{width:76px}
+  #total input{width:120px} #compare input{width:96px} tr.group td{font-weight:700;background:var(--bg)}
+  tr.pick{cursor:pointer} tr.sel{background:#e8f0fc}
+  .coef{display:flex;flex-wrap:wrap;gap:16px} .coef label{display:block;margin:0} .coef input{display:block;width:110px}
+  .formula{margin-top:10px;padding:8px 10px;background:var(--bg);border-radius:6px}
+  .status{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+  .big{font-size:24px;font-weight:700}
+  .badge{padding:3px 10px;border-radius:20px;color:#fff;font-weight:700}
+  .over,.impossible{background:var(--bad)} .ok{background:var(--ok)} .under{background:var(--warn)}
+  .msg{color:var(--bad);min-height:1.5em;margin:8px 0 0}
+  .note{color:var(--sub);font-size:12px;margin:6px 0 0}
+  ol{padding-left:20px;margin:8px 0} li{margin:4px 0} li button{padding:0 7px;margin-left:4px}
+  textarea{width:100%;height:170px;font:13px/1.5 inherit;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>00프로젝트 현장관리비 금액 및 인력투입계획</h1><small>가짜 데이터로 된 시험판입니다. 입력한 자료는 이 PC 밖으로 전송되지 않습니다.</small></div>
+  <div><label style="margin:0">과거 프로젝트 CSV <input type="file" id="csv" accept=".csv" style="width:230px"></label>
+  <small>열 순서: ID,용도,연면적,지하층,공기(월),총인월</small></div>
+</header>
+<main>
+<aside>
+  <section>
+    <h2>① 이번 공사</h2>
+    <label>용도 <select id="use"><option>업무</option><option>주거</option><option>판매</option></select></label>
+    <label>연면적(㎡) <input id="area" type="number" min="1" value="38000"></label>
+    <label>지상층 <input id="floors" type="number" min="0" value="20"></label>
+    <label>지하층 <input id="base" type="number" min="0" value="5"></label>
+    <label>공사기간(월) <input id="months" type="number" min="1" max="120" value="32"></label>
+    <label>공사금액(억원) <input id="amount" type="number" min="0" step="0.01" value="1109.75"></label>
+    <p class="note">지상층과 공사금액은 보고서에 기록만 하며, 인월 계산에는 쓰지 않습니다.</p>
+  </section>
+  <section>
+    <h2>② 제약 (먼저 입력)</h2>
+    <label>목표 하한(억원) <input id="tmin" type="number" step="0.1" value="29.0"></label>
+    <label>목표 상한(억원) <input id="tmax" type="number" step="0.1" value="30.5"></label>
+    <p class="note">필수 인원 (전 기간 상주, 명)</p>
+    <label>현장대리인 <input id="n_pm" type="number" min="0" value="1"></label>
+    <label>안전관리자 <input id="n_safe" type="number" min="0" value="2"></label>
+    <label>품질관리자 <input id="n_qc" type="number" min="0" value="1"></label>
+    <label>발주처 요구 <input id="n_client" type="number" min="0" value="0"></label>
+    <p class="note">법정 배치 기준은 이 도구가 판단하지 않습니다. 현행 법령을 확인해 입력하세요.</p>
+  </section>
+</aside>
+<div>
+  <section>
+    <h2>③ 유사 프로젝트 3건 (행을 눌러 기준 선택)</h2>
+    <div class="scroll"><table id="similar"></table></div>
+  </section>
+  <section>
+    <h2>④ 보정 계수 (직접 수정)</h2>
+    <div class="coef">
+      <label>공기 반영률(%)<input id="c_dur" type="number" value="50"></label>
+      <label>지하 1개층당(%)<input id="c_floor" type="number" step="0.5" value="3"></label>
+      <label>용도 계수<input id="c_use" type="number" step="0.01" value="1.00"></label>
+    </div>
+    <div class="formula" id="formula"></div>
+    <p class="note">계수의 기본값은 임시 가정이며 실제 기준이 아닙니다. 용도가 다른 프로젝트를 기준으로 고르면 용도 계수를 직접 입력하세요.</p>
+  </section>
+  <section>
+    <h2>⑤ 직무별·월별 투입표 (🔒 = 줄일 수 없음)</h2>
+    <div class="scroll"><table id="plan"></table></div>
+    <p class="msg" id="lockmsg" role="alert"></p>
+  </section>
+  <section>
+    <h2>⑥ 현장관리비 합계와 인건비 목표 비교</h2>
+    <label style="justify-content:flex-start">기타 현장경비(억원) <input id="etc" type="number" min="0" step="0.01" value="45.00"></label>
+    <div class="formula" id="sitecost"></div>
+    <p class="note">목표 범위와 비교하는 금액은 인건비입니다.</p>
+    <div class="status" id="status"></div>
+    <p class="msg" id="warn"></p>
+    <h2>조정 후보 (▲▼로 우선순위 변경)</h2>
+    <ol id="steps"></ol>
+    <button class="primary" id="apply">후보 적용</button>
+    <button id="reset">조정 초기화</button>
+    <button id="copy">보고서 문안 복사</button>
+    <textarea id="report" hidden></textarea>
+  </section>
+  <section>
+    <h2>⑦ 총공사비 (직접비 · 간접비)</h2>
+    <div class="scroll"><table id="total">
+      <tr><th>항목</th><th>금액(억원)</th></tr>
+      <tr class="group"><td>직접비</td><td id="directSum"></td></tr>
+      <tr><td>가설공사</td><td><input class="cost direct" type="number" min="0" step="0.01" value="35.00" aria-label="가설공사"></td></tr>
+      <tr><td>토공·흙막이</td><td><input class="cost direct" type="number" min="0" step="0.01" value="95.00" aria-label="토공·흙막이"></td></tr>
+      <tr><td>골조공사</td><td><input class="cost direct" type="number" min="0" step="0.01" value="260.00" aria-label="골조공사"></td></tr>
+      <tr><td>마감공사</td><td><input class="cost direct" type="number" min="0" step="0.01" value="290.00" aria-label="마감공사"></td></tr>
+      <tr><td>설비공사</td><td><input class="cost direct" type="number" min="0" step="0.01" value="140.00" aria-label="설비공사"></td></tr>
+      <tr><td>전기·통신공사</td><td><input class="cost direct" type="number" min="0" step="0.01" value="100.00" aria-label="전기·통신공사"></td></tr>
+      <tr><td>조경·부대공사</td><td><input class="cost direct" type="number" min="0" step="0.01" value="20.00" aria-label="조경·부대공사"></td></tr>
+      <tr class="group"><td>간접비</td><td id="indirectSum"></td></tr>
+      <tr><td>현장관리 인건비 (⑤에서 자동)</td><td id="laborCell"></td></tr>
+      <tr><td>기타 현장경비 (⑥에서 자동)</td><td id="etcCell"></td></tr>
+      <tr><td>일반관리비</td><td><input class="cost indirect" type="number" min="0" step="0.01" value="50.00" aria-label="일반관리비"></td></tr>
+      <tr><td>이윤</td><td><input class="cost indirect" type="number" min="0" step="0.01" value="45.00" aria-label="이윤"></td></tr>
+      <tr class="group"><td>총공사비</td><td id="grand"></td></tr>
+    </table></div>
+    <p class="note" id="diff"></p>
+    <p class="note">직접비, 일반관리비, 이윤의 기본값은 가짜 값이며 직접 고칠 수 있습니다. 비율로 자동 계산하지 않습니다.</p>
+  </section>
+  <section>
+    <h2>⑧ 경쟁사 3곳 총공사비 비교 (억원)</h2>
+    <div class="scroll"><table id="compare">
+      <tr><th>구분</th><th>자사</th><th>경쟁사 A</th><th>경쟁사 B</th><th>경쟁사 C</th></tr>
+      <tr><td>직접비</td><td id="ourDirect"></td>
+        <td><input class="cmp cdir" type="number" min="0" step="0.01" value="925.00" aria-label="경쟁사 A 직접비"></td>
+        <td><input class="cmp cdir" type="number" min="0" step="0.01" value="955.00" aria-label="경쟁사 B 직접비"></td>
+        <td><input class="cmp cdir" type="number" min="0" step="0.01" value="935.00" aria-label="경쟁사 C 직접비"></td></tr>
+      <tr class="group"><td>간접비</td><td id="ourIndirect"></td><td class="isum"></td><td class="isum"></td><td class="isum"></td></tr>
+      <tr><td>현장관리 인건비</td><td id="ourLabor"></td>
+        <td><input class="cmp cind" data-f="0" type="number" min="0" step="0.01" value="30.50" aria-label="경쟁사 A 현장관리 인건비"></td>
+        <td><input class="cmp cind" data-f="1" type="number" min="0" step="0.01" value="33.00" aria-label="경쟁사 B 현장관리 인건비"></td>
+        <td><input class="cmp cind" data-f="2" type="number" min="0" step="0.01" value="32.50" aria-label="경쟁사 C 현장관리 인건비"></td></tr>
+      <tr><td>기타 현장경비</td><td id="ourEtc"></td>
+        <td><input class="cmp cind" data-f="0" type="number" min="0" step="0.01" value="43.00" aria-label="경쟁사 A 기타 현장경비"></td>
+        <td><input class="cmp cind" data-f="1" type="number" min="0" step="0.01" value="47.00" aria-label="경쟁사 B 기타 현장경비"></td>
+        <td><input class="cmp cind" data-f="2" type="number" min="0" step="0.01" value="48.00" aria-label="경쟁사 C 기타 현장경비"></td></tr>
+      <tr><td>일반관리비</td><td id="ourGa"></td>
+        <td><input class="cmp cind" data-f="0" type="number" min="0" step="0.01" value="49.00" aria-label="경쟁사 A 일반관리비"></td>
+        <td><input class="cmp cind" data-f="1" type="number" min="0" step="0.01" value="52.00" aria-label="경쟁사 B 일반관리비"></td>
+        <td><input class="cmp cind" data-f="2" type="number" min="0" step="0.01" value="53.00" aria-label="경쟁사 C 일반관리비"></td></tr>
+      <tr><td>이윤</td><td id="ourProfit"></td>
+        <td><input class="cmp cind" data-f="0" type="number" min="0" step="0.01" value="45.50" aria-label="경쟁사 A 이윤"></td>
+        <td><input class="cmp cind" data-f="1" type="number" min="0" step="0.01" value="46.00" aria-label="경쟁사 B 이윤"></td>
+        <td><input class="cmp cind" data-f="2" type="number" min="0" step="0.01" value="46.50" aria-label="경쟁사 C 이윤"></td></tr>
+      <tr class="group"><td>총공사비</td><td class="ctotal"></td><td class="ctotal"></td><td class="ctotal"></td><td class="ctotal"></td></tr>
+      <tr><td>투입 인월</td><td id="ourMm"></td>
+        <td><input class="cmp cmm" type="number" min="0" step="1" value="410" aria-label="경쟁사 A 투입 인월"></td>
+        <td><input class="cmp cmm" type="number" min="0" step="1" value="445" aria-label="경쟁사 B 투입 인월"></td>
+        <td><input class="cmp cmm" type="number" min="0" step="1" value="438" aria-label="경쟁사 C 투입 인월"></td></tr>
+      <tr><td>인당생산성 (㎡/인월)</td><td class="cprod"></td><td class="cprod"></td><td class="cprod"></td><td class="cprod"></td></tr>
+      <tr><td>자사와의 차이 (자사 − 경쟁사)</td><td>기준</td><td class="cgap"></td><td class="cgap"></td><td class="cgap"></td></tr>
+      <tr><td>순위 (낮은 금액 순)</td><td class="crank"></td><td class="crank"></td><td class="crank"></td><td class="crank"></td></tr>
+      <tr><td>금액 출처</td><td>⑦ 계산값</td>
+        <td><input class="cmp csrc" value="미확인" aria-label="경쟁사 A 출처"></td>
+        <td><input class="cmp csrc" value="미확인" aria-label="경쟁사 B 출처"></td>
+        <td><input class="cmp csrc" value="미확인" aria-label="경쟁사 C 출처"></td></tr>
+    </table></div>
+    <p class="note" id="cmpsum"></p>
+    <p class="note">경쟁사 금액은 가짜 값입니다. 실제 값을 넣을 때는 출처를 함께 적고, 실명은 쓰지 마세요.</p>
+  </section>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const num = id => Number($(id).value) || 0;
+const eok = v => (Math.round(v / 100) / 100).toFixed(2) + '억';
+
+let past = [
+  {id:'P-A',use:'업무',area:30000,base:3,months:30,mm:360},
+  {id:'P-B',use:'업무',area:45000,base:5,months:36,mm:540},
+  {id:'P-C',use:'주거',area:60000,base:2,months:32,mm:512},
+  {id:'P-D',use:'판매',area:25000,base:4,months:28,mm:336},
+  {id:'P-E',use:'업무',area:33000,base:4,months:34,mm:442}
+];
+// 단가: 만원/인월 (가짜)
+const price = {pm:1000,safe:700,qc:700,client:750,arch:750,civil:750,mech:750,elec:750,gm:700,adm:550};
+const roles = [
+  ['pm','현장대리인',true],['safe','안전관리자',true],['qc','품질관리자',true],['client','발주처 요구',true],
+  ['arch','건축',false],['civil','토목',true],['mech','기계',true],['elec','전기',true],['gm','공무',false],['adm','관리',false]
+];
+const tradeRatio = {civil:1.25, mech:1.25, elec:35/32};   // 공기 1개월당 인원
+const flexRatio = {arch:130, gm:32, adm:26};              // 남는 인월의 배분 비율
+
+let selected = null;      // 기준 프로젝트 ID
+let manual = {};          // 직접 고친 인월
+let applied = {};         // 적용한 조정
+let order = ['gm','adm','ends','grade','dual'];
+let state = null;
+
+const score = p => (p.use === $('use').value ? 0 : 1)
+  + Math.abs(p.area - num('area')) / num('area')
+  + Math.abs(p.months - num('months')) / num('months')
+  + 0.15 * Math.abs(p.base - num('base'));
+
+// 합계를 유지하며 가중치대로 정수 배분 (최대잉여법)
+function spread(total, weights){
+  const sum = weights.reduce((a,b)=>a+b,0);
+  if(!sum) return weights.map(()=>0);
+  const raw = weights.map(w => total*w/sum), out = raw.map(Math.floor);
+  raw.map((v,i)=>[v-out[i],i]).sort((a,b)=>b[0]-a[0]||a[1]-b[1])
+     .slice(0, Math.round(total-out.reduce((a,b)=>a+b,0))).forEach(([,i])=>out[i]++);
+  return out;
+}
+
+function compute(){
+  const M = Math.min(120, Math.max(1, Math.round(num('months'))));
+  const top = [...past].sort((a,b)=>score(a)-score(b)).slice(0,3);
+  const ref = top.find(p=>p.id===selected) || top[0];
+  const fArea = num('area')/ref.area;
+  const fDur = 1 + (num('months')/ref.months - 1) * num('c_dur')/100;
+  const fFloor = 1 + (num('base')-ref.base) * num('c_floor')/100;
+  const fUse = num('c_use');
+  const total = Math.max(0, Math.round(ref.mm*fArea*fDur*fFloor*fUse));
+
+  const mm = {};
+  for(const k of ['pm','safe','qc','client']) mm[k] = Math.round(num('n_'+k)*M);
+  for(const k in tradeRatio) mm[k] = Math.round(tradeRatio[k]*M);
+  const lockedSum = Object.values(mm).reduce((a,b)=>a+b,0);
+  const rest = Math.max(0, total-lockedSum);
+  const flex = spread(rest, Object.values(flexRatio));
+  Object.keys(flexRatio).forEach((k,i)=> mm[k] = manual[k] ?? flex[i]);
+  return {M, top, ref, fArea, fDur, fFloor, fUse, total, mm, short: total<lockedSum ? lockedSum-total : 0};
+}
+
+// 조정 후보: max = 줄일 수 있는 최대 인월, unit = 인월당 절감액(만원)
+function stepDefs(s){
+  const gm = Math.floor(s.mm.gm*0.25), adm = Math.floor(s.mm.adm*0.35);
+  const ends = Math.min(Math.min(6, s.M), s.mm.arch);
+  return {
+    gm:   {label:'공무 투입 개월 축소', role:'gm',  max:gm,  unit:price.gm},
+    adm:  {label:'관리직 투입 개월 축소', role:'adm', max:adm, unit:price.adm},
+    ends: {label:'착수·준공 시점 건축 인원 축소', role:'arch', max:ends, unit:price.arch},
+    grade:{label:'건축 직급 조정 (고급→초급, 150만원/인월 절감)', role:null, max:Math.min(20, s.mm.arch-ends), unit:150},
+    dual: {label:'관리·공무 겸직', role:'adm', max:Math.min(4, s.mm.adm-adm), unit:price.adm}
+  };
+}
+
+function suggest(s, over){
+  const defs = stepDefs(s), plan = {};
+  for(const k of order){
+    if(over <= 0) break;
+    const n = Math.min(defs[k].max, Math.ceil(over/defs[k].unit - 1e-9));
+    if(n > 0){ plan[k] = n; over -= n*defs[k].unit; }
+  }
+  return {plan, left: Math.max(0, over), defs};
+}
+
+function result(){
+  const s = compute(), defs = stepDefs(s), mm = {...s.mm};
+  let saving = 0;
+  for(const [k,n] of Object.entries(applied)){
+    if(defs[k].role) mm[defs[k].role] -= n; else saving += n*defs[k].unit;
+  }
+  const cost = roles.reduce((a,[k])=>a+mm[k]*price[k], 0) - saving;
+  const locked = roles.filter(r=>r[2]).reduce((a,[k])=>a+mm[k]*price[k], 0);
+  const min = num('tmin')*10000, max = num('tmax')*10000;
+  const kind = locked > max ? 'impossible' : cost > max ? 'over' : cost < min ? 'under' : 'ok';
+  return {...s, base:s.mm, mm, saving, cost, locked, min, max, kind,
+          totalMm: roles.reduce((a,[k])=>a+mm[k],0)};
+}
+
+function monthly(r, k){
+  const full = Array(r.M).fill(1);
+  if(!(k in flexRatio)) return spread(r.mm[k], full);
+  const edge = i => i<3 || i>=r.M-3;
+  const cut = k==='arch' ? (applied.ends||0) : 0;
+  const out = spread(r.mm[k]+cut, full.map((_,i)=>edge(i)?0.6:1));
+  // 착수·준공 축소분은 양 끝 달에서 차감
+  let left = cut;
+  for(let d=0; left>0 && d<r.M; d++)
+    for(const i of [d, r.M-1-d]) if(left>0 && out[i]>0){ out[i]--; left--; }
+  return out;
+}
+
+function render(){
+  const r = state = result();
+  $('similar').innerHTML = '<tr><th>ID</th><th>용도</th><th>연면적(㎡)</th><th>지하</th><th>공기(월)</th><th>총 인월</th><th>㎡/인월</th></tr>' +
+    r.top.map(p=>`<tr class="pick ${p===r.ref?'sel':''}" data-id="${esc(p.id)}" tabindex="0"><td>${p===r.ref?'● ':''}${esc(p.id)}</td><td>${esc(p.use)}</td><td>${p.area.toLocaleString()}</td><td>${p.base}</td><td>${p.months}</td><td>${p.mm}</td><td>${(p.area/p.mm).toFixed(1)}</td></tr>`).join('');
+
+  $('formula').innerHTML = `${esc(r.ref.id)} ${r.ref.mm}인월 × 면적 ${r.fArea.toFixed(3)} × 공기 ${r.fDur.toFixed(3)} × 지하층 ${r.fFloor.toFixed(3)} × 용도 ${r.fUse.toFixed(2)} = <b>${r.total}인월</b>`
+    + (r.ref.use!==$('use').value && r.fUse===1 ? '<br><span style="color:var(--bad)">기준 프로젝트의 용도가 다릅니다. 용도 계수를 확인하세요.</span>' : '');
+
+  const months = Array.from({length:r.M},(_,i)=>i+1);
+  const rows = roles.map(([k,name,lock])=>({k,name,lock,m:monthly(r,k)}));
+  $('plan').innerHTML = `<tr><th>직무</th><th>인월</th><th>단가(만원)</th><th>금액(만원)</th>${months.map(m=>`<th>${m}월</th>`).join('')}</tr>`
+    + rows.map(x=>`<tr><td>${x.lock?'🔒 ':''}${x.name}</td><td><input type="number" min="0" data-mm="${x.k}" value="${r.mm[x.k]}" ${x.lock?'readonly':''} aria-label="${x.name} 인월"></td><td>${price[x.k].toLocaleString()}</td><td>${(r.mm[x.k]*price[x.k]).toLocaleString()}</td>${x.m.map(v=>`<td>${v||''}</td>`).join('')}</tr>`).join('')
+    + (r.saving?`<tr><td>직급 조정 절감</td><td></td><td></td><td>-${r.saving.toLocaleString()}</td><td colspan="${r.M}"></td></tr>`:'')
+    + `<tr><th>합계</th><th>${r.totalMm}</th><th></th><th>${r.cost.toLocaleString()}</th>${months.map((_,i)=>`<th>${rows.reduce((a,x)=>a+x.m[i],0)}</th>`).join('')}</tr>`;
+
+  $('sitecost').innerHTML = `현장관리비 = 인건비 ${eok(r.cost)} + 기타 현장경비 ${eok(num('etc')*10000)} = <span class="big">${eok(r.cost+num('etc')*10000)}</span>`;
+
+  const t = totals(r);
+  $('directSum').textContent = eok(t.direct);
+  $('indirectSum').textContent = eok(t.indirect);
+  $('laborCell').textContent = eok(r.cost);
+  $('etcCell').textContent = eok(num('etc')*10000);
+  $('grand').textContent = eok(t.total);
+  const d = t.total - num('amount')*10000;
+  $('diff').textContent = Math.abs(d) < 50 ? '① 공사금액과 같습니다.' : `① 공사금액 ${eok(num('amount')*10000)}보다 ${eok(Math.abs(d))} ${d>0?'많습니다':'적습니다'}.`;
+
+  const firms = rivals(t), totalsAll = [t.total, ...firms.map(f=>f.total)];
+  $('ourDirect').textContent = eok(t.direct);
+  $('ourIndirect').textContent = eok(t.indirect);
+  $('ourLabor').textContent = eok(r.cost);
+  $('ourEtc').textContent = eok(num('etc')*10000);
+  document.querySelectorAll('.cost.indirect').forEach((el,i)=> $(['ourGa','ourProfit'][i]).textContent = eok((Number(el.value)||0)*10000));
+  document.querySelectorAll('.isum').forEach((el,i)=> el.textContent = eok(firms[i].indirect));
+  document.querySelectorAll('.ctotal').forEach((el,i)=> el.textContent = eok(totalsAll[i]));
+  document.querySelectorAll('.cgap').forEach((el,i)=> el.textContent = gapText(t.total, firms[i].total));
+  document.querySelectorAll('.crank').forEach((el,i)=> el.textContent = `${1 + totalsAll.filter(v=>v<totalsAll[i]).length}위`);
+  $('ourMm').textContent = r.totalMm;
+  const mms = [r.totalMm, ...firms.map(f=>f.mm)];
+  document.querySelectorAll('.cprod').forEach((el,i)=> el.textContent = prod(mms[i]));
+  const avg = firms.reduce((a,f)=>a+f.total,0)/firms.length;
+  $('cmpsum').textContent = `경쟁사 평균 ${eok(avg)}, 자사는 평균 대비 ${gapText(t.total, avg)}.`;
+
+  const label = {impossible:'달성 불가', over:'초과', ok:'적정', under:'미달'}[r.kind];
+  const gap = r.kind==='over'||r.kind==='impossible' ? `상한보다 ${eok(r.cost-r.max)} 많음` : r.kind==='under' ? `하한보다 ${eok(r.min-r.cost)} 적음` : '목표 범위 안';
+  $('status').innerHTML = `<span class="big">${eok(r.cost)}</span><span>${r.totalMm}인월</span><span class="badge ${r.kind}">${label}</span><span>${gap} (목표 ${eok(r.min)} ~ ${eok(r.max)})</span>`;
+
+  const warns = [];
+  if(r.kind==='impossible') warns.push(`줄일 수 없는 인원의 인건비만 ${eok(r.locked)}입니다. 목표를 다시 확인하세요.`);
+  if(r.short) warns.push(`보정 결과가 필수 인원보다 ${r.short}인월 적습니다. 계수나 필수 인원을 확인하세요.`);
+  if(r.min>r.max) warns.push('목표 하한이 상한보다 큽니다.');
+
+  const sug = suggest({...r, mm:r.base}, r.kind==='over' || Object.keys(applied).length ? roles.reduce((a,[k])=>a+r.base[k]*price[k],0)-r.max : 0);
+  if(r.kind==='over' && sug.left>0) warns.push(`후보를 모두 적용해도 ${eok(sug.left)} 초과합니다.`);
+  $('warn').textContent = warns.join(' ');
+  $('steps').innerHTML = order.map((k,i)=>{
+    const d = sug.defs[k], n = r.kind==='impossible' ? 0 : sug.plan[k]||0;
+    return `<li>${d.label}: ${n?`<b>−${k==='grade'?0:n}인월${k==='grade'?` (${n}인월을 초급으로)`:''}, ${eok(n*d.unit)} 절감</b>`:'해당 없음'}${applied[k]?' ✔ 적용됨':''}<button data-up="${i}" aria-label="우선순위 올리기">▲</button><button data-down="${i}" aria-label="우선순위 내리기">▼</button></li>`;
+  }).join('').replaceAll('−0인월 (','(');
+  $('apply').disabled = r.kind!=='over';
+  $('apply').dataset.plan = JSON.stringify(sug.plan);
+  $('report').hidden = true;
+}
+
+// 금액 단위: 만원
+function totals(r){
+  const sum = sel => [...document.querySelectorAll(sel)].reduce((a,el)=>a+(Number(el.value)||0)*10000, 0);
+  const direct = sum('.cost.direct');
+  const indirect = r.cost + num('etc')*10000 + sum('.cost.indirect');
+  return {direct, indirect, total: direct+indirect};
+}
+
+function rivals(){
+  const val = sel => [...document.querySelectorAll(sel)];
+  const dir = val('.cdir'), ind = val('.cind'), src = val('.csrc'), mm = val('.cmm');
+  return ['A','B','C'].map((n,i)=>{
+    const indirect = ind.filter(el=>Number(el.dataset.f)===i).reduce((a,el)=>a+(Number(el.value)||0)*10000, 0);
+    return {name:'경쟁사 '+n, indirect, mm:Number(mm[i].value)||0,total:(Number(dir[i].value)||0)*10000+indirect, src:src[i].value.trim()||'미확인'};
+  });
+}
+// 인당생산성: 연면적 ÷ 투입 인월 (같은 공사이므로 ① 연면적을 공통 적용)
+const prod = mm => mm > 0 ? (num('area')/mm).toFixed(1) : '미확인';
+function gapText(ours, other){
+  if(!other) return '비교 불가';
+  const d = ours-other;
+  return `${d>0?'+':d<0?'−':''}${eok(Math.abs(d))} (${d>0?'+':d<0?'−':''}${(Math.abs(d)/other*100).toFixed(2)}%)`;
+}
+
+function report(){
+  const r = state, t = totals(r);
+  return `[인력투입계획 요약] (검토 전 초안)
+공사: ${$('use').value}, 연면적 ${num('area').toLocaleString()}㎡, 지상 ${num('floors')}층 / 지하 ${num('base')}층, 공기 ${r.M}개월, 공사금액 ${num('amount').toLocaleString()}억원
+기준: ${r.ref.id} (${r.ref.mm}인월)
+보정: 면적 ${r.fArea.toFixed(3)} × 공기 ${r.fDur.toFixed(3)} × 지하층 ${r.fFloor.toFixed(3)} × 용도 ${r.fUse.toFixed(2)} = ${r.total}인월
+투입: ${r.totalMm}인월, 인건비 ${eok(r.cost)} (목표 ${eok(r.min)}~${eok(r.max)})
+현장관리비: ${eok(r.cost+num('etc')*10000)} (인건비 ${eok(r.cost)} + 기타 현장경비 ${eok(num('etc')*10000)})
+총공사비: ${eok(t.total)} (직접비 ${eok(t.direct)} + 간접비 ${eok(t.indirect)})
+경쟁사 비교: ${rivals().map(f=>`${f.name} ${eok(f.total)}, 자사 ${gapText(t.total,f.total)}, 인당생산성 ${prod(f.mm)}㎡/인월 [출처 ${f.src}]`).join(' / ')}
+인당생산성: ${(num('area')/Math.max(1,r.totalMm)).toFixed(1)}㎡/인월
+직무별: ${roles.filter(([k])=>r.mm[k]).map(([k,n])=>`${n} ${r.mm[k]}`).join(', ')}
+조정: ${Object.entries(applied).map(([k,n])=>`${stepDefs({...r,mm:r.base})[k].label} ${n}인월`).join(', ') || '없음'}
+확인 필요: 법정 배치 기준, 발주처 요구 인원, 보정 계수`;
+}
+
+document.addEventListener('input', e => {
+  if(e.target.id==='csv' || e.target.id==='report' || e.target.dataset.mm) return;
+  if(e.target.id==='etc' || e.target.classList.contains('cost') || e.target.classList.contains('cmp')) return render();   // 인원 조정은 유지
+  manual = {}; applied = {}; $('lockmsg').textContent = ''; render();
+});
+document.addEventListener('change', e => {
+  const k = e.target.dataset.mm;
+  if(k && k in flexRatio){ manual[k] = Math.max(0, Math.round(Number(e.target.value)||0)); applied = {}; render(); }
+});
+document.addEventListener('click', e => {
+  const t = e.target, row = t.closest('tr.pick');
+  if(row){ selected = row.dataset.id; manual = {}; applied = {}; render(); }
+  else if(t.dataset.mm && t.readOnly){
+    $('lockmsg').textContent = `${t.getAttribute('aria-label').replace(' 인월','')}은(는) 잠금 항목입니다. 법정 배치, 특정 공종 담당, 발주처 요구 인원은 여기서 줄일 수 없습니다.`;
+  }
+  else if(t.dataset.up !== undefined || t.dataset.down !== undefined){
+    const i = Number(t.dataset.up ?? t.dataset.down), j = t.dataset.up !== undefined ? i-1 : i+1;
+    if(j>=0 && j<order.length){ [order[i],order[j]] = [order[j],order[i]]; applied = {}; render(); }
+  }
+  else if(t.id==='apply'){ applied = JSON.parse(t.dataset.plan); render(); }
+  else if(t.id==='reset'){ applied = {}; manual = {}; $('lockmsg').textContent=''; render(); }
+  else if(t.id==='copy'){
+    const box = $('report'); box.value = report(); box.hidden = false; box.select();
+    const done = ok => t.textContent = ok ? '복사했습니다' : '아래 글을 Ctrl+C로 복사하세요';
+    navigator.clipboard ? navigator.clipboard.writeText(box.value).then(()=>done(true), ()=>done(false)) : done(false);
+    setTimeout(()=>t.textContent='보고서 문안 복사', 2500);
+  }
+});
+document.addEventListener('keydown', e => { if(e.key==='Enter' && e.target.matches('tr.pick')) e.target.click(); });
+
+function parseCsv(text){
+  const list = text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim()).map(line=>{
+    const c = (line.match(/("[^"]*"|[^,]*)(,|$)/g)||[]).map(v=>v.replace(/,$/,'').replace(/^"|"$/g,'').trim());
+    const n = v => Number(String(v).replace(/,/g,''));
+    return {id:c[0], use:c[1], area:n(c[2]), base:n(c[3]), months:n(c[4]), mm:n(c[5])};
+  }).filter(p=>p.id && p.area>0 && p.months>0 && p.mm>0 && !Number.isNaN(p.base));
+  return list;
+}
+$('csv').addEventListener('change', async e => {
+  const file = e.target.files[0]; if(!file) return;
+  const buf = await file.arrayBuffer();
+  let text;
+  try{ text = new TextDecoder('utf-8',{fatal:true}).decode(buf); }
+  catch{ text = new TextDecoder('euc-kr').decode(buf); }
+  const list = parseCsv(text);
+  if(!list.length) return alert('읽을 수 있는 행이 없습니다. 열 순서를 확인하세요: ID,용도,연면적,지하층,공기(월),총인월');
+  past = list; selected = null; manual = {}; applied = {};
+  for(const u of new Set(list.map(p=>p.use)))
+    if(![...$('use').options].some(o=>o.value===u)) $('use').add(new Option(u,u));
+  render();
+});
+render();
+</script>
+</body>
+</html>
