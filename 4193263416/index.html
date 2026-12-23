@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>철골 제작·설치 지연현황</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--line:#d9dde3;--text:#1d232b;--sub:#667085;--red:#c4262e;--redbg:#fdecec;--amber:#8a5a00;--amberbg:#fff3d6;--green:#1b6b3a;--greenbg:#e6f4ea;--blue:#1f5fbf}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Malgun Gothic",system-ui,sans-serif}
+  main{max-width:1150px;margin:0 auto;padding:20px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  h1{font-size:20px;margin:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:12px}
+  h3{font-size:15px;margin:18px 0 0}
+  h3+*{margin-top:6px!important}
+  #issues.has{border-color:var(--red)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+  .kpi b{display:block;font-size:28px}
+  .kpi small{color:var(--sub)}
+  .kpi.bad b{color:var(--red)}
+  button,input,textarea{font:inherit}
+  button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:6px;padding:7px 12px;cursor:pointer}
+  button.primary,button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .spacer{flex:1}
+  textarea{width:100%;height:140px;margin:10px 0 8px;border:1px solid var(--line);border-radius:6px;padding:8px;font-family:Consolas,monospace}
+  input{border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+  .hint{color:var(--sub);font-size:13px}
+  .scroll{overflow-x:auto;margin-top:10px}
+  table{width:100%;border-collapse:collapse;white-space:nowrap}
+  th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}
+  th{color:var(--sub);font-weight:600;font-size:13px}
+  td input{width:100%;min-width:180px}
+  .tag{display:inline-block;border-radius:4px;padding:1px 7px;font-size:13px}
+  .지연{background:var(--redbg);color:var(--red);font-weight:700}
+  .지연완료,.당일{background:var(--amberbg);color:var(--amber)}
+  .완료{background:var(--greenbg);color:var(--green)}
+  .예정{color:var(--sub)}
+  #issues ul{margin:6px 0 0;padding-left:20px}
+  [hidden]{display:none!important}
+  #share p{margin:0;font-size:16px}
+  #share ul{margin:6px 0 10px;padding-left:20px;font-size:15px}
+  .recovery{margin:0 0 12px;padding-top:10px;border-top:1px solid var(--line)}
+  .recovery label{display:block;margin-top:6px}
+  .recovery textarea{display:block;height:64px;margin:2px 0 0;font-family:inherit;resize:vertical}
+  .day{margin-top:8px}
+  .day input{flex:1;min-width:160px}
+  .legend{margin-top:6px;font-size:13px;color:var(--sub);gap:14px}
+  .legend i{display:inline-block;width:18px;height:5px;margin-right:5px;vertical-align:middle;border-radius:2px}
+  .stage{position:relative;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:#fbfcfd}
+  .stage canvas{display:block;width:100%;height:480px;cursor:grab;touch-action:none}
+  #m3Tip{position:absolute;pointer-events:none;background:#1d232b;color:#fff;font-size:12px;padding:6px 8px;border-radius:6px;white-space:pre}
+  #m3List{margin-top:8px;font-size:13px}
+  .tall{max-height:360px;overflow:auto}
+  .tall th{position:sticky;top:0;background:var(--card)}
+  tr.base{background:var(--amberbg)}
+  tr.future{color:var(--sub)}
+  .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  h2{font-size:14px;margin:0 0 8px}
+  .bar{display:grid;grid-template-columns:84px 1fr 36px;gap:8px;align-items:center;padding:3px 0}
+  .bar:hover{background:var(--bg)}
+  .bar span{font-size:13px;color:var(--sub);white-space:nowrap}
+  .bar span:last-child{color:var(--text)}
+  .bar .track{border-left:1px solid var(--line)}
+  .bar i{display:block;height:12px;min-width:2px;background:#d03b3b;border-radius:0 4px 4px 0}
+  @media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}}
+  .topbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 0;margin-top:-20px;border-bottom:1px solid var(--line)}
+  .topbar .kpis{margin-top:8px;gap:8px}
+  .kpi{text-align:left;padding:6px 12px;line-height:1.3}
+  .kpi b{font-size:22px}
+  .kpi:hover{border-color:var(--blue)}
+  .tabs{display:flex;gap:4px;margin-top:8px;overflow-x:auto}
+  .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;white-space:nowrap;padding:8px 14px}
+  .tabs button[aria-selected="true"]{border-bottom-color:var(--blue);color:var(--blue);font-weight:700}
+  #msg{margin:0}
+  #msg:not(:empty){padding:4px 0}
+  .menu{position:relative}
+  .menu summary{cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:7px 12px;background:var(--card);list-style:none}
+  .menu div{position:absolute;right:0;top:110%;z-index:6;display:grid;gap:6px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:8px;white-space:nowrap}
+  button.danger{color:var(--red)}
+  details.card summary{cursor:pointer}
+  .chips{margin-top:8px}
+  .chips button{padding:3px 10px;font-size:13px;border-radius:99px}
+  .grid{max-height:60vh;overflow:auto}
+  .grid th{position:sticky;top:0;background:var(--card);z-index:1}
+  th[data-sort]{cursor:pointer;user-select:none}
+  th[aria-sort="ascending"]::after{content:" ▲"}
+  th[aria-sort="descending"]::after{content:" ▼"}
+  tbody#tbody tr{cursor:pointer}
+  tbody#tbody tr:hover{background:var(--bg)}
+  tr.sel,tbody#tbody tr.sel{background:#e3eefc}
+  .clip{max-height:320px;overflow:auto}
+  .bar,.topitem{cursor:pointer}
+  .topitem{display:grid;grid-template-columns:28px 110px 70px 1fr 1fr 2fr;gap:8px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:6px 4px}
+  .topitem:hover{background:var(--bg)}
+  .link{border:0;background:none;color:var(--blue);padding:0 4px;text-decoration:underline}
+  #detail{position:fixed;top:0;right:0;bottom:0;z-index:10;width:min(360px,100%);overflow:auto;background:var(--card);border-left:1px solid var(--line);box-shadow:-6px 0 18px rgba(0,0,0,.12);padding:16px}
+  #detail h2{font-size:18px;margin:0}
+  #detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0}
+  #detail dt{color:var(--sub)}
+  #detail dd{margin:0}
+  #detail textarea{display:block;height:90px;font-family:inherit}
+  @media(min-width:901px){body:has(#detail:not([hidden])) main{margin-right:368px}}
+  @media(max-width:900px){#detail{top:auto;width:100%;max-height:55vh;border-left:0;border-top:1px solid var(--line)}}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  @media(max-width:700px){.topbar{position:static}.topitem{display:flex;flex-wrap:wrap;gap:2px 12px}}
+  .undo{margin-top:10px}
+  button:disabled{opacity:.45;cursor:default}
+  #preview{margin-top:8px;padding:10px;border:1px solid var(--blue);border-radius:6px}
+  #pvList{margin:6px 0 8px;font-size:13px;max-height:200px;overflow:auto;white-space:pre-wrap}
+  #sharePreview{white-space:pre-wrap;background:var(--bg);border-radius:6px;padding:10px;font:13px/1.6 "Malgun Gothic",sans-serif}
+  .change{margin:2px 0}
+  #printSheet{display:none}
+  @media print{
+    @page{size:A4;margin:12mm}
+    body{background:#fff;font-size:11px}
+    body>*{display:none!important}
+    body>#printSheet{display:block!important}
+    #printSheet h1{font-size:16px}
+    #printSheet h2{margin:10px 0 4px;font-size:12px}
+    #printSheet p{margin:2px 0;white-space:pre-wrap}
+    #printSheet table{white-space:normal}
+    #printSheet th,#printSheet td{padding:2px 4px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <header>
+      <h1>철골 제작·설치 지연현황</h1>
+      <div class="row">
+        <span id="badge" class="tag"></span>
+        <label>실적 기준일 <input type="date" id="base"></label>
+        <details class="menu"><summary>설정</summary><div><button id="sample">가짜 데이터 넣기</button><button id="reset" class="danger">전체 초기화</button></div></details>
+      </div>
+    </header>
+    <section class="kpis" aria-label="요약. 누르면 해당 부재를 봅니다">
+      <button class="kpi" id="kFab" data-go="fabLate"><small>제작 지연 (미완료)</small><b>0</b><small></small></button>
+      <button class="kpi" id="kIns" data-go="insLate"><small>설치 지연 (미완료)</small><b>0</b><small></small></button>
+      <button class="kpi" id="kDue" data-go="due"><small>당일 미완료</small><b>0</b><small>제작 + 설치</small></button>
+      <button class="kpi" id="kErr" data-go="errors"><small>입력 오류</small><b>0</b><small>번호·날짜 확인</small></button>
+    </section>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-go-tab="input">① 입력·검증</button>
+      <button role="tab" data-go-tab="status">② 현황</button>
+      <button role="tab" data-go-tab="analysis">③ 분석</button>
+      <button role="tab" data-go-tab="report">④ 보고·승인</button>
+    </nav>
+    <p class="hint" id="msg" role="status"></p>
+  </div>
+
+  <div data-tab="input">
+    <section class="card">
+      <h2>자료 넣기</h2>
+      <div class="row">
+        <button data-input="plan">① 설치계획 불러오기</button>
+        <button data-input="fab">② 제작실적 붙여넣기</button>
+        <button data-input="ins">③ 설치실적 붙여넣기</button>
+        <button data-input="map">번호 대조표</button>
+      </div>
+      <div id="panel" hidden>
+        <textarea id="paste" aria-label="붙여넣기"></textarea>
+        <div class="row">
+          <button class="primary" id="apply">미리보기</button>
+          <button id="close">닫기</button>
+          <label class="hint">CSV 파일 선택 <input type="file" id="file" accept=".csv,.txt,.tsv"></label>
+        </div>
+        <p class="hint" id="help"></p>
+        <div id="preview" hidden>
+          <b id="pvTitle"></b>
+          <div id="pvList"></div>
+          <button class="primary" id="confirmApply">이대로 적용</button>
+        </div>
+      </div>
+      <div class="row undo"><button id="undo" disabled>되돌리기</button><span class="hint" id="undoNote">이 창을 연 뒤의 변경을 되돌립니다.</span></div>
+    </section>
+    <h3>확인 필요 목록</h3>
+    <section class="card" id="issues"></section>
+    <details class="card">
+      <summary><b>합격 판정 (합격선: 200건 중 200건)</b></summary>
+      <p class="hint">사람이 계산한 결과를 머리글까지 붙여넣으세요. 머리글: 설치번호, 제작계획일, 제작상태, 제작지연일수, 설치상태, 설치지연일수 (정답표 시트와 같은 이름). 실적 기준일이 같아야 합니다.</p>
+      <textarea id="human" aria-label="사람 계산 결과"></textarea>
+      <div class="row"><button class="primary" id="judge">대조하기</button><b id="verdict">판정 전</b></div>
+      <div id="diff"></div>
+    </details>
+  </div>
+
+  <div data-tab="status">
+    <section class="card">
+      <h2>전일 대비 변화</h2>
+      <div id="changes"></div>
+    </section>
+    <section class="card">
+      <h2>지연일수가 큰 부재 10개</h2>
+      <div id="top"></div>
+    </section>
+    <section class="charts" aria-label="지연 현황 그래프">
+      <div class="card"><h2>제작 지연 (미완료) · 지연일수</h2><div id="cFab" class="clip"></div></div>
+      <div class="card"><h2>설치 지연 (미완료) · 지연일수</h2><div id="cIns" class="clip"></div></div>
+    </section>
+    <section class="card" id="tableCard">
+      <h2>부재별 지연현황표</h2>
+      <div class="row">
+        <input type="search" id="q" placeholder="부재번호 검색" aria-label="부재번호 검색">
+        <select id="type" aria-label="부재 종류"><option value="">모든 종류</option></select>
+        <span class="spacer"></span>
+        <span class="hint" id="count"></span>
+        <button id="copy">표 복사</button>
+      </div>
+      <div class="row chips">
+        <button data-filter="all" class="on">전체</button>
+        <button data-filter="late">지연(완료 포함)</button>
+        <button data-filter="fabLate">제작 지연</button>
+        <button data-filter="insLate">설치 지연</button>
+        <button data-filter="due">당일 미완료</button>
+        <button data-filter="soon">3일 내 설치</button>
+      </div>
+      <div class="scroll grid">
+        <table>
+          <thead><tr><th data-sort="id">부재번호</th><th data-sort="type">종류</th><th data-sort="fabDue">제작계획</th><th data-sort="fabDone">제작실적</th><th data-sort="fabDays">제작상태</th><th data-sort="insDue">설치계획</th><th data-sort="insDone">설치실적</th><th data-sort="insDays">설치상태</th><th>지연사유 (직접 입력)</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="hint">행을 누르면 상세 정보가 열립니다. 머리글을 누르면 정렬합니다. 제작계획일 = 설치계획일 − 3일(달력 기준). 입력한 자료는 이 PC의 브라우저에만 저장됩니다.</p>
+    </section>
+  </div>
+
+  <div data-tab="analysis">
+  <section class="card" id="model">
+    <h2>철골 3D 지연현황 (스팬 24m × 10.8m)</h2>
+    <div class="row">
+      <button data-mode="all" class="on">제작+설치 지연</button>
+      <button data-mode="fab">제작 지연</button>
+      <button data-mode="ins">설치 지연</button>
+      <span class="spacer"></span>
+      <label><input type="checkbox" id="m3Label" checked> 지연 부재번호</label>
+      <button id="m3Reset">시점 초기화</button>
+    </div>
+    <div class="row day">
+      <button id="m3Prev" aria-label="하루 전">◀</button>
+      <input type="range" id="m3Day" min="0" max="0" step="1" aria-label="조회 일자">
+      <button id="m3Next" aria-label="하루 뒤">▶</button>
+      <b id="m3Date"></b>
+    </div>
+    <div class="row legend">
+      <span><i style="background:#f08a8a"></i>지연 1~2일</span>
+      <span><i style="background:#dc3b3b"></i>지연 3~5일</span>
+      <span><i style="background:#8f1015"></i>지연 6일 이상</span>
+      <span><i style="background:#4a5565"></i>설치 완료</span>
+      <span><i style="background:#c3c9d2"></i>설치 전</span>
+    </div>
+    <div class="stage"><canvas id="m3" tabindex="0" aria-label="철골 3D 모델. 지연 부재 목록은 아래에 있습니다."></canvas><div id="m3Tip" hidden></div></div>
+    <div id="m3List"></div>
+    <p class="hint">드래그(또는 방향키)하면 회전, 휠(또는 +, − 키)은 확대·축소, 번호 옆 숫자는 지연일수, 부재에 마우스를 올리면 정보가 보입니다. <b>부재 위치와 층고(4.5m)는 화면 표시용 가정</b>이며 실제 도면 좌표가 아닙니다. 종류별로 설치계획일 순서대로 아래층부터 배치합니다.</p>
+  </section>
+    <section class="card">
+      <h2>일일 계획·실적</h2>
+      <div class="row">
+        <button data-daily="fab" aria-pressed="false">일일 제작 계획·실적</button>
+        <button data-daily="ins" aria-pressed="false">일일 설치 계획·실적</button>
+      </div>
+      <div id="daily" hidden>
+        <div class="scroll tall">
+          <table>
+            <thead><tr><th>날짜</th><th>당일 계획</th><th>당일 실적</th><th>계획누계</th><th>실적누계</th><th>누계 차이 (실적−계획)</th></tr></thead>
+            <tbody id="dbody"></tbody>
+          </table>
+        </div>
+        <p class="hint">단위는 부재 수(개)입니다. 색칠한 줄이 실적 기준일이고, 날짜에 마우스를 올리면 부재번호가 보입니다.</p>
+      </div>
+    </section>
+  </div>
+
+  <div data-tab="report">
+    <section class="card" id="share">
+      <p><b id="sTitle"></b></p>
+      <ul>
+        <li><span class="sDay"></span>까지의 철골 제작 계획 대비 실적 : <span id="sFab"></span></li>
+        <li><span class="sDay"></span>까지의 철골 설치 계획 대비 실적 : <span id="sIns"></span></li>
+      </ul>
+      <div class="recovery">
+        <b>지연 만회대책</b> <span class="hint" id="recNote"></span>
+        <label>제작<textarea id="recFab" data-rec="fab" placeholder="제작 지연 만회대책을 직접 입력하세요"></textarea></label>
+        <label>설치<textarea id="recIns" data-rec="ins" placeholder="설치 지연 만회대책을 직접 입력하세요"></textarea></label>
+      </div>
+      <div class="row">
+        <button id="approve">원본 대조 완료 · 승인</button>
+        <span class="spacer"></span>
+        <button class="primary" id="copyShare">공유 문구 복사</button>
+      </div>
+      <p class="hint" id="approveNote"></p>
+      <h2>복사될 문구 미리보기</h2>
+      <pre id="sharePreview"></pre>
+      <button id="print">1장 요약 인쇄 · PDF 저장</button>
+    </section>
+  </div>
+</main>
+
+<div id="printSheet"></div>
+
+<aside id="detail" hidden aria-label="부재 상세">
+  <div class="row"><h2 id="dTitle"></h2><span class="spacer"></span><button id="dClose" aria-label="닫기">✕</button></div>
+  <dl id="dBody"></dl>
+  <label><b>지연 사유</b> (직접 입력)<textarea id="dReason"></textarea></label>
+  <button id="d3d">3D에서 위치 보기</button>
+</aside>
+
+<script>
+"use strict";
+const KEY = "steel-delay-demo";
+const $ = s => document.querySelector(s);
+const empty = () => ({plan: [], fab: {}, ins: {}, map: [], reason: {}, bad: [], approval: null, recovery: {fab: "", ins: "", base: ""}});
+let data = empty();
+try { data = Object.assign(empty(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+let filter = "all", mode = null;
+
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { $("#msg").textContent = "저장할 수 없습니다. 창을 닫으면 자료가 사라집니다."; } };
+
+// ---------- 날짜 ----------
+const iso = d => d.toISOString().slice(0, 10);
+const toDay = s => Date.parse(s + "T00:00:00Z") / 864e5;
+const addDays = (s, n) => iso(new Date((toDay(s) + n) * 864e5));
+const md = s => s ? s.slice(5) : "-";
+
+function parseDate(text, base) {
+  const t = String(text).trim().replace(/\s*\([일월화수목금토]\)$/, "").replace(/\.$/, "");
+  let y, m, d, x;
+  if ((x = t.match(/^(\d{4}|\d{2})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})$/))) {
+    y = +x[1] < 100 ? 2000 + +x[1] : +x[1]; m = +x[2]; d = +x[3];
+  } else if ((x = t.match(/^(\d{1,2})\s*(?:[-./]|월)\s*(\d{1,2})\s*일?$/))) {
+    m = +x[1]; d = +x[2];
+    // 연도가 없으면 기준일에 가장 가까운 해로 판단
+    const by = +base.slice(0, 4);
+    y = [by - 1, by, by + 1].sort((a, b) => Math.abs(Date.UTC(a, m - 1, d) / 864e5 - toDay(base)) - Math.abs(Date.UTC(b, m - 1, d) / 864e5 - toDay(base)))[0];
+  } else if (/^[3-7]\d{4}$/.test(t)) {
+    return iso(new Date(Date.UTC(1899, 11, 30) + +t * 864e5)); // 엑셀 날짜 일련번호
+  } else return null;
+  const r = new Date(Date.UTC(y, m - 1, d));
+  return r.getUTCMonth() === m - 1 && r.getUTCDate() === d ? iso(r) : null;
+}
+
+// ---------- 입력 읽기 ----------
+const norm = s => String(s || "").trim().toUpperCase();
+function rows(text) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim());
+  return lines.map(l => l.split(l.includes("\t") ? "\t" : ",").map(c => c.trim().replace(/^"(.*)"$/, "$1").trim()));
+}
+// 머리글이 있으면 이름으로 열을 찾고, 없으면 순서대로 읽는다
+function table(text, patterns) {
+  const r = rows(text);
+  if (!r.length) return [];
+  const idx = patterns.map(p => r[0].findIndex(h => p.test(h)));
+  const hasHeader = idx[0] >= 0 && !r[0].some(c => /^\d{4}[-./]\d/.test(c));
+  return (hasHeader ? r.slice(1) : r).map(c => patterns.map((p, i) => (c[hasHeader ? idx[i] : i] || "").trim()));
+}
+
+const HELP = {
+  plan: "설치번호, 부재종류, 설치계획일 순서. 엑셀에서 머리글까지 복사해 붙여넣으세요. 적용하면 기존 설치계획을 교체하고 실적은 유지합니다.",
+  fab: "제작번호, 제작완료일 순서. 매일 새 실적만 붙여넣으면 누적됩니다. 잘못 넣은 실적은 날짜 자리에 '삭제'를 적어 적용하세요.",
+  ins: "설치번호, 설치완료일 순서. 매일 새 실적만 붙여넣으면 누적됩니다. 잘못 넣은 실적은 날짜 자리에 '삭제'를 적어 적용하세요.",
+  map: "설계번호, 승인번호 순서. 승인번호가 아직 없는 부재는 비워 두세요. 적용하면 기존 대조표를 교체합니다."
+};
+
+function apply(kind, text) {
+  const base = $("#base").value, bad = [], seenIds = new Set(), found = [];
+  const note = (id, text) => { bad.push(text); found.push({kind, id: norm(id), text}); };
+  let n = 0;
+  if (kind === "plan") {
+    const seen = new Map();
+    for (const [id, type, date] of table(text, [/번호/, /종류|부재명|구분/, /계획|일/])) {
+      const k = norm(id), day = parseDate(date, base);
+      if (!k || !day) { note(k, `번호·날짜 누락 또는 형식 오류: ${id || "(번호 없음)"} / ${date || "(날짜 없음)"}`); continue; }
+      if (seen.has(k)) note(k, `중복: ${k} (아래 줄을 사용)`);
+      seen.set(k, {id: k, type, date: day});
+    }
+    if (seen.size) data.plan = [...seen.values()];
+    n = seen.size;
+  } else if (kind === "map") {
+    const list = table(text, [/설계|기존/, /승인|제작|샵/]).map(([a, b]) => [norm(a), norm(b)]).filter(([a]) => a);
+    if (list.length) data.map = list;
+    n = list.length;
+  } else {
+    for (const [id, date] of table(text, [/번호/, /일/])) {
+      const k = norm(id), day = parseDate(date, base);
+      if (k && date === "삭제") {
+        for (const a of aliases(k)) delete data[kind][a];
+        n++;
+      } else if (!k || !day) note(k, `번호·날짜 누락 또는 형식 오류: ${id || "(번호 없음)"} / ${date || "(날짜 없음)"}`);
+      else {
+        if (seenIds.has(k)) note(k, `중복: ${k} (아래 줄 ${day} 을 사용)`);
+        seenIds.add(k);
+        for (const a of aliases(k)) delete data[kind][a];
+        data[kind][k] = day; n++;
+      }
+    }
+  }
+  const ids = new Set(table(text, [/번호/]).map(([id]) => norm(id)));
+  data.bad = data.bad.filter(x => x.kind !== kind || (kind === "fab" || kind === "ins") && !ids.has(x.id)).concat(found);
+  data.approval = null;
+  save();
+  $("#msg").textContent = `${n}건 반영` + (bad.length ? ` · 읽지 못했거나 확인할 줄 ${bad.length}건: ${bad.join("; ")}` : "");
+  render();
+  return bad.length === 0 && n > 0;
+}
+
+// ---------- 계산 ----------
+function aliases(id) {
+  const set = new Set([id]);
+  for (const [a, b] of data.map) if (b && (a === id || b === id)) { set.add(a); set.add(b); }
+  return [...set];
+}
+const lookup = (obj, id) => { for (const a of aliases(id)) if (obj[a] !== undefined) return obj[a]; };
+
+function judge(due, actual, base) {
+  const done = actual && actual <= base ? actual : null; // 기준일 이후 실적은 제외
+  const days = Math.max(0, toDay(done || base) - toDay(due));
+  const state = done ? (days ? "지연완료" : "완료") : days ? "지연" : due === base ? "당일" : "예정";
+  return {due, done, days, state};
+}
+const label = j => j.state === "당일" ? "당일 미완료" : j.days ? `${j.state} ${j.days}일` : j.state;
+
+function compute() {
+  const base = $("#base").value;
+  const list = data.plan.map(p => ({
+    ...p,
+    fab: judge(addDays(p.date, -3), lookup(data.fab, p.id), base),
+    ins: judge(p.date, lookup(data.ins, p.id), base),
+    reason: lookup(data.reason, p.id) || ""
+  }));
+  const rank = r => Math.max(...[r.fab, r.ins].map(j => j.state === "지연" ? 3000 + j.days : j.state === "지연완료" ? 2000 + j.days : j.state === "당일" ? 1000 : 0));
+  list.sort((a, b) => rank(b) - rank(a) || a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+
+  const issues = [];
+  const known = new Set(data.plan.flatMap(p => aliases(p.id)));
+  for (const [kind, name] of [["fab", "제작실적"], ["ins", "설치실적"]])
+    for (const [id, day] of Object.entries(data[kind])) {
+      if (data.plan.length && !known.has(id)) issues.push(`${name}: ${id} 는 설치계획에 없는 번호입니다.`);
+      if (day > base) issues.push(`${name}: ${id} 의 완료일 ${day} 이 기준일 이후라 계산에서 제외했습니다.`);
+    }
+  const kindName = {plan: "설치계획", fab: "제작실적", ins: "설치실적", map: "번호 대조표"};
+  for (const x of data.bad) issues.push(`${kindName[x.kind]}: ${x.text}`);
+  return {base, list, issues};
+}
+
+// ---------- 화면 ----------
+let selected = null, sort = {key: null, dir: 1}, tab = null, tabChosen = false;
+const SORT = {id: r => r.id, type: r => r.type, fabDue: r => r.fab.due, fabDone: r => r.fab.done || "", fabDays: r => r.fab.days, insDue: r => r.date, insDone: r => r.ins.done || "", insDays: r => r.ins.days};
+const FILTER = {
+  all: () => true,
+  late: r => r.fab.days > 0 || r.ins.days > 0,
+  fabLate: r => r.fab.state === "지연",
+  insLate: r => r.ins.state === "지연",
+  due: r => r.fab.state === "당일" || r.ins.state === "당일",
+  soon: (r, base) => !r.ins.done && r.date >= base && r.date <= addDays(base, 3)
+};
+function visible({base, list}) {
+  const q = norm($("#q").value), type = $("#type").value;
+  const out = list.filter(r => FILTER[filter](r, base) && (!q || norm(r.id).includes(q)) && (!type || r.type === type));
+  if (sort.key) out.sort((a, b) => { const x = SORT[sort.key](a), y = SORT[sort.key](b); return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir; });
+  return out;
+}
+function setTab(name) {
+  tab = name;
+  document.querySelectorAll("[data-tab]").forEach(x => x.hidden = x.dataset.tab !== name);
+  document.querySelectorAll("[data-go-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.goTab === name));
+  if (name === "analysis") draw();
+}
+function setFilter(name) {
+  filter = name;
+  document.querySelectorAll("[data-filter]").forEach(x => x.classList.toggle("on", x.dataset.filter === name));
+  render();
+}
+function clickable(el, id) {
+  el.tabIndex = 0;
+  el.onclick = e => { if (e.target.tagName !== "INPUT") openDetail(id); };
+  el.onkeydown = e => { if (e.key === "Enter" && e.target === el) openDetail(id); };
+}
+function openDetail(id) {
+  const r = compute().list.find(x => x.id === id);
+  if (!r) return;
+  selected = id;
+  $("#dTitle").textContent = `${r.id} · ${r.type}`;
+  const dl = $("#dBody");
+  dl.replaceChildren();
+  const row = (k, v) => { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); };
+  row("제작 계획", r.fab.due); row("제작 실적", r.fab.done || "없음"); row("제작 상태", label(r.fab));
+  row("설치 계획", r.date); row("설치 실적", r.ins.done || "없음"); row("설치 상태", label(r.ins));
+  $("#dReason").value = r.reason;
+  $("#detail").hidden = false;
+  mark();
+}
+function closeDetail() { selected = null; $("#detail").hidden = true; mark(); }
+function mark() {
+  document.querySelectorAll("#tbody tr[data-id]").forEach(tr => tr.classList.toggle("sel", tr.dataset.id === selected));
+  if (tab === "analysis") draw();
+}
+function renderTop(list) {
+  const box = $("#top");
+  box.replaceChildren();
+  const worst = r => Math.max(...[r.fab, r.ins].map(j => j.state === "지연" ? j.days : 0));
+  const top = list.filter(r => worst(r) > 0).sort((a, b) => worst(b) - worst(a) || a.id.localeCompare(b.id)).slice(0, 10);
+  if (!top.length) { box.textContent = list.length ? "지연 부재가 없습니다." : "자료를 먼저 넣으세요."; return; }
+  top.forEach((r, i) => {
+    const b = document.createElement("button");
+    b.className = "topitem";
+    for (const v of [i + 1, r.id, r.type, "제작 " + label(r.fab), "설치 " + label(r.ins), r.reason || "사유 미입력"]) { const s = document.createElement("span"); s.textContent = v; b.append(s); }
+    b.onclick = () => openDetail(r.id);
+    box.append(b);
+  });
+}
+function cell(tr, text, cls) {
+  const td = tr.insertCell();
+  if (cls) { const s = document.createElement("span"); s.className = "tag " + cls; s.textContent = text; td.append(s); }
+  else td.textContent = text;
+  return td;
+}
+// 지연(미완료) 부재만 지연일수가 큰 순서로. 두 그래프는 같은 눈금을 쓴다
+function chart(box, list, key, max) {
+  const late = list.filter(r => r[key].state === "지연").sort((a, b) => b[key].days - a[key].days || a.id.localeCompare(b.id));
+  box.replaceChildren();
+  if (!late.length) { box.className = "hint"; box.textContent = "지연 부재가 없습니다."; return; }
+  box.className = "";
+  for (const r of late) {
+    const row = document.createElement("div"), name = document.createElement("span"),
+      track = document.createElement("div"), fill = document.createElement("i"), value = document.createElement("span");
+    row.className = "bar"; track.className = "track";
+    name.textContent = r.id;
+    fill.style.width = (r[key].days / max * 100) + "%";
+    value.textContent = r[key].days + "일";
+    row.title = `${r.id} ${r.type}\n계획일 ${r[key].due} · ${r[key].days}일 지연` + (r.reason ? `\n사유: ${r.reason}` : "");
+    clickable(row, r.id);
+    track.append(fill); row.append(name, track, value); box.append(row);
+  }
+}
+// ---------- 누계·일일 현황 ----------
+let dailyKey = null;
+const planDay = (r, key) => r[key].due;
+// 설치계획에 있는 부재만 센다. 기준일 이후 실적은 judge 에서 이미 빠진다
+const totals = (list, key, base) => ({plan: list.filter(r => planDay(r, key) <= base).length, done: list.filter(r => r[key].done).length, late: list.filter(r => r[key].state === "지연").length});
+const totalText = t => `계획누계 ${t.plan}개, 실적누계 ${t.done}개, 지연(미완료) ${t.late}개`;
+// 금일은 이 PC의 날짜, 전일은 그 하루 전
+const today = () => { const n = new Date(); return iso(new Date(n.getTime() - n.getTimezoneOffset() * 6e4)); };
+const yesterday = () => addDays(today(), -1);
+const dayText = s => `${+s.slice(5, 7)}월 ${+s.slice(8)}일(${"일월화수목금토"[new Date(s + "T00:00:00Z").getUTCDay()]})`;
+// 기준일을 직접 바꿔 전일이 아니면 "전일"이라고 쓰지 않는다
+const baseName = base => base === yesterday() ? `전일 ${dayText(base)}` : dayText(base);
+const shareTitle = base => `${baseName(base)} 기준 철골 제작 및 설치 계획 대비 실적 공유드립니다.`;
+function shareText() {
+  const {base, list} = compute();
+  return [shareTitle(base), "",
+    `* ${baseName(base)}까지의 철골 제작 계획 대비 실적 : ${totalText(totals(list, "fab", base))}`,
+    `* ${baseName(base)}까지의 철골 설치 계획 대비 실적 : ${totalText(totals(list, "ins", base))}`,
+    "", "[지연 만회대책]",
+    `* 제작 : ${data.recovery.fab.trim() || "(미작성)"}`,
+    `* 설치 : ${data.recovery.ins.trim() || "(미작성)"}`].join("\n");
+}
+function renderShare({base, list}) {
+  $("#sTitle").textContent = shareTitle(base);
+  for (const box of document.querySelectorAll("[data-rec]")) if (box.value !== data.recovery[box.dataset.rec]) box.value = data.recovery[box.dataset.rec];
+  const rec = data.recovery;
+  $("#recNote").textContent = (rec.fab || rec.ins) && rec.base !== base ? `${dayText(rec.base)} 기준으로 작성한 내용입니다. 다시 확인하세요.` : "";
+  document.querySelectorAll(".sDay").forEach(s => s.textContent = baseName(base));
+  $("#sFab").textContent = list.length ? totalText(totals(list, "fab", base)) : "자료 없음";
+  $("#sIns").textContent = list.length ? totalText(totals(list, "ins", base)) : "자료 없음";
+  document.querySelectorAll("[data-daily]").forEach(b => { const on = b.dataset.daily === dailyKey; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  $("#daily").hidden = !dailyKey;
+  if (!dailyKey) return;
+  const body = $("#dbody");
+  body.replaceChildren();
+  const days = list.flatMap(r => [planDay(r, dailyKey), r[dailyKey].done]).filter(Boolean).sort();
+  if (!days.length) return;
+  const last = days[days.length - 1] > base ? days[days.length - 1] : base;
+  let planSum = 0, doneSum = 0;
+  for (let day = days[0]; day <= last; day = addDays(day, 1)) {
+    const planned = list.filter(r => planDay(r, dailyKey) === day), done = list.filter(r => r[dailyKey].done === day);
+    planSum += planned.length; doneSum += done.length;
+    const future = day > base, tr = body.insertRow();
+    if (day === base) tr.className = "base";
+    if (future) tr.className = "future";
+    for (const v of [day + (day === today() ? " (금일)" : day === yesterday() ? " (전일)" : ""), planned.length, future ? "-" : done.length, planSum, future ? "-" : doneSum, future ? "-" : doneSum - planSum]) cell(tr, v);
+    tr.cells[0].title = `계획: ${planned.map(r => r.id).join(", ") || "없음"}\n실적: ${done.map(r => r.id).join(", ") || "없음"}`;
+  }
+}
+// ---------- 3D 골조 (위치는 표시용 가정) ----------
+const SPAN_X = 24, SPAN_Y = 10.8, FLOOR = 4.5, NX = 2, NY = 5;
+const view = {yaw: -0.65, pitch: 0.5, zoom: 1};
+let m3 = {items: [], list: [], base: "", day: "", first: "", mode: "all", tiers: 1, lines: []};
+// 한 층에 놓을 수 있는 자리. 종류별로 아래층부터 채운다
+function slots(type, z) {
+  const out = [], h = z * FLOOR, top = h + FLOOR;
+  if (type === "기둥") for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) out.push([[i * SPAN_X, j * SPAN_Y, h], [i * SPAN_X, j * SPAN_Y, top]]);
+  else if (type === "큰보") for (let j = 0; j <= NY; j++) {
+    for (let i = 0; i < NX; i++) out.push([[i * SPAN_X, j * SPAN_Y, top], [(i + 1) * SPAN_X, j * SPAN_Y, top]]);
+    if (j < NY) for (let i = 0; i <= NX; i++) out.push([[i * SPAN_X, j * SPAN_Y, top], [i * SPAN_X, (j + 1) * SPAN_Y, top]]);
+  } else if (type === "가새") for (let j = 0; j < NY; j++) for (const x of [0, NX * SPAN_X]) out.push([[x, j * SPAN_Y, h], [x, (j + 1) * SPAN_Y, top]]);
+  else for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) for (const k of [1, 2]) { // 작은보 및 기타
+    const x = i * SPAN_X + k * SPAN_X / 3;
+    out.push([[x, j * SPAN_Y, top], [x, (j + 1) * SPAN_Y, top]]);
+  }
+  return out;
+}
+function layout(list) {
+  const groups = {};
+  for (const r of list) (groups[["기둥", "큰보", "가새"].includes(r.type) ? r.type : "작은보"] ||= []).push(r);
+  const items = [];
+  let tiers = 1;
+  for (const [type, members] of Object.entries(groups)) {
+    members.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    const per = slots(type, 0).length;
+    members.forEach((r, n) => { const z = Math.floor(n / per); tiers = Math.max(tiers, z + 1); items.push({r, seg: slots(type, z)[n % per]}); });
+  }
+  return {items, tiers};
+}
+// 조회 일자 시점의 상태
+function stateAt(r, day) {
+  const fab = judge(r.fab.due, lookup(data.fab, r.id), day), ins = judge(r.date, lookup(data.ins, r.id), day);
+  const late = [m3.mode !== "ins" && fab.state === "지연" ? fab.days : 0, m3.mode !== "fab" && ins.state === "지연" ? ins.days : 0];
+  return {fab, ins, days: Math.max(...late)};
+}
+const color = s => s.days >= 6 ? "#8f1015" : s.days >= 3 ? "#dc3b3b" : s.days >= 1 ? "#f08a8a" : s.ins.done ? "#4a5565" : "#c3c9d2";
+function draw() {
+  const cv = $("#m3"), w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!w) return;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext("2d");
+  g.scale(dpr, dpr);
+  m3.lines = [];
+  if (!m3.items.length) { g.fillStyle = "#667085"; g.fillText("설치계획을 불러오면 골조가 표시됩니다.", 16, 24); return; }
+  const W = NX * SPAN_X, D = NY * SPAN_Y, H = m3.tiers * FLOOR;
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  const rot = ([x, y, z]) => {
+    const X = x - W / 2, Y = y - D / 2, Z = z - H / 2, rx = X * cy - Y * sy, ry = X * sy + Y * cy;
+    return [rx, -(ry * sp + Z * cp), ry * cp - Z * sp];
+  };
+  const corners = [];
+  for (const x of [-6, W + 6]) for (const y of [-6, D + 6]) for (const z of [0, H]) corners.push(rot([x, y, z]));
+  const xs = corners.map(p => p[0]), ys = corners.map(p => p[1]);
+  const scale = Math.min(w / (Math.max(...xs) - Math.min(...xs)), h / (Math.max(...ys) - Math.min(...ys))) * 0.95 * view.zoom;
+  const ox = w / 2 - (Math.max(...xs) + Math.min(...xs)) / 2 * scale, oy = h / 2 - (Math.max(...ys) + Math.min(...ys)) / 2 * scale;
+  const pt = p => { const q = rot(p); return [ox + q[0] * scale, oy + q[1] * scale, q[2]]; };
+  const line = (a, b, c, width) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = c; g.lineWidth = width; g.stroke(); };
+  // 바닥 기준선과 스팬 치수
+  g.setLineDash([4, 4]);
+  for (let i = 0; i <= NX; i++) line(pt([i * SPAN_X, 0, 0]), pt([i * SPAN_X, D, 0]), "#d9dde3", 1);
+  for (let j = 0; j <= NY; j++) line(pt([0, j * SPAN_Y, 0]), pt([W, j * SPAN_Y, 0]), "#d9dde3", 1);
+  g.setLineDash([]);
+  g.font = "12px 'Malgun Gothic',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#667085";
+  const a = pt([SPAN_X / 2, -4, 0]), b = pt([W + 4, SPAN_Y / 2, 0]);
+  g.fillText("24m", a[0], a[1]); g.fillText("10.8m", b[0], b[1]);
+  const drawn = m3.items.map(it => {
+    const s = stateAt(it.r, m3.day), p = pt(it.seg[0]), q = pt(it.seg[1]);
+    return {r: it.r, s, p, q, depth: (p[2] + q[2]) / 2};
+  });
+  // 먼 부재부터 그리고, 지연 부재는 가려지지 않게 마지막에 그린다
+  drawn.sort((m, n) => (m.r.id === selected) - (n.r.id === selected) || (m.s.days > 0) - (n.s.days > 0) || n.depth - m.depth);
+  g.lineCap = "round";
+  for (const m of drawn) {
+    if (m.r.id === selected) line(m.p, m.q, "#1f5fbf", 11);
+    line(m.p, m.q, color(m.s), m.s.days ? 4.5 : m.s.ins.done ? 3 : 2);
+  }
+  if ($("#m3Label").checked) {
+    g.font = "11px 'Malgun Gothic',sans-serif";
+    for (const m of drawn) if (m.s.days) {
+      const x = (m.p[0] + m.q[0]) / 2, y = (m.p[1] + m.q[1]) / 2;
+      g.lineWidth = 3; g.strokeStyle = "#fff"; const text = `${m.r.id} ${m.s.days}일`;
+      g.strokeText(text, x, y); g.fillStyle = "#8f1015"; g.fillText(text, x, y);
+    }
+  }
+  m3.lines = drawn;
+}
+function showDay() {
+  const base = m3.base, day = m3.day;
+  $("#m3Date").textContent = day ? `${day.slice(0, 4)}년 ${dayText(day)}${day === yesterday() ? " · 전일" : ""}` : "";
+  const late = m3.items.map(it => ({id: it.r.id, s: stateAt(it.r, day)})).filter(x => x.s.days > 0);
+  const byDays = new Map();
+  for (const x of late.sort((a, b) => b.s.days - a.s.days || a.id.localeCompare(b.id))) byDays.set(x.s.days, [...(byDays.get(x.s.days) || []), x.id]);
+  const box = $("#m3List");
+  box.replaceChildren();
+  if (!m3.items.length) return;
+  const head = document.createElement("b"); head.textContent = `${dayText(day)} 지연 부재 ${late.length}개`; box.append(head);
+  for (const [days, ids] of byDays) {
+    const p = document.createElement("div");
+    p.append(`${days}일 지연 (${ids.length}개) : `);
+    for (const id of ids) { const b = document.createElement("button"); b.className = "link"; b.textContent = id; b.onclick = () => openDetail(id); p.append(b); }
+    box.append(p);
+  }
+  draw();
+}
+function render3d({base, list}) {
+  Object.assign(m3, layout(list), {list});
+  const first = list.length ? list.map(r => r.fab.due).sort()[0] : base;
+  const keep = m3.base === base && m3.day ? m3.day : base;
+  m3.base = base; m3.first = first < base ? first : base;
+  const range = $("#m3Day");
+  range.max = toDay(base) - toDay(m3.first);
+  m3.day = keep < m3.first ? m3.first : keep;
+  range.value = toDay(m3.day) - toDay(m3.first);
+  showDay();
+  if (!list.length) draw();
+}
+const setDay = n => {
+  const range = $("#m3Day");
+  range.value = Math.max(0, Math.min(+range.max, n));
+  m3.day = addDays(m3.first, +range.value);
+  showDay();
+};
+$("#m3Day").oninput = e => setDay(+e.target.value);
+$("#m3Prev").onclick = () => setDay(+$("#m3Day").value - 1);
+$("#m3Next").onclick = () => setDay(+$("#m3Day").value + 1);
+$("#m3Label").onchange = draw;
+$("#m3Reset").onclick = () => { Object.assign(view, {yaw: -0.65, pitch: 0.5, zoom: 1}); draw(); };
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+  m3.mode = b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x === b));
+  showDay();
+});
+let drag = null;
+const cv3 = $("#m3"), tip = $("#m3Tip");
+let press = null;
+function pick(x, y) {
+  let best = null, near = 7;
+  for (const m of m3.lines) {
+    const dx = m.q[0] - m.p[0], dy = m.q[1] - m.p[1], k = Math.max(0, Math.min(1, ((x - m.p[0]) * dx + (y - m.p[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(x - m.p[0] - k * dx, y - m.p[1] - k * dy);
+    if (d <= near) { near = d; best = m; }
+  }
+  return best;
+}
+cv3.onpointerdown = e => { drag = [e.clientX, e.clientY]; press = drag; cv3.setPointerCapture(e.pointerId); tip.hidden = true; };
+cv3.onpointerup = e => {
+  // 거의 움직이지 않았으면 회전이 아니라 클릭
+  if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 5) { const m = pick(e.offsetX, e.offsetY); if (m) openDetail(m.r.id); }
+  drag = press = null;
+};
+cv3.onpointercancel = () => { drag = press = null; };
+cv3.onpointerleave = () => { tip.hidden = true; };
+cv3.onpointermove = e => {
+  if (drag) {
+    view.yaw += (e.clientX - drag[0]) * 0.008;
+    view.pitch = Math.max(0.05, Math.min(1.5, view.pitch + (e.clientY - drag[1]) * 0.006));
+    drag = [e.clientX, e.clientY];
+    draw();
+    return;
+  }
+  const x = e.offsetX, y = e.offsetY;
+  const best = pick(x, y);
+  tip.hidden = !best;
+  if (!best) return;
+  const {r, s} = best;
+  tip.textContent = `${r.id} ${r.type}\n제작: 계획 ${md(r.fab.due)} / 실적 ${md(s.fab.done)} / ${label(s.fab)}\n설치: 계획 ${md(r.date)} / 실적 ${md(s.ins.done)} / ${label(s.ins)}`;
+  tip.style.left = Math.max(0, Math.min(x + 12, cv3.clientWidth - tip.offsetWidth)) + "px";
+  tip.style.top = (y + 12) + "px";
+};
+cv3.addEventListener("wheel", e => { e.preventDefault(); view.zoom = Math.max(0.5, Math.min(4, view.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); draw(); }, {passive: false});
+window.addEventListener("resize", draw);
+// ---------- 되돌리기 ----------
+const undoStack = [];
+function remember(name) {
+  undoStack.push({name, state: JSON.stringify(data), base: $("#base").value, auto: autoBase});
+  if (undoStack.length > 10) undoStack.shift();
+  showUndo();
+}
+function showUndo() {
+  const last = undoStack[undoStack.length - 1];
+  $("#undo").disabled = !last;
+  $("#undoNote").textContent = last ? `마지막 변경: ${last.name}` : "이 창을 연 뒤의 변경을 되돌립니다.";
+}
+
+// ---------- 붙여넣기 미리보기: 적용해 보고 원래대로 돌려 놓는다 ----------
+function preview(kind, text) {
+  const before = JSON.stringify(data);
+  apply(kind, text);
+  const after = data, message = $("#msg").textContent;
+  data = JSON.parse(before);
+  save(); render();
+  $("#msg").textContent = "";
+  const asMap = d => kind === "plan" ? Object.fromEntries(d.plan.map(p => [p.id, `${p.type} ${p.date}`])) : kind === "map" ? Object.fromEntries(d.map) : d[kind];
+  const a = asMap(data), b = asMap(after), lines = [];
+  const added = Object.keys(b).filter(k => !(k in a)), removed = Object.keys(a).filter(k => !(k in b)), changed = Object.keys(b).filter(k => k in a && a[k] !== b[k]);
+  const known = new Set(data.plan.flatMap(p => aliases(p.id)));
+  const unknown = kind === "fab" || kind === "ins" ? [...added, ...changed].filter(k => !known.has(k)) : [];
+  const some = list => list.slice(0, 15).join(", ") + (list.length > 15 ? ` 외 ${list.length - 15}건` : "");
+  if (added.length) lines.push(`새로 추가 ${added.length}건: ${some(added)}`);
+  if (changed.length) lines.push(`값 변경 ${changed.length}건: ${some(changed.map(k => `${k} (${a[k]} → ${b[k]})`))}`);
+  if (removed.length) lines.push(`삭제 ${removed.length}건: ${some(removed)}`);
+  if (unknown.length) lines.push(`설치계획에 없는 번호 ${unknown.length}건: ${some(unknown)}`);
+  const bad = after.bad.filter(x => x.kind === kind && !data.bad.some(y => y.kind === x.kind && y.text === x.text));
+  for (const x of bad.slice(0, 15)) lines.push(x.text);
+  if (bad.length > 15) lines.push(`읽지 못한 줄 외 ${bad.length - 15}건`);
+  const total = added.length + changed.length + removed.length;
+  $("#pvTitle").textContent = total ? `적용하면 ${total}건이 바뀝니다. 아직 반영하지 않았습니다.` : "바뀌는 내용이 없습니다.";
+  $("#pvList").textContent = lines.join("\n") || message;
+  $("#confirmApply").hidden = !total;
+  $("#preview").hidden = false;
+}
+
+// ---------- 전일 대비 변화 (현재 자료로 두 날짜를 다시 계산) ----------
+function changesOf(list, base) {
+  const prev = addDays(base, -1), out = [];
+  for (const [key, name, store] of [["fab", "제작", "fab"], ["ins", "설치", "ins"]]) {
+    const fresh = [], solved = [];
+    for (const r of list) {
+      const was = judge(r[key].due, lookup(data[store], r.id), prev).state === "지연", is = r[key].state === "지연";
+      if (is && !was) fresh.push(r.id);
+      if (was && !is) solved.push(r.id);
+    }
+    out.push([`${name} 새로 지연`, fresh], [`${name} 지연 해소`, solved]);
+  }
+  return out;
+}
+function renderChanges({base, list}) {
+  const box = $("#changes");
+  box.replaceChildren();
+  if (!list.length) { box.textContent = "자료를 먼저 넣으세요."; return; }
+  for (const [name, ids] of changesOf(list, base)) {
+    const p = document.createElement("div");
+    p.className = "change";
+    p.append(`${name} ${ids.length}개`, ids.length ? " : " : "");
+    for (const id of ids) { const b = document.createElement("button"); b.className = "link"; b.textContent = id; b.onclick = () => openDetail(id); p.append(b); }
+    box.append(p);
+  }
+}
+
+// ---------- 1장 요약 인쇄 ----------
+function buildSheet() {
+  const {base, list, issues} = compute(), sheet = $("#printSheet");
+  sheet.replaceChildren();
+  const add = (tag, text) => { const el = document.createElement(tag); el.textContent = text; sheet.append(el); return el; };
+  add("h1", "철골 제작·설치 지연현황 요약");
+  add("p", `실적 기준일 ${base} · ${approved(base) ? "승인 " + data.approval.at : "미승인 초안"} · 확인 필요 항목 ${issues.length}건`);
+  add("h2", "계획 대비 실적");
+  add("p", `제작 : ${totalText(totals(list, "fab", base))}`);
+  add("p", `설치 : ${totalText(totals(list, "ins", base))}`);
+  add("h2", "전일 대비 변화");
+  for (const [name, ids] of changesOf(list, base)) add("p", `${name} ${ids.length}개${ids.length ? " : " + ids.slice(0, 12).join(", ") + (ids.length > 12 ? ` 외 ${ids.length - 12}개` : "") : ""}`);
+  add("h2", "지연 만회대책");
+  add("p", `제작 : ${data.recovery.fab.trim() || "(미작성)"}`);
+  add("p", `설치 : ${data.recovery.ins.trim() || "(미작성)"}`);
+  add("h2", "지연일수가 큰 부재 10개");
+  const worst = r => Math.max(...[r.fab, r.ins].map(j => j.state === "지연" ? j.days : 0));
+  const table = add("table", ""), head = table.createTHead().insertRow();
+  for (const h of ["부재번호", "종류", "제작상태", "설치상태", "지연사유"]) cell(head, h);
+  const body = table.createTBody();
+  for (const r of list.filter(r => worst(r) > 0).sort((a, b) => worst(b) - worst(a) || a.id.localeCompare(b.id)).slice(0, 10)) {
+    const tr = body.insertRow();
+    for (const v of [r.id, r.type, label(r.fab), label(r.ins), r.reason || "미입력"]) cell(tr, v);
+  }
+}
+// ---------- 합격 판정 ----------
+const PASS = 200;
+function compareHuman(text) {
+  const names = ["설치번호", "제작계획일", "제작상태", "제작지연일수", "설치상태", "설치지연일수"];
+  const r = rows(text), h = r.findIndex(c => c.includes(names[0]));
+  const col = h < 0 ? [] : names.map(n => r[h].indexOf(n));
+  if (h < 0 || col.includes(-1)) return {error: "머리글을 찾지 못했습니다: " + names.join(", ")};
+  const {base, list} = compute(), human = new Map(), diffs = [];
+  for (const c of r.slice(h + 1)) {
+    const id = norm(c[col[0]]);
+    if (!id) continue;
+    if (human.has(id)) diffs.push(`${id}: 사람 결과에 두 번 있음`);
+    human.set(id, col.map(i => (c[i] || "").trim()));
+  }
+  let ok = 0;
+  for (const m of list) {
+    const v = human.get(norm(m.id));
+    if (!v) { diffs.push(`${m.id}: 사람 결과에 없음`); continue; }
+    const mine = [parseDate(v[1], base) === m.fab.due, v[2] === (m.fab.state === "당일" ? "당일 미완료" : m.fab.state), v[3] !== "" && +v[3] === m.fab.days,
+      v[4] === (m.ins.state === "당일" ? "당일 미완료" : m.ins.state), v[5] !== "" && +v[5] === m.ins.days];
+    const bad = names.slice(1).filter((n, i) => !mine[i]);
+    if (bad.length) diffs.push(`${m.id}: ${bad.map(n => `${n} 다름 (사람 ${v[names.indexOf(n)] || "빈칸"})`).join(", ")}`);
+    else ok++;
+  }
+  const known = new Set(list.map(m => norm(m.id)));
+  for (const id of human.keys()) if (!known.has(id)) diffs.push(`${id}: 설치계획에 없음`);
+  return {total: list.length, ok, diffs};
+}
+function clearVerdict() { $("#verdict").textContent = "판정 전"; $("#verdict").className = ""; $("#diff").replaceChildren(); }
+$("#human").oninput = clearVerdict;
+$("#judge").onclick = () => {
+  clearVerdict();
+  const res = compareHuman($("#human").value), out = $("#verdict");
+  if (res.error) { out.textContent = res.error; return; }
+  if (!res.total) { out.textContent = "설치계획이 없어 판정할 수 없습니다."; return; }
+  const same = res.ok === res.total && !res.diffs.length;
+  out.textContent = `${res.total}건 중 ${res.ok}건 일치 · ` + (!same ? "불합격" : res.total === PASS ? "합격" : `부재 수가 ${PASS}건이 아니어서 판정 보류`);
+  out.className = "tag " + (!same ? "지연" : res.total === PASS ? "완료" : "당일");
+  for (const d of res.diffs.slice(0, 20)) { const p = document.createElement("div"); p.textContent = d; $("#diff").append(p); }
+  if (res.diffs.length > 20) { const p = document.createElement("div"); p.textContent = `외 ${res.diffs.length - 20}건`; $("#diff").append(p); }
+};
+function render() {
+  if (!$("#base").value) return;
+  clearVerdict();
+  const result = compute(), {list, issues} = result;
+  renderShare(result);
+  renderChanges(result);
+  $("#sharePreview").textContent = shareText();
+  render3d(result);
+  const count = (k, s) => list.filter(r => r[k].state === s).length;
+  const kpi = (id, v, sub) => {
+    const el = $(id);
+    el.querySelector("b").textContent = v;
+    el.classList.toggle("bad", v > 0);
+    if (sub) el.querySelectorAll("small")[1].textContent = sub;
+  };
+  kpi("#kFab", count("fab", "지연"), `지연완료 ${count("fab", "지연완료")}건`);
+  kpi("#kIns", count("ins", "지연"), `지연완료 ${count("ins", "지연완료")}건`);
+  kpi("#kDue", count("fab", "당일") + count("ins", "당일"));
+  kpi("#kErr", issues.length);
+  const max = Math.max(1, ...list.flatMap(r => [r.fab, r.ins].filter(j => j.state === "지연").map(j => j.days)));
+  chart($("#cFab"), list, "fab", max);
+  chart($("#cIns"), list, "ins", max);
+
+  const box = $("#issues");
+  box.classList.toggle("has", issues.length > 0);
+  box.replaceChildren();
+  if (!issues.length) box.textContent = "확인할 항목이 없습니다.";
+  const ok = approved(result.base);
+  $("#badge").textContent = ok ? `승인됨 ${data.approval.at}` : "미승인 (초안)";
+  $("#badge").className = "tag " + (ok ? "완료" : "당일");
+  if (issues.length) {
+    const t = document.createElement("b"); t.textContent = `${issues.length}건`;
+    const ul = document.createElement("ul");
+    for (const i of issues) { const li = document.createElement("li"); li.textContent = i; ul.append(li); }
+    box.append(t, ul);
+  }
+
+  const body = $("#tbody");
+  body.replaceChildren();
+  const types = [...new Set(list.map(r => r.type))], sel = $("#type"), keep = sel.value;
+  sel.replaceChildren(new Option("모든 종류", ""), ...types.map(v => new Option(v, v)));
+  sel.value = types.includes(keep) ? keep : "";
+  const shown = visible(result);
+  $("#count").textContent = `${shown.length} / ${list.length}개`;
+  document.querySelectorAll("th[data-sort]").forEach(th => th.setAttribute("aria-sort", sort.key === th.dataset.sort ? (sort.dir > 0 ? "ascending" : "descending") : "none"));
+  renderTop(list);
+  $("#approveNote").textContent = issues.length ? `확인 필요 항목이 ${issues.length}건 남아 있습니다. ① 입력·검증에서 먼저 확인하세요.` : "";
+  if (!tabChosen) setTab(list.length ? "status" : "input");
+  for (const r of shown) {
+    const tr = body.insertRow();
+    tr.dataset.id = r.id;
+    if (r.id === selected) tr.className = "sel";
+    clickable(tr, r.id);
+    cell(tr, r.id); cell(tr, r.type);
+    cell(tr, md(r.fab.due)); cell(tr, md(r.fab.done)); cell(tr, label(r.fab), r.fab.state);
+    cell(tr, md(r.date)); cell(tr, md(r.ins.done)); cell(tr, label(r.ins), r.ins.state);
+    const input = document.createElement("input");
+    input.value = r.reason;
+    input.setAttribute("aria-label", r.id + " 지연사유");
+    input.oninput = () => { for (const a of aliases(r.id)) delete data.reason[a]; data.reason[r.id] = input.value; data.approval = null; save(); $("#badge").textContent = "미승인 (초안)"; $("#badge").className = "tag 당일"; };
+    tr.insertCell().append(input);
+  }
+  if (!shown.length) {
+    const td = body.insertRow().insertCell();
+    td.colSpan = 9; td.className = "hint";
+    td.textContent = data.plan.length ? "해당하는 부재가 없습니다." : "① 설치계획을 먼저 불러오세요. 연습하려면 '가짜 데이터 넣기'를 누르세요.";
+  }
+}
+
+const approved = base => !!data.approval && data.approval.base === base;
+function report() {
+  const result = compute();
+  const head = ["부재번호", "종류", "제작계획", "제작실적", "제작상태", "설치계획", "설치실적", "설치상태", "지연사유"];
+  const lines = visible(result).map(r => [r.id, r.type, r.fab.due, r.fab.done || "", label(r.fab), r.date, r.ins.done || "", label(r.ins), r.reason].join("\t"));
+  return [`철골 제작·설치 지연현황 (실적 기준일 ${result.base}) · ${approved(result.base) ? "승인 " + data.approval.at : "미승인 초안"}`, head.join("\t"), ...lines].join("\n");
+}
+
+// ---------- 가짜 데이터 ----------
+const SAMPLE = {
+  plan: `설치번호,부재종류,설치계획일
+SH-C-301,기둥,2026-12-21
+SH-C-302,기둥,2026-12-21
+SH-G-301,큰보,2026-12-22
+SH-G-302,큰보,2026-12-22
+SH-G-303,큰보,2026-12-23
+SH-B-301,작은보,2026-12-21
+SH-B-302,작은보,2026-12-24
+SH-B-303,작은보,2026-12-25
+SH-B-304,작은보,2026-12-26
+BR-3F-01,가새,2026-12-28`,
+  map: `설계번호,승인번호
+C1-3F-01,SH-C-301
+G1-3F-01,SH-G-301
+BR-3F-01,`,
+  fab: `제작번호,제작완료일
+SH-C-301,2026-12-17
+SH-C-302,2026-12-18
+SH-G-301,2026-12-21
+SH-G-302,2026-12-22
+SH-B-301,2026-12-18
+SH-B-304,2026-12-22
+SH-B-999,2026-12-22`,
+  ins: `설치번호,설치완료일
+SH-C-301,2026-12-21
+SH-C-302,2026-12-22
+SH-G-301,2026-12-22`
+};
+
+// ---------- 동작 ----------
+const closePanel = () => { mode = null; $("#panel").hidden = true; document.querySelectorAll("[data-input]").forEach(b => b.classList.remove("on")); };
+document.querySelectorAll("[data-input]").forEach(b => b.onclick = () => {
+  closePanel();
+  mode = b.dataset.input; b.classList.add("on");
+  $("#panel").hidden = false; $("#preview").hidden = true; $("#help").textContent = HELP[mode]; $("#paste").value = ""; $("#paste").focus();
+});
+$("#close").onclick = closePanel;
+$("#apply").onclick = () => { if (mode) preview(mode, $("#paste").value); };
+$("#paste").oninput = () => { $("#preview").hidden = true; };
+$("#confirmApply").onclick = () => {
+  if (!mode) return;
+  remember({plan: "설치계획", fab: "제작실적", ins: "설치실적", map: "번호 대조표"}[mode] + " 적용");
+  apply(mode, $("#paste").value);
+  closePanel();
+};
+$("#undo").onclick = () => {
+  const last = undoStack.pop();
+  if (!last) return;
+  data = JSON.parse(last.state); autoBase = last.auto; $("#base").value = last.base;
+  save(); closeDetail(); render(); showUndo();
+  $("#msg").textContent = `되돌렸습니다: ${last.name}`;
+};
+document.querySelector(".tabs").onkeydown = e => {
+  const tabs = [...document.querySelectorAll("[data-go-tab]")], i = tabs.indexOf(e.target), step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+  if (i < 0 || !step) return;
+  const next = tabs[(i + step + tabs.length) % tabs.length];
+  next.focus(); next.click();
+};
+$("#m3").onkeydown = e => {
+  const turn = {ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08]}[e.key];
+  const zoom = {"+": 1.1, "=": 1.1, "-": 1 / 1.1}[e.key];
+  if (!turn && !zoom) return;
+  e.preventDefault();
+  if (turn) { view.yaw += turn[0]; view.pitch = Math.max(0.05, Math.min(1.5, view.pitch + turn[1])); }
+  else view.zoom = Math.max(0.5, Math.min(4, view.zoom * zoom));
+  draw();
+};
+$("#print").onclick = () => { buildSheet(); window.print(); };
+window.addEventListener("beforeprint", buildSheet);
+$("#file").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const buf = await f.arrayBuffer();
+  let text;
+  try { text = new TextDecoder("utf-8", {fatal: true}).decode(buf); }
+  catch (err) { text = new TextDecoder("euc-kr").decode(buf); } // 엑셀 기본 CSV 저장 형식
+  $("#paste").value = text; e.target.value = "";
+};
+document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => setFilter(b.dataset.filter));
+document.querySelectorAll("[data-go-tab]").forEach(b => b.onclick = () => { tabChosen = true; setTab(b.dataset.goTab); });
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
+  tabChosen = true;
+  if (b.dataset.go === "errors") return setTab("input");
+  $("#q").value = ""; $("#type").value = "";
+  setTab("status"); setFilter(b.dataset.go);
+  $("#tableCard").scrollIntoView();
+  window.scrollBy(0, -$(".topbar").offsetHeight - 8);
+});
+document.querySelectorAll("th[data-sort]").forEach(th => th.onclick = () => {
+  sort = {key: th.dataset.sort, dir: sort.key === th.dataset.sort ? -sort.dir : 1};
+  render();
+});
+$("#q").oninput = $("#type").onchange = () => render();
+$("#dClose").onclick = closeDetail;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDetail(); });
+$("#dReason").oninput = e => {
+  if (!selected) return;
+  for (const a of aliases(selected)) delete data.reason[a];
+  data.reason[selected] = e.target.value; data.approval = null; save();
+};
+$("#dReason").onchange = () => render();
+$("#d3d").onclick = () => { $("#detail").hidden = true; tabChosen = true; setTab("analysis"); setDay(1e9); $("#m3").scrollIntoView({block: "center"}); };
+$("#sample").onclick = () => {
+  if (data.plan.length && !confirm("현재 자료를 지우고 가짜 데이터를 넣을까요?")) return;
+  remember("가짜 데이터 넣기");
+  data = empty();
+  autoBase = false;
+  $("#base").value = "2026-12-22";
+  for (const k of ["plan", "map", "fab", "ins"]) apply(k, SAMPLE[k]);
+  $("#msg").textContent = "가짜 데이터를 넣었습니다. (실적 기준일 2026-12-22)";
+};
+$("#reset").onclick = () => {
+  if (!confirm("설치계획, 실적, 대조표, 지연사유를 모두 지울까요? 이 창을 닫기 전까지만 되돌릴 수 있습니다.")) return;
+  remember("전체 초기화");
+  data = empty(); save(); closePanel(); $("#msg").textContent = "초기화했습니다."; render();
+};
+$("#approve").onclick = () => {
+  if (!data.plan.length) return;
+  const n = compute().issues.length;
+  if (!confirm((n ? `확인 필요 항목이 ${n}건 남아 있습니다.\n` : "") + "원본과 대조했고 지연 사유를 확인했습니까? 승인합니다.")) return;
+  data.approval = {base: $("#base").value, at: new Date().toLocaleString("ko-KR")};
+  save(); render();
+};
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select();
+    const ok = document.execCommand("copy"); t.remove();
+    if (!ok) { $("#msg").textContent = "복사하지 못했습니다."; return; }
+  }
+  $("#msg").textContent = done;
+}
+$("#copy").onclick = () => copyText(report(), "화면에 보이는 표를 복사했습니다. 엑셀에 붙여넣으세요.");
+document.querySelectorAll("[data-rec]").forEach(box => box.oninput = () => {
+  data.recovery[box.dataset.rec] = box.value; data.recovery.base = $("#base").value; data.approval = null; save();
+  $("#sharePreview").textContent = shareText();
+  $("#recNote").textContent = ""; $("#badge").textContent = "미승인 (초안)"; $("#badge").className = "tag 당일";
+});
+$("#copyShare").onclick = () => copyText(shareText(), "공유 문구를 복사했습니다.");
+document.querySelectorAll("[data-daily]").forEach(b => b.onclick = () => {
+  dailyKey = dailyKey === b.dataset.daily ? null : b.dataset.daily;
+  render();
+  const row = $("#dbody tr.base");
+  if (dailyKey && row) { const box = row.closest(".tall"); box.scrollTop = row.offsetTop - box.clientHeight / 2; }
+});
+
+// 기준일은 전일(오늘의 하루 전). 창을 켜 둔 채 날짜가 바뀌면 따라간다
+let autoBase = true, seenToday = today();
+$("#base").value = yesterday();
+$("#base").onchange = () => { autoBase = $("#base").value === yesterday(); render(); };
+setInterval(() => {
+  if (today() === seenToday) return;
+  seenToday = today();
+  if (autoBase) $("#base").value = yesterday();
+  render();
+}, 60000);
+render();
+</script>
+<script>data=empty(); T={"plan":"설치번호\t부재종류\t설치계획일\nSH-C-301\t기둥\t2026-12-21\nSH-C-302\t기둥\t2026-12-21\nSH-G-301\t큰보\t2026-12-22\nSH-G-302\t큰보\t2026-12-22\nSH-G-303\t큰보\t2026-12-23\nSH-B-301\t작은보\t2026-12-21\nSH-B-302\t작은보\t2026-12-24\nSH-B-303\t작은보\t2026-12-25\nSH-B-304\t작은보\t2026-12-26\nBR-3F-01\t가새\t2026-12-28\nSH-C-401\t기둥\t2026-12-15\nSH-C-402\t기둥\t2026-12-16\nSH-G-401\t큰보\t2026-12-17\nSH-G-402\t큰보\t2026-12-18\nSH-G-403\t큰보\t2026-12-19\nSH-B-401\t작은보\t2026-12-20\nSH-B-402\t작은보\t2026-12-21\nSH-B-403\t작은보\t2026-12-22\nSH-BR-401\t가새\t2026-12-23\nSH-C-403\t기둥\t2026-12-24\nSH-C-404\t기둥\t2026-12-25\nSH-G-404\t큰보\t2026-12-26\nSH-G-405\t큰보\t2026-12-27\nSH-G-406\t큰보\t2026-12-28\nSH-B-404\t작은보\t2026-12-29\nSH-B-405\t작은보\t2026-12-30\nSH-B-406\t작은보\t2026-12-31\nSH-BR-402\t가새\t2026-12-15\nSH-C-405\t기둥\t2026-12-16\nSH-C-406\t기둥\t2026-12-17\nSH-G-407\t큰보\t2026-12-18\nSH-G-408\t큰보\t2026-12-19\nSH-G-409\t큰보\t2026-12-20\nSH-B-407\t작은보\t2026-12-21\nSH-B-408\t작은보\t2026-12-22\nSH-B-409\t작은보\t2026-12-23\nSH-BR-403\t가새\t2026-12-24\nSH-C-407\t기둥\t2026-12-25\nSH-C-408\t기둥\t2026-12-26\nSH-G-410\t큰보\t2026-12-27\nSH-G-411\t큰보\t2026-12-28\nSH-G-412\t큰보\t2026-12-29\nSH-B-410\t작은보\t2026-12-30\nSH-B-411\t작은보\t2026-12-31\nSH-B-412\t작은보\t2026-12-15\nSH-BR-404\t가새\t2026-12-16\nSH-C-409\t기둥\t2026-12-17\nSH-C-410\t기둥\t2026-12-18\nSH-G-413\t큰보\t2026-12-19\nSH-G-414\t큰보\t2026-12-20\nSH-G-415\t큰보\t2026-12-21\nSH-B-413\t작은보\t2026-12-22\nSH-B-414\t작은보\t2026-12-23\nSH-B-415\t작은보\t2026-12-24\nSH-BR-405\t가새\t2026-12-25\nSH-C-411\t기둥\t2026-12-26\nSH-C-412\t기둥\t2026-12-27\nSH-G-416\t큰보\t2026-12-28\nSH-G-417\t큰보\t2026-12-29\nSH-G-418\t큰보\t2026-12-30\nSH-B-416\t작은보\t2026-12-31\nSH-B-417\t작은보\t2026-12-15\nSH-B-418\t작은보\t2026-12-16\nSH-BR-406\t가새\t2026-12-17\nSH-C-413\t기둥\t2026-12-18\nSH-C-414\t기둥\t2026-12-19\nSH-G-419\t큰보\t2026-12-20\nSH-G-420\t큰보\t2026-12-21\nSH-G-421\t큰보\t2026-12-22\nSH-B-419\t작은보\t2026-12-23\nSH-B-420\t작은보\t2026-12-24\nSH-B-421\t작은보\t2026-12-25\nSH-BR-407\t가새\t2026-12-26\nSH-C-415\t기둥\t2026-12-27\nSH-C-416\t기둥\t2026-12-28\nSH-G-422\t큰보\t2026-12-29\nSH-G-423\t큰보\t2026-12-30\nSH-G-424\t큰보\t2026-12-31\nSH-B-422\t작은보\t2026-12-15\nSH-B-423\t작은보\t2026-12-16\nSH-B-424\t작은보\t2026-12-17\nSH-BR-408\t가새\t2026-12-18\nSH-C-417\t기둥\t2026-12-19\nSH-C-418\t기둥\t2026-12-20\nSH-G-425\t큰보\t2026-12-21\nSH-G-426\t큰보\t2026-12-22\nSH-G-427\t큰보\t2026-12-23\nSH-B-425\t작은보\t2026-12-24\nSH-B-426\t작은보\t2026-12-25\nSH-B-427\t작은보\t2026-12-26\nSH-BR-409\t가새\t2026-12-27\nSH-C-419\t기둥\t2026-12-28\nSH-C-420\t기둥\t2026-12-29\nSH-G-428\t큰보\t2026-12-30\nSH-G-429\t큰보\t2026-12-31\nSH-G-430\t큰보\t2026-12-15\nSH-B-428\t작은보\t2026-12-16\nSH-B-429\t작은보\t2026-12-17\nSH-B-430\t작은보\t2026-12-18\nSH-BR-410\t가새\t2026-12-19\nSH-C-421\t기둥\t2026-12-20\nSH-C-422\t기둥\t2026-12-21\nSH-G-431\t큰보\t2026-12-22\nSH-G-432\t큰보\t2026-12-23\nSH-G-433\t큰보\t2026-12-24\nSH-B-431\t작은보\t2026-12-25\nSH-B-432\t작은보\t2026-12-26\nSH-B-433\t작은보\t2026-12-27\nSH-BR-411\t가새\t2026-12-28\nSH-C-423\t기둥\t2026-12-29\nSH-C-424\t기둥\t2026-12-30\nSH-G-434\t큰보\t2026-12-31\nSH-G-435\t큰보\t2026-12-15\nSH-G-436\t큰보\t2026-12-16\nSH-B-434\t작은보\t2026-12-17\nSH-B-435\t작은보\t2026-12-18\nSH-B-436\t작은보\t2026-12-19\nSH-BR-412\t가새\t2026-12-20\nSH-C-425\t기둥\t2026-12-21\nSH-C-426\t기둥\t2026-12-22\nSH-G-437\t큰보\t2026-12-23\nSH-G-438\t큰보\t2026-12-24\nSH-G-439\t큰보\t2026-12-25\nSH-B-437\t작은보\t2026-12-26\nSH-B-438\t작은보\t2026-12-27\nSH-B-439\t작은보\t2026-12-28\nSH-BR-413\t가새\t2026-12-29\nSH-C-427\t기둥\t2026-12-30\nSH-C-428\t기둥\t2026-12-31\nSH-G-440\t큰보\t2026-12-15\nSH-G-441\t큰보\t2026-12-16\nSH-G-442\t큰보\t2026-12-17\nSH-B-440\t작은보\t2026-12-18\nSH-B-441\t작은보\t2026-12-19\nSH-B-442\t작은보\t2026-12-20\nSH-BR-414\t가새\t2026-12-21\nSH-C-429\t기둥\t2026-12-22\nSH-C-430\t기둥\t2026-12-23\nSH-G-443\t큰보\t2026-12-24\nSH-G-444\t큰보\t2026-12-25\nSH-G-445\t큰보\t2026-12-26\nSH-B-443\t작은보\t2026-12-27\nSH-B-444\t작은보\t2026-12-28\nSH-B-445\t작은보\t2026-12-29\nSH-BR-415\t가새\t2026-12-30\nSH-C-431\t기둥\t2026-12-31\nSH-C-432\t기둥\t2026-12-15\nSH-G-446\t큰보\t2026-12-16\nSH-G-447\t큰보\t2026-12-17\nSH-G-448\t큰보\t2026-12-18\nSH-B-446\t작은보\t2026-12-19\nSH-B-447\t작은보\t2026-12-20\nSH-B-448\t작은보\t2026-12-21\nSH-BR-416\t가새\t2026-12-22\nSH-C-433\t기둥\t2026-12-23\nSH-C-434\t기둥\t2026-12-24\nSH-G-449\t큰보\t2026-12-25\nSH-G-450\t큰보\t2026-12-26\nSH-G-451\t큰보\t2026-12-27\nSH-B-449\t작은보\t2026-12-28\nSH-B-450\t작은보\t2026-12-29\nSH-B-451\t작은보\t2026-12-30\nSH-BR-417\t가새\t2026-12-31\nSH-C-435\t기둥\t2026-12-15\nSH-C-436\t기둥\t2026-12-16\nSH-G-452\t큰보\t2026-12-17\nSH-G-453\t큰보\t2026-12-18\nSH-G-454\t큰보\t2026-12-19\nSH-B-452\t작은보\t2026-12-20\nSH-B-453\t작은보\t2026-12-21\nSH-B-454\t작은보\t2026-12-22\nSH-BR-418\t가새\t2026-12-23\nSH-C-437\t기둥\t2026-12-24\nSH-C-438\t기둥\t2026-12-25\nSH-G-455\t큰보\t2026-12-26\nSH-G-456\t큰보\t2026-12-27\nSH-G-457\t큰보\t2026-12-28\nSH-B-455\t작은보\t2026-12-29\nSH-B-456\t작은보\t2026-12-30\nSH-B-457\t작은보\t2026-12-31\nSH-BR-419\t가새\t2026-12-15\nSH-C-439\t기둥\t2026-12-16\nSH-C-440\t기둥\t2026-12-17\nSH-G-458\t큰보\t2026-12-18\nSH-G-459\t큰보\t2026-12-19\nSH-G-460\t큰보\t2026-12-20\nSH-B-458\t작은보\t2026-12-21\nSH-B-459\t작은보\t2026-12-22\nSH-B-460\t작은보\t2026-12-23\nSH-BR-420\t가새\t2026-12-24\nSH-C-441\t기둥\t2026-12-25\nSH-C-442\t기둥\t2026-12-26\nSH-G-461\t큰보\t2026-12-27\nSH-G-462\t큰보\t2026-12-28\nSH-G-463\t큰보\t2026-12-29\nSH-B-461\t작은보\t2026-12-30\nSH-B-462\t작은보\t2026-12-31\nSH-B-463\t작은보\t2026-12-15\nSH-BR-421\t가새\t2026-12-16\nSH-C-443\t기둥\t2026-12-17","fab":"제작번호\t제작완료일\nSH-C-301\t2026-12-17\nSH-C-302\t2026-12-18\nSH-G-301\t2026-12-21\nSH-G-302\t2026-12-22\nSH-B-301\t2026-12-18\nSH-B-304\t2026-12-22\nSH-B-999\t2026-12-22\nSH-C-401\t2026-12-11\nSH-C-402\t2026-12-13\nSH-G-401\t2026-12-12\nSH-G-402\t2026-12-15\nSH-G-403\t2026-12-17\nSH-B-401\t2026-12-16\nSH-B-402\t2026-12-18\nSH-B-403\t2026-12-21\nSH-BR-401\t2026-12-19\nSH-G-404\t2026-12-22\nSH-BR-402\t2026-12-12\nSH-C-405\t2026-12-15\nSH-C-406\t2026-12-13\nSH-G-407\t2026-12-18\nSH-G-409\t2026-12-16\nSH-B-407\t2026-12-18\nSH-B-408\t2026-12-17\nSH-B-409\t2026-12-20\nSH-BR-403\t2026-12-22\nSH-C-407\t2026-12-21\nSH-B-412\t2026-12-12\nSH-BR-404\t2026-12-11\nSH-C-409\t2026-12-14\nSH-C-410\t2026-12-16\nSH-G-413\t2026-12-15\nSH-G-414\t2026-12-17\nSH-G-415\t2026-12-20\nSH-B-413\t2026-12-18\nSH-BR-405\t2026-12-21\nSH-C-412\t2026-12-22\nSH-B-417\t2026-12-14\nSH-B-418\t2026-12-12\nSH-BR-406\t2026-12-17\nSH-C-414\t2026-12-15\nSH-G-419\t2026-12-17\nSH-G-420\t2026-12-16\nSH-G-421\t2026-12-19\nSH-B-419\t2026-12-21\nSH-B-420\t2026-12-20\nSH-B-421\t2026-12-22\nSH-B-422\t2026-12-10\nSH-B-423\t2026-12-13\nSH-B-424\t2026-12-15\nSH-BR-408\t2026-12-14\nSH-C-417\t2026-12-16\nSH-C-418\t2026-12-19\nSH-G-425\t2026-12-17\nSH-G-426\t2026-12-22\nSH-B-425\t2026-12-20\nSH-B-426\t2026-12-22\nSH-B-427\t2026-12-21\nSH-G-430\t2026-12-11\nSH-B-428\t2026-12-16\nSH-B-430\t2026-12-14\nSH-BR-410\t2026-12-16\nSH-C-421\t2026-12-15\nSH-C-422\t2026-12-18\nSH-G-431\t2026-12-20\nSH-G-432\t2026-12-19\nSH-G-433\t2026-12-21\nSH-B-432\t2026-12-22\nSH-G-435\t2026-12-12\nSH-G-436\t2026-12-14\nSH-B-434\t2026-12-13\nSH-B-435\t2026-12-15\nSH-B-436\t2026-12-18\nSH-BR-412\t2026-12-16\nSH-C-425\t2026-12-21\nSH-G-437\t2026-12-19\nSH-G-438\t2026-12-21\nSH-G-439\t2026-12-20\nSH-G-440\t2026-12-15\nSH-G-442\t2026-12-13\nSH-B-440\t2026-12-15\nSH-B-441\t2026-12-14\nSH-B-442\t2026-12-17\nSH-BR-414\t2026-12-19\nSH-C-429\t2026-12-18\nSH-C-430\t2026-12-20\nSH-G-444\t2026-12-21\nSH-C-432\t2026-12-13\nSH-G-446\t2026-12-12\nSH-G-447\t2026-12-14\nSH-G-448\t2026-12-17\nSH-B-446\t2026-12-15\nSH-B-447\t2026-12-20\nSH-BR-416\t2026-12-18\nSH-C-433\t2026-12-20\nSH-C-434\t2026-12-19\nSH-G-449\t2026-12-22\nSH-C-436\t2026-12-12\nSH-G-452\t2026-12-14\nSH-G-453\t2026-12-13\nSH-G-454\t2026-12-16\nSH-B-452\t2026-12-18\nSH-B-453\t2026-12-17\nSH-B-454\t2026-12-19\nSH-BR-418\t2026-12-22\nSH-C-437\t2026-12-20\nSH-BR-419\t2026-12-11\nSH-C-439\t2026-12-13\nSH-C-440\t2026-12-16\nSH-G-458\t2026-12-14\nSH-G-459\t2026-12-19\nSH-B-458\t2026-12-17\nSH-B-459\t2026-12-19\nSH-B-460\t2026-12-18\nSH-BR-420\t2026-12-21\nSH-C-442\t2026-12-22\nSH-B-463\t2026-12-11\nSH-BR-421\t2026-12-13\nSH-C-443\t2026-12-12","ins":"설치번호\t설치완료일\nSH-C-301\t2026-12-21\nSH-C-302\t2026-12-22\nSH-G-301\t2026-12-22\nSH-C-401\t2026-12-15\nSH-C-402\t2026-12-16\nSH-G-401\t2026-12-18\nSH-G-402\t2026-12-18\nSH-G-403\t2026-12-21\nSH-B-401\t2026-12-20\nSH-B-403\t2026-12-22\nSH-BR-402\t2026-12-15\nSH-C-405\t2026-12-18\nSH-C-406\t2026-12-17\nSH-G-409\t2026-12-20\nSH-B-407\t2026-12-22\nSH-B-408\t2026-12-22\nSH-BR-404\t2026-12-16\nSH-C-409\t2026-12-17\nSH-C-410\t2026-12-19\nSH-G-413\t2026-12-19\nSH-G-414\t2026-12-22\nSH-G-415\t2026-12-21\nSH-B-417\t2026-12-16\nSH-B-418\t2026-12-16\nSH-BR-406\t2026-12-19\nSH-G-419\t2026-12-20\nSH-G-420\t2026-12-21\nSH-B-422\t2026-12-15\nSH-B-424\t2026-12-17\nSH-BR-408\t2026-12-18\nSH-C-417\t2026-12-20\nSH-C-418\t2026-12-20\nSH-G-426\t2026-12-22\nSH-G-430\t2026-12-15\nSH-B-428\t2026-12-17\nSH-B-430\t2026-12-20\nSH-BR-410\t2026-12-19\nSH-C-422\t2026-12-21\nSH-G-431\t2026-12-22\nSH-G-435\t2026-12-17\nSH-G-436\t2026-12-16\nSH-B-435\t2026-12-18\nSH-B-436\t2026-12-19\nSH-BR-412\t2026-12-21\nSH-C-425\t2026-12-21\nSH-G-440\t2026-12-15\nSH-G-442\t2026-12-18\nSH-B-440\t2026-12-18\nSH-B-441\t2026-12-21\nSH-B-442\t2026-12-20\nSH-C-429\t2026-12-22\nSH-C-432\t2026-12-15\nSH-G-446\t2026-12-18\nSH-G-447\t2026-12-17\nSH-B-446\t2026-12-19\nSH-B-447\t2026-12-20\nSH-BR-416\t2026-12-22\nSH-C-436\t2026-12-16\nSH-G-452\t2026-12-17\nSH-G-453\t2026-12-19\nSH-G-454\t2026-12-19\nSH-B-452\t2026-12-22\nSH-B-453\t2026-12-21\nSH-BR-419\t2026-12-16\nSH-C-439\t2026-12-16\nSH-C-440\t2026-12-19\nSH-G-458\t2026-12-18\nSH-B-458\t2026-12-21\nSH-B-463\t2026-12-15\nSH-C-443\t2026-12-17","map":"설계번호\t승인번호\nC1-3F-01\tSH-C-301\nG1-3F-01\tSH-G-301\nBR-3F-01\t"};for(const k of ['plan','map','fab','ins'])apply(k,T[k]);$('#msg').textContent="샘플_입력.xlsx 의 데이터를 표시 중입니다. (보기용, 다시 열면 처음 상태로 돌아갑니다)";</script></body>
+</html>
