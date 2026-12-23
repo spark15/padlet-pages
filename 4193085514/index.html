@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>구구단 퀴즈</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+           font-family: system-ui, "Malgun Gothic", sans-serif; background: #fff7e0; color: #222; }
+    form { text-align: center; padding: 2rem; }
+    #question { font-size: 3rem; font-weight: 700; margin: 1rem; }
+    input, button { font: inherit; font-size: 1.2rem; padding: .6rem 1rem; border-radius: 10px; border: 2px solid #222; }
+    input { width: 5rem; text-align: center; }
+    button { background: #ffb300; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <form>
+    <h1>구구단 퀴즈</h1>
+    <p id="question"></p>
+    <label>정답 <input id="answer" inputmode="numeric" autocomplete="off" required></label>
+    <button>확인</button>
+    <p id="result" role="status">맞힌 개수: 0</p>
+  </form>
+  <script>
+    const $ = id => document.getElementById(id);
+    let a, b, score = 0;
+    const next = () => {
+      a = 2 + Math.floor(Math.random() * 8);
+      b = 1 + Math.floor(Math.random() * 9);
+      $("question").textContent = `${a} × ${b}`;
+      $("answer").value = "";
+      $("answer").focus();
+    };
+    document.querySelector("form").addEventListener("submit", event => {
+      event.preventDefault();
+      const correct = Number($("answer").value) === a * b;
+      if (correct) score++;
+      $("result").textContent = `${correct ? "정답!" : `아쉬워요, 답은 ${a * b}`} 맞힌 개수: ${score}`;
+      next();
+    });
+    next();
+  </script>
+</body>
+</html>
