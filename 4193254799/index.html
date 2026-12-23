@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>일일 철골생산 보고서</title>
+<style>
+  body { font-family: "맑은 고딕", system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 20px; color: #1c2430; background: #fff; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 26px 0 8px; }
+  .muted { color: #667085; font-size: 13px; }
+  #drop { display: block; border: 2px dashed #98a2b3; border-radius: 8px; padding: 22px; text-align: center; cursor: pointer; margin: 12px 0; }
+  #drop.over { background: #eef4ff; border-color: #2e5aac; }
+  button { font: inherit; padding: 4px 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #d0d5dd; padding: 6px 8px; text-align: center; }
+  th { background: #d9e5f7; white-space: nowrap; }
+  tr.sum td { background: #f2f4f7; font-weight: bold; border-bottom: 3px solid #98a2b3; }
+  .bad { background: #fde8e6; color: #912018; font-weight: bold; }
+  .miss { background: #fff4d6; }
+  #warn { color: #912018; font-weight: bold; }
+  .legend { display: flex; gap: 16px; align-items: center; font-size: 13px; margin-bottom: 4px; }
+  .legend i { display: inline-block; margin-right: 6px; vertical-align: middle; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .k-plan { background: #2a78d6; }
+  .k-done { background: #e34948; }
+  #trendSum { width: 100%; height: auto; font-size: 11px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #trend { width: 100%; height: auto; font-size: 12px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #trend .hit { fill: transparent; } #trend .hit:hover { fill: rgba(0,0,0,.05); }
+  details { margin-top: 6px; font-size: 13px; }
+  @media print { #drop, button, .noprint { display: none; } body { padding: 0; } table { font-size: 11px; } th, td { padding: 3px 5px; } }
+</style>
+</head>
+<body>
+<h1>일일 철골생산 보고서</h1>
+<div class="muted noprint">파일은 이 PC의 브라우저 안에서만 읽으며 외부로 보내지 않습니다.</div>
+
+<label id="drop">일일 철골생산 보고서.xlsx 를 여기에 끌어다 놓거나 눌러서 선택하세요 (공장별로 따로 받은 파일 여러 개도 가능)
+  <input id="file" type="file" accept=".xlsx" multiple hidden></label>
+<button id="sample" type="button">예시 데이터 입력</button> <button id="print" type="button">인쇄</button> <button id="reset" type="button">비우기</button>
+<p id="status"></p>
+<p id="warn"></p>
+<p id="example" class="bad" hidden>예시 데이터(가짜)입니다. 실제 실적이 아닙니다.</p>
+
+<div id="result" hidden>
+  <h2>1. 공장별 입력 현황</h2>
+  <table id="state"></table>
+  <h2>2. 공정별 합계</h2>
+  <table id="total"></table>
+  <div class="muted">계획수량은 읽어 온 공장의 합계이고, 진행률은 그 전체 계획 대비입니다. 빨강: 목표 대비 80% 미만 · 노랑: 일부 공장 미반영</div>
+  <h2>3. 확인 필요 <span id="count"></span></h2>
+  <ul id="issues"></ul>
+  <div id="trendBox" hidden>
+    <h2>4. 용접 일별 계획 대비 실적: 가상 15일 (2026-12-08 ~ 12-22)</h2>
+    <div class="legend"><span><i class="k-plan"></i>일 계획</span><span><i class="k-done"></i>일 실적</span><span class="muted">단위: 개 · 3개 공장 합계 · 가상 수치</span></div>
+    <svg id="trend" viewBox="0 0 920 320" role="img" aria-label="가상 15일간 용접 일별 계획 대비 실적 그래프"></svg>
+    <h2>5. 용접 계획 누계와 실적 누계: 가상 15일</h2>
+    <div class="legend"><span><i class="k-plan"></i>계획 누계 (값은 점 위)</span><span><i class="k-done"></i>실적 누계 (값은 점 아래)</span><span class="muted">단위: 개 · 가상 수치</span></div>
+    <svg id="trendSum" viewBox="0 0 920 320" role="img" aria-label="가상 15일간 용접 계획 누계와 실적 누계 선그래프"></svg>
+    <details><summary>표로 보기</summary><table id="trendTable"></table></details>
+  </div>
+</div>
+
+<script>
+const FACTORIES = ['A공장', 'B공장', 'C공장'];
+const PROCS = ['자재발주', '현장입고', 'BH제작', '취부완료', '용접', '도장', '제작완료'];   // 앞 공종 → 뒤 공종
+const SUBS = ['기둥', '보'];
+const LIMIT = 0.8;   // 목표의 80% 미만이면 지연 (임시 기준)
+const $ = id => document.getElementById(id);
+let loaded = [];     // { name, sheets: { 공장: 행목록 }, error }
+
+// ---------- 엑셀 읽기 (.xlsx = zip + xml) ----------
+async function unzip(buf) {
+  const v = new DataView(buf), u = new Uint8Array(buf), dec = new TextDecoder();
+  let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('xlsx 파일이 아닙니다 (암호가 걸렸거나 형식이 다름)');
+  let p = v.getUint32(e + 16, true);
+  const entries = {};
+  for (let i = v.getUint16(e + 10, true); i > 0; i--) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), n = v.getUint16(p + 28, true);
+    const local = v.getUint32(p + 42, true);
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    entries[dec.decode(u.subarray(p + 46, p + 46 + n))] = { method, data: u.subarray(start, start + size) };
+    p += 46 + n + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return async name => {
+    const f = entries[name];
+    if (!f) return null;
+    const text = f.method === 0 ? dec.decode(f.data)
+      : await new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    return new DOMParser().parseFromString(text, 'application/xml');
+  };
+}
+const tags = (node, name) => [...node.getElementsByTagNameNS('*', name)];
+const textOf = node => tags(node, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+
+// 공장 이름의 시트만 읽음
+async function readBook(buf) {
+  const get = await unzip(buf);
+  const ss = await get('xl/sharedStrings.xml');
+  const strings = ss ? tags(ss, 'si').map(textOf) : [];
+  const wb = await get('xl/workbook.xml'), rels = await get('xl/_rels/workbook.xml.rels');
+  const out = {};
+  for (const s of tags(wb, 'sheet')) {
+    const name = s.getAttribute('name');
+    if (!FACTORIES.includes(name)) continue;
+    const target = tags(rels, 'Relationship').find(r => r.getAttribute('Id') === s.getAttribute('r:id')).getAttribute('Target');
+    const sheet = await get(target.startsWith('/') ? target.slice(1) : 'xl/' + target);
+    out[name] = tags(sheet, 'row').map(row => {
+      const cells = [];
+      tags(row, 'c').forEach(c => {
+        const col = [...c.getAttribute('r').replace(/\d/g, '')].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+        const type = c.getAttribute('t'), raw = tags(c, 'v')[0]?.textContent;
+        cells[col] = type === 'inlineStr' ? textOf(c) : raw === undefined ? '' : type === 's' ? strings[+raw] : raw;
+      });
+      return cells;
+    });
+  }
+  return out;
+}
+
+// ---------- 값 정리 ----------
+const key = s => String(s ?? '').replace(/[\s·.]/g, '').replace(/\(.*\)/, '');
+const blank = v => v === undefined || String(v).trim() === '';
+function toDate(v) {
+  if (blank(v)) return '';
+  if (/^\d+(\.\d+)?$/.test(v)) return new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10);
+  const m = String(v).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+}
+
+// 시트 하나를 { 날짜, 행: {공정+소분류: 값}, 오류 } 로 바꿈
+function parseSheet(table) {
+  const head = (table[0] ?? []).map(key);
+  const col = {};
+  for (const [k, n] of Object.entries({ date: '날짜', proc: '공정', sub: '소분류', plan: '계획수량', goal: '목표누계', done: '누계완료', why: '사유' })) {
+    col[k] = head.indexOf(n);
+    if (col[k] < 0) throw new Error(`'${n}' 열이 없습니다`);
+  }
+  const sheet = { date: toDate(table[1]?.[col.date]), rows: {}, errors: [] };
+  table.slice(1).forEach(r => {
+    const proc = PROCS.find(p => key(p) === key(r[col.proc])), sub = SUBS.find(s => key(s) === key(r[col.sub]));
+    if (!proc || !sub) return;
+    const o = { why: String(r[col.why] ?? '').trim(), plan: null, goal: null, done: null };
+    for (const [k, label] of [['plan', '계획수량'], ['goal', '목표누계'], ['done', '누계완료']]) {
+      if (blank(r[col[k]])) continue;
+      const n = Number(String(r[col[k]]).replace(/,/g, ''));
+      if (Number.isInteger(n) && n >= 0) o[k] = n;
+      else sheet.errors.push(`${proc}(${sub}) ${label} 값 '${r[col[k]]}'은(는) 0 이상의 정수가 아닙니다 (제외)`);
+    }
+    sheet.rows[proc + sub] = o;
+  });
+  return sheet;
+}
+
+// ---------- 예시 데이터 (모두 가짜) ----------
+function exampleBook() {
+  const plans = { 'A공장': [200, 800], 'B공장': [150, 600], 'C공장': [100, 400] };   // [기둥, 보]
+  // 계획수량 대비 비율. PROCS 순서
+  const goalRate = [1, 0.95, 0.9, 0.8, 0.75, 0.6, 0.5];
+  const doneRate = [1, 0.95, 0.85, 0.75, 0.6, 0.55, 0.5];
+  const book = { name: '예시 데이터', example: true, sheets: {} };
+  for (const f of FACTORIES) {
+    const sheet = { date: '2026-12-22', rows: {}, errors: [] };
+    SUBS.forEach((s, i) => PROCS.forEach((p, n) => {
+      const plan = plans[f][i];
+      sheet.rows[p + s] = { plan, goal: Math.floor(plan * goalRate[n]), done: Math.round(plan * doneRate[n]), why: '' };
+    }));
+    book.sheets[f] = sheet;
+  }
+  // 지연, 사유 없음, 값 누락이 화면에 어떻게 보이는지 알 수 있게 일부를 바꿈
+  const set = (f, p, s, rate, why = '') => {
+    const o = book.sheets[f].rows[p + s];
+    Object.assign(o, { done: rate === null ? null : Math.round(o.plan * rate), why });
+  };
+  // 용접 완료 합계 1,181개 = 목표 합계 1,687개의 70%
+  for (const [f, column, beam] of [['A공장', 111, 441], ['B공장', 83, 300], ['C공장', 46, 200]]) {
+    Object.assign(book.sheets[f].rows['용접기둥'], { done: column, why: '용접 인원 부족' });
+    Object.assign(book.sheets[f].rows['용접보'], { done: beam, why: '용접 인원 부족' });
+  }
+  for (const s of SUBS) {
+    set('C공장', '도장', s, 0.45, '용접 지연 영향');
+    set('C공장', '제작완료', s, 0.4);
+  }
+  set('B공장', '도장', '보', 0.4);          // 사유 없는 지연
+  set('B공장', '제작완료', '보', 0.4);
+  set('A공장', '제작완료', '보', null);      // 값 누락
+  return book;
+}
+
+// 용접 일별 가상 추이 (3개 공장 합계, 개)
+// 실적률: 첫날 70%에서 하루 5%p씩 올라 110%를 찍은 뒤 하루 5%p씩 내려감
+const TREND_PLAN = Array(15).fill(100);   // 일 계획 (가상)
+const TREND_RATE = TREND_PLAN.map((_, i) => 110 - 5 * Math.abs(i - 8));
+const TREND_DONE = TREND_PLAN.map((plan, i) => Math.round(plan * TREND_RATE[i] / 100));
+
+function drawTrend() {
+  const svg = $('trend'); svg.replaceChildren();
+  const add = (tag, attrs, text, parent = svg) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text !== undefined) n.textContent = text;
+    parent.append(n);
+    return n;
+  };
+  const left = 48, right = 860, top = 16, base = 288, max = 125, step = (right - left) / TREND_DONE.length;
+  const x = i => left + step * (i + 0.5), y = v => base - v / max * (base - top);
+  const day = i => `12/${String(8 + i).padStart(2, '0')}`;
+  for (let v = 0; v <= max; v += 25) {
+    add('line', { x1: left, x2: right, y1: y(v), y2: y(v), stroke: v ? '#e6e8ec' : '#98a2b3' });
+    add('text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end', fill: '#667085' }, num(v));
+  }
+  // 날짜마다 막대 두 개: 왼쪽 계획(파랑), 오른쪽 실적(빨강). 사이 간격 2
+  const w = 20, r = 4;
+  const bar = (bx, v, fill) => add('path', { d: `M${bx},${base}V${y(v) + r}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}V${base}Z`, fill });
+  TREND_DONE.forEach((v, i) => {
+    bar(x(i) - w - 1, TREND_PLAN[i], '#2a78d6');
+    bar(x(i) + 1, v, '#e34948');
+    add('text', { x: x(i), y: base + 18, 'text-anchor': 'middle', fill: '#667085' }, day(i));
+  });
+  // 실적 막대 위에 그날의 실적률
+  TREND_DONE.forEach((v, i) => add('text', { x: x(i) + 11, y: y(v) - 6, 'text-anchor': 'middle', fill: '#1c2430', 'font-size': 11 }, `${TREND_RATE[i]}%`));
+
+  // 누계: 점과 선. 일별과 눈금이 달라 그래프를 따로 그림
+  const running = list => list.map((_, i) => list.slice(0, i + 1).reduce((a, v) => a + v, 0));
+  const sumPlan = running(TREND_PLAN), sumDone = running(TREND_DONE);
+  const sumSvg = $('trendSum'); sumSvg.replaceChildren();
+  const sumMax = 1600, sumY = v => base - v / sumMax * (base - top);
+  for (let v = 0; v <= sumMax; v += 400) {
+    add('line', { x1: left, x2: right, y1: sumY(v), y2: sumY(v), stroke: v ? '#e6e8ec' : '#98a2b3' }, undefined, sumSvg);
+    add('text', { x: left - 8, y: sumY(v) + 4, 'text-anchor': 'end', fill: '#667085' }, num(v), sumSvg);
+  }
+  TREND_DONE.forEach((_, i) => add('text', { x: x(i), y: base + 18, 'text-anchor': 'middle', fill: '#667085' }, day(i), sumSvg));
+  for (const [list, color, dy] of [[sumPlan, '#2a78d6', -9], [sumDone, '#e34948', 17]]) {
+    add('polyline', { points: list.map((v, i) => `${x(i)},${sumY(v)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 2 }, undefined, sumSvg);
+    list.forEach((v, i) => {
+      add('circle', { cx: x(i), cy: sumY(v), r: 4, fill: color, stroke: '#fff', 'stroke-width': 2 }, undefined, sumSvg);
+      add('text', { x: x(i), y: sumY(v) + dy, 'text-anchor': 'middle', fill: '#1c2430' }, num(v), sumSvg);
+    });
+  }
+
+  const table = $('trendTable'); table.replaceChildren();
+  row(table, ['날짜', '일 계획(개)', '일 실적(개)', '차이(개)', '실적률', '계획 누계(개)', '실적 누계(개)'], 'th');
+  TREND_DONE.forEach((done, i) => {
+    const plan = TREND_PLAN[i];
+    row(table, [day(i), num(plan), num(done), num(done - plan), pct(done, plan), num(sumPlan[i]), num(sumDone[i])]);
+    const hit = add('rect', { x: left + step * i, y: top, width: step, height: base - top, class: 'hit' });
+    add('title', {}, `${day(i)}\n계획 ${num(plan)}개\n실적 ${num(done)}개\n실적률 ${pct(done, plan)}`, hit);
+  });
+}
+
+async function addFiles(list) {
+  if (list.length) loaded = loaded.filter(b => !b.example);   // 실제 파일과 예시는 섞지 않음
+  for (const f of list) {
+    const book = { name: f.name, sheets: {} };
+    try {
+      const tables = await readBook(await f.arrayBuffer());
+      if (!Object.keys(tables).length) throw new Error('A공장·B공장·C공장 시트가 없습니다');
+      for (const [factory, table] of Object.entries(tables)) book.sheets[factory] = parseSheet(table);
+    } catch (err) { book.error = err.message; }
+    loaded = [...loaded.filter(b => b.name !== f.name), book];
+  }
+  render();
+}
+
+// ---------- 집계와 화면 ----------
+function row(table, cells, tag = 'td') {
+  const tr = table.insertRow();
+  cells.forEach(c => {
+    const [text, cls] = Array.isArray(c) ? c : [c];
+    const cell = document.createElement(tag);
+    cell.textContent = text;
+    if (cls) cell.className = cls;
+    tr.append(cell);
+  });
+  return tr;
+}
+const num = n => n.toLocaleString('ko-KR');
+const pct = (a, b) => b > 0 ? (a / b * 100).toFixed(1) + '%' : '-';
+const entered = sheet => Object.values(sheet.rows).filter(o => o.done !== null).length;
+
+function render() {
+  const issues = [];
+  loaded.filter(b => b.error).forEach(b => issues.push(`[${b.name}] 파일을 읽지 못했습니다: ${b.error}`));
+
+  // 공장마다 완료가 입력된 시트를 고름 (따로 받은 파일에는 다른 공장 시트가 비어 있음)
+  const data = {};
+  for (const f of FACTORIES) {
+    const found = loaded.filter(b => b.sheets[f]);
+    const filled = found.filter(b => entered(b.sheets[f]));
+    const pick = filled.at(-1) ?? found.at(-1);
+    if (!pick) continue;
+    data[f] = { ...pick.sheets[f], file: pick.name };
+    if (filled.length > 1) issues.push(`[${f}] 완료가 입력된 파일이 여러 개입니다. ${pick.name} 값만 사용합니다`);
+  }
+
+  $('status').textContent = loaded.length ? `불러온 파일: ${loaded.map(b => b.name).join(', ')}` : '';
+  $('result').hidden = !loaded.length;
+  $('example').hidden = !loaded.some(b => b.example);
+  // 가상 추이는 예시 화면에서만 보임 (실제 실적과 섞지 않음)
+  $('trendBox').hidden = $('example').hidden;
+  if (!$('trendBox').hidden) drawTrend();
+  const dates = [...new Set(Object.values(data).map(d => d.date).filter(Boolean))];
+  $('warn').textContent = dates.length > 1 ? '주의: 공장별 날짜가 다릅니다' : '';
+
+  const state = $('state'); state.replaceChildren();
+  row(state, ['공장', '기준일', `입력한 완료 칸 (${PROCS.length * SUBS.length}칸)`, '파일'], 'th');
+  for (const f of FACTORIES) {
+    const d = data[f], n = d ? entered(d) : 0;
+    row(state, [f, d?.date || '미입력', [n, n < PROCS.length * SUBS.length ? 'miss' : ''], d?.file ?? '없음']);
+    if (!d) { issues.push(`[${f}] 시트를 읽지 못했습니다`); continue; }
+    d.errors.forEach(t => issues.push(`[${f}] ${t}`));
+    if (!n) { issues.push(`[${f}] 완료 수량이 입력되지 않았습니다`); continue; }
+    if (!d.date) issues.push(`[${f}] 날짜가 없습니다`);
+    for (const s of SUBS) {
+      let prev = null;   // 값이 있는 가장 가까운 앞 공종
+      for (const p of PROCS) {
+        const o = d.rows[p + s], name = `[${f}] ${p}(${s})`;
+        if (!o) { issues.push(`${name} 행이 없습니다`); continue; }
+        if (o.done === null) { issues.push(`${name} 완료 값이 없습니다`); continue; }
+        if (o.plan !== null && o.done > o.plan) issues.push(`${name} 완료 ${o.done}개가 계획수량 ${o.plan}개를 넘습니다`);
+        if (prev && o.done > prev.done) issues.push(`${name} 완료 ${o.done}개가 앞 공종 ${prev.p} ${prev.done}개보다 많습니다`);
+        if (o.goal === null) issues.push(`${name} 목표 값이 없습니다`);
+        else if (o.done < o.goal * LIMIT && !o.why) issues.push(`${name} 목표 ${o.goal}개, 완료 ${o.done}개 (${pct(o.done, o.goal)}): 사유가 필요합니다`);
+        prev = { p, done: o.done };
+      }
+    }
+  }
+
+  const total = $('total'); total.replaceChildren();
+  row(total, ['공정', '구분', '계획수량(개)', '완료 합계(개)', '진행률', '목표 합계(개)', '목표 대비', '반영 공장'], 'th');
+  const have = FACTORIES.filter(f => data[f]);
+  for (const p of PROCS) for (const k of [...SUBS, '소계']) {
+    const subs = k === '소계' ? SUBS : [k];
+    const cells = have.flatMap(f => subs.map(s => ({ f, o: data[f].rows[p + s] }))).filter(c => c.o);
+    const sum = (list, field) => list.reduce((a, c) => a + (c.o[field] ?? 0), 0);
+    const done = cells.filter(c => c.o.done !== null), withGoal = done.filter(c => c.o.goal !== null);
+    const plan = sum(cells, 'plan'), goal = sum(withGoal, 'goal'), made = sum(withGoal, 'done');
+    const full = have.filter(f => done.filter(c => c.f === f).length === subs.length).length;
+    const tr = row(total, [p, k, plan ? num(plan) : '-', done.length ? num(sum(done, 'done')) : '-',
+      done.length ? pct(sum(done, 'done'), plan) : '-', goal ? num(goal) : '-',
+      [pct(made, goal), goal > 0 && made < goal * LIMIT ? 'bad' : ''],
+      [`${full}/${FACTORIES.length}`, full < FACTORIES.length ? 'miss' : '']]);
+    if (k === '소계') tr.className = 'sum';
+  }
+
+  $('count').textContent = `(${issues.length}건)`;
+  $('issues').replaceChildren(...(issues.length ? issues : ['없음']).map(t => Object.assign(document.createElement('li'), { textContent: t })));
+}
+
+$('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+const drop = $('drop');
+['dragover', 'dragleave', 'drop'].forEach(type => drop.addEventListener(type, e => {
+  e.preventDefault();
+  drop.classList.toggle('over', type === 'dragover');
+  if (type === 'drop') addFiles([...e.dataTransfer.files]);
+}));
+['dragover', 'drop'].forEach(type => window.addEventListener(type, e => e.preventDefault()));
+$('sample').onclick = () => { loaded = [exampleBook()]; render(); };   // 불러온 파일은 화면에서 비움
+$('print').onclick = () => window.print();
+$('reset').onclick = () => { loaded = []; render(); };
+</script>
+</body>
+</html>
