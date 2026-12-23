@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 외부 통신 차단: 불러온 자료는 이 PC 밖으로 나가지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>입찰 배관물량 유추 도우미</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 "Malgun Gothic", system-ui, sans-serif; background: #f3f5f7; color: #1c2430; }
+  header { background: #1f3a5f; color: #fff; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 18px; margin: 0; }
+  .badge { background: #ffe08a; color: #4a3500; border-radius: 4px; padding: 1px 8px; font-size: 12px; margin-left: 8px; }
+  main { padding: 16px; max-width: 1200px; margin: 0 auto; }
+  .two { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; }
+  .two > div { min-width: 0; }
+  .two.stack { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 720px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  nav { display: flex; flex-wrap: wrap; gap: 0; padding: 6px 10px 0; background: #fff; border-bottom: 1px solid #dde2e8; }
+  nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: #5b6674; padding: 8px 5px; font-size: 13px; white-space: nowrap; }
+  nav button[aria-selected=true] { border-bottom-color: #2a78d6; color: #1c2430; font-weight: 700; }
+  input.short { width: 64px; }
+  #view3d { width: 100%; height: 480px; border: 1px solid #dde2e8; border-radius: 6px; background: #fff; cursor: grab; touch-action: none; }
+  .key { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin: 0 4px 3px 0; vertical-align: middle; }
+  .filters { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 12px; }
+  .chart { margin-bottom: 8px; }
+  .chart h3 { font-size: 13px; margin: 12px 0 4px; }
+  .bar-row { display: grid; grid-template-columns: minmax(110px, 210px) minmax(0, 1fr) 150px; gap: 8px; align-items: center; padding: 3px 0; }
+  .bar-row:hover { background: #f1f5fb; }
+  .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { border-left: 1px solid #9aa4b1; height: 18px; display: flex; align-items: center; }
+  .bar { height: 14px; background: #2a78d6; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar.partial { background: repeating-linear-gradient(45deg, #2a78d6 0 4px, #a8c8ef 4px 7px); }
+  .bar-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  section { background: #fff; border: 1px solid #dde2e8; border-radius: 8px; padding: 14px; margin-bottom: 16px; overflow-x: auto; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  label.field { display: block; margin-bottom: 8px; }
+  input, select, button { font: inherit; }
+  input[type=number], input[type=text], select { border: 1px solid #b9c2cd; border-radius: 4px; padding: 3px 6px; }
+  .field input, .field select { width: 100%; }
+  button, .filebtn { border: 1px solid #1f3a5f; background: #fff; color: #1f3a5f; border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+  header .filebtn { border-color: #fff; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 6px; }
+  th, td { border-bottom: 1px solid #e4e8ee; padding: 4px 5px; text-align: right; white-space: nowrap; font-size: 13px; }
+  th { background: #f7f9fb; font-weight: 600; white-space: normal; word-break: keep-all; vertical-align: bottom; }
+  #itemTable td:nth-child(2), #itemTable td:nth-child(4), #itemTable td:nth-child(8), #sizeTable td:last-child, #itemSumTable td:last-child, #checkTable td { white-space: normal; word-break: keep-all; }
+  th:first-child, td:first-child, td.l, th.l { text-align: left; }
+  td input.num { width: 62px; }
+  td input.reason { width: 150px; }
+  td input.name { width: 140px; }
+  td input.unit { width: 44px; }
+  td select { max-width: 110px; }
+  input.invalid, select.invalid { border-color: #c62828; background: #fdecec; }
+  .note { color: #5b6674; font-size: 12px; margin: 6px 0 0; }
+  .warn { color: #b3261e; }
+  .big { font-weight: 700; }
+  .unknown { color: #b3261e; }
+  td.group { vertical-align: middle; font-weight: 600; background: #fafbfc; border-right: 1px solid #e4e8ee; }
+  #backTable td.r { text-align: right; }
+  .confirm { display: block; background: #fff2b3; border-radius: 4px; padding: 8px 10px; margin-top: 8px; }
+  summary { cursor: pointer; font-weight: 600; }
+  [hidden] { display: none !important; }
+  #manualTable th, #manualTable td { padding: 4px 2px; text-align: left; }
+  #manualTable input.ut { width: 64px; }
+  #manualTable input.item { width: 108px; }
+  #manualTable input.unit { width: 42px; }
+  #manualTable input.num { width: 56px; }
+  #manualTable input.why { width: 90px; }
+  #manualTable select { width: 100px; }
+  #manualTable button { padding: 2px 7px; }
+  .top { position: sticky; top: 0; z-index: 3; background: #fff; box-shadow: 0 1px 4px rgba(20,40,70,.08); }
+  .summary { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; padding: 6px 16px; border-bottom: 1px solid #dde2e8; background: #f7f9fb; }
+  .summary .k { color: #5b6674; font-size: 12px; margin-right: 6px; }
+  .summary .v { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .summary .d { font-size: 12px; margin-left: 4px; color: #1f5fa8; font-variant-numeric: tabular-nums; }
+  .summary button { padding: 1px 10px; font-size: 13px; }
+  .summary button.has { border-color: #b3261e; color: #b3261e; }
+  #todo { max-height: 40vh; overflow: auto; padding: 4px 16px 8px; border-bottom: 1px solid #dde2e8; }
+  #todo td, #todo th { text-align: left; white-space: normal; word-break: keep-all; }
+  .mark { display: inline-block; min-width: 16px; margin-left: 2px; padding: 0 4px; border-radius: 8px; font-size: 11px; line-height: 16px; text-align: center; font-weight: 700; }
+  .mark.todo { background: #fdecec; color: #b3261e; }
+  .mark.ok { background: #e3f4e6; color: #1b6e2d; }
+  button.fix { border: 0; background: none; padding: 0; color: #b3261e; text-decoration: underline; }
+  .flash { outline: 3px solid #f2a600; outline-offset: 1px; background: #fff7d6; }
+  .next { text-align: right; margin: 0 0 16px; }
+  #routeTable tr[tabindex] { cursor: pointer; }
+  #routeTable tr[tabindex]:hover, #routeTable tr.sel { background: #e8f1fc; }
+  @media (min-width: 721px) { #p1 .two:not(.stack) > div:first-child { position: sticky; top: var(--top, 90px); align-self: start; max-height: calc(100vh - var(--top, 90px)); overflow-y: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>입찰 배관물량 유추 도우미 <span class="badge" id="dataBadge">가짜 데이터</span></h1>
+  <span>
+    <button class="filebtn" id="saveWork">작업 저장</button>
+    <label class="filebtn">작업 불러오기 <input type="file" id="workFile" accept=".json" hidden></label>
+    <label class="filebtn" data-mode="past">샘플_입력.xlsx 불러오기 <input type="file" id="xlsxFile" accept=".xlsx" hidden></label>
+    <label class="filebtn" data-mode="past">과거자료 CSV <input type="file" id="projectFile" accept=".csv" hidden></label>
+  </span>
+</header>
+<div class="top" id="top">
+<nav role="tablist">
+  <button role="tab" id="tab_p1" aria-controls="p1" aria-selected="true">1. 조건·길이</button>
+  <button role="tab" id="tab_p5" aria-controls="p5" aria-selected="false">2. 그래프</button>
+  <button role="tab" id="tab_p2" aria-controls="p2" aria-selected="false">3. 자료 확정</button>
+  <button role="tab" id="tab_p3" aria-controls="p3" aria-selected="false">4. 재질·수량</button>
+  <button role="tab" id="tab_p4" aria-controls="p4" aria-selected="false">5. Ton 집계</button>
+  <button role="tab" id="tab_p6" aria-controls="p6" aria-selected="false">6. 3D 배관</button>
+</nav>
+<div class="summary" aria-live="polite">
+  <span><span class="k">배관</span><span class="v" id="sumLen">-</span><span class="d" id="dLen"></span></span>
+  <span><span class="k">밸브</span><span class="v" id="sumValve">-</span><span class="d" id="dValve"></span></span>
+  <span><span class="k" id="sumTonKey">Ton</span><span class="v" id="sumTon">-</span><span class="d" id="dTon"></span></span>
+  <button id="todoBtn" aria-expanded="false" aria-controls="todo">미확인 0건</button>
+  <span class="note" id="workMsg"></span>
+</div>
+<div id="todo" hidden></div>
+</div>
+<main>
+  <p class="warn" id="message" role="alert"></p>
+  <div class="page" id="p1" role="tabpanel">
+    <section>
+      <h2>산정 방식</h2>
+      <label class="field"><select id="mode">
+        <option value="past">과거 프로젝트 자료로 유추</option>
+        <option value="manual">과거 자료 없이 직접 입력 (보안상 과거 물량을 쓸 수 없을 때)</option>
+      </select></label>
+      <p class="note">어느 방식이든 이 화면은 외부 통신이 차단돼 있고 계산에 AI를 쓰지 않습니다. 넣은 자료는 이 PC 밖으로 나가지 않습니다.</p>
+    </section>
+  <div class="two">
+  <div>
+    <section>
+      <h2>신규 조건</h2>
+      <label class="field">프로젝트명 <input type="text" id="newName"></label>
+      <div id="conditions"></div>
+      <label class="field" data-mode="past">배관 길이 산정 기준
+        <select id="basis">
+          <option value="area">면적 (㎡당 배관 m)</option>
+          <option value="ut">UT 사용량 (유량당 배관 m)</option>
+        </select>
+      </label>
+      <p class="note" data-mode="past">입력하면 바로 다시 계산됩니다. 기획서의 기준은 면적입니다.</p>
+    </section>
+  </div>
+  <div>
+    <section data-mode="manual" hidden>
+      <h2>직접 입력</h2>
+      <table id="manualTable"></table>
+      <p><button id="addRow">행 추가</button> <button id="saveRows">입력 저장 (CSV)</button> <label class="filebtn">입력 불러오기 <input type="file" id="manualFile" accept=".csv" hidden></label></p>
+      <p class="note">값은 비워 두면 미확인입니다. <b>수량 그대로</b>: 배관은 m, Fitting·밸브는 개. <b>㎡당</b>: 값 × 신규 면적. <b>배관 m당</b>: 값 × 같은 UT·Size 배관 길이(Fitting·밸브용). UT와 품목은 새 이름을 직접 쓸 수 있습니다.</p>
+      <datalist id="utList"><option value="PCW"><option value="CDA"><option value="N2"><option value="UPW"><option value="PV"><option value="Drain"><option value="배기"></datalist>
+      <datalist id="itemList"><option value="PIPE"><option value="ELBOW 90° LR"><option value="TEE"><option value="REDUCER"><option value="밸브"></datalist>
+    </section>
+    <section data-mode="past">
+      <h2>참고 프로젝트 (조건이 가까운 순)</h2>
+      <table id="refTable"></table>
+      <p class="note">차이 = (과거 − 신규) ÷ 신규. 평균차이는 조건 차이의 절댓값 평균입니다. 빈 값이 있는 프로젝트는 계산에서 뺍니다.</p>
+    </section>
+    <section data-mode="past">
+      <h2>배관 길이와 밸브</h2>
+      <table id="resultTable"></table>
+      <p class="note">추정 = 참고 프로젝트별 계산값의 중앙값 × 보정계수. 보정계수를 1.00에서 바꾸면 사유를 적어야 CSV로 저장됩니다. 밸브는 개수만 냅니다.</p>
+    </section>
+    <section data-mode="past">
+      <h2>근거 확인: 과거 1건을 빼고 맞춰 보기</h2>
+      <table id="backTable"></table>
+      <p class="note">한 건을 신규라고 가정하고 나머지로 추정해 실제값과 비교합니다.</p>
+    </section>
+  </div>
+  </div>
+  </div>
+  <div class="page" id="p2" role="tabpanel" hidden>
+    <section data-mode="past">
+      <h2>과거 자료 통일 기준 확정 (ITEM)</h2>
+      <p class="filters"><label><input type="checkbox" id="onlyIssues"> 확인 필요한 행만 보기</label> <span class="note" id="issueCount"></span></p>
+      <table id="itemTable"></table>
+      <label class="confirm"><input type="checkbox" id="confirmItems"> 제안을 원본과 대조했고 이 기준으로 확정합니다. (확정 전에는 Size 비율이 미확인입니다)</label>
+      <p class="note">확정 칸은 고칠 수 있습니다. 빈 수량은 원본에서 확인한 값만 넣으세요. ITEM만 따로 점검하려면 아래에서 CSV를 불러옵니다.</p>
+      <p><label class="filebtn">ITEM 목록 CSV <input type="file" id="itemFile" accept=".csv" hidden></label></p>
+    </section>
+    <section>
+      <h2>확인필요</h2>
+      <table id="checkTable"></table>
+    </section>
+  </div>
+  <div class="page" id="p3" role="tabpanel" hidden>
+    <section>
+      <h2>재질·Size</h2>
+      <label class="field" data-mode="past">Size 비율·Fitting 수량을 가져올 프로젝트 <select id="refProject"></select></label>
+      <table id="pickTable"></table>
+      <table id="sizeTable"></table>
+      <p class="note">재질은 직접 고릅니다. 고르기 전에는 Ton이 미확인입니다. C-PVC는 Clean PVC, CPVC는 내열 염소화 PVC입니다. 재질을 바꾸면 Size도 달라질 수 있으니 발주처 Spec을 확인하세요.</p>
+    </section>
+    <section>
+      <h2>Fitting 수량</h2>
+      <table id="fitTable"></table>
+      <p class="note" data-mode="past">과거 Fitting 개수 ÷ 그 UT·Size 배관 길이 × 신규 길이. Reducer는 큰 Size를 씁니다.</p>
+    </section>
+  </div>
+  <div class="page" id="p4" role="tabpanel" hidden>
+    <section>
+      <h2>Ton 집계 (배관 + Fitting)</h2>
+      <p class="warn">단위중량은 공개 웹 페이지에서 옮긴 값이며 KS·ASTM 원문이 아닙니다. 입찰 전에 원문이나 제조사 자료로 확인하세요.</p>
+      <table id="tonTable"></table>
+      <p class="note">KS·ASTM 차이(작은 값 기준)가 5% 이내면 높은 값, 넘으면 직접 고를 때까지 미확인입니다.</p>
+      <p><button id="exportBtn">근거 CSV 저장</button> <span class="warn" id="exportMsg"></span></p>
+    </section>
+    <section>
+      <details>
+        <summary>단위중량 표 (값 고치기, 품목·재질 추가)</summary>
+        <table id="weightTable"></table>
+        <p><button id="addWeight">행 추가</button></p>
+        <p class="note">여기서 고친 값은 이 화면에만 남습니다. 계속 쓰려면 샘플_입력.xlsx의 단위중량 시트를 고치세요.</p>
+      </details>
+    </section>
+  </div>
+  <div class="page" id="p5" role="tabpanel" hidden>
+    <section>
+      <h2>프로젝트별 비교</h2>
+      <p class="filters">
+        <label>항목 <select id="cmpMetric"><option value="length">배관 길이 (m)</option><option value="fitting">Fitting 수량 (개)</option><option value="valve">밸브 (개)</option><option value="ton">Ton</option></select></label>
+        <label>품목 <select id="cmpKind"><option value="">배관+Fitting</option><option value="pipe">배관만</option><option value="fit">Fitting만</option></select></label>
+        <label>UT <select id="cmpUt"></select></label>
+      </p>
+      <div id="cmpChart" class="chart"></div>
+      <p class="note" id="cmpNote"></p>
+      <table id="cmpTable"></table>
+    </section>
+    <section>
+      <h2>프로젝트 안에서 ITEM별 비교</h2>
+      <p class="filters">
+        <label>프로젝트 <select id="itemProject"></select></label>
+        <label>보기 <select id="itemMetric"><option value="ton">Ton</option><option value="qty">수량 (m, 개)</option></select></label>
+      </p>
+      <div id="itemChart" class="chart"></div>
+      <p class="note" id="itemNote"></p>
+      <table id="itemSumTable"></table>
+    </section>
+  </div>
+  <div class="page" id="p6" role="tabpanel" hidden>
+    <section>
+      <h2>임의 배관 배치 (3D)</h2>
+      <p class="warn">설계안이 아닙니다. 산출한 배관 길이만 맞춰 임의로 늘어놓은 그림이며 장비 위치, 간섭, 구배, 지지는 고려하지 않았습니다.</p>
+      <details id="set3d">
+        <summary id="set3dSum">건물 치수 바꾸기</summary>
+      <p class="filters">
+        <label>층수 <input type="number" id="floors" class="short" min="1" max="20" step="1" value="3"></label>
+        <label>층고 (m) <input type="number" id="floorH" class="short" min="1" step="0.5" value="6"></label>
+        <label>가로 (m) <input type="number" id="width3d" class="short" min="5" step="1"></label>
+        <label>세로 (m) <input type="number" id="depth3d" class="short" min="5" step="1"></label>
+        <label>입력 면적은 <select id="areaKind"><option value="total">연면적 (전체 층 합)</option><option value="floor">층당 면적</option></select></label>
+      </p>
+      <p class="note">층수 3, 층고 6 m는 <b>제가 임의로 넣은 가정값</b>입니다. 가로·세로를 비워 두면 면적에 맞춰 2:1로 가정하고, 하나만 넣으면 나머지는 면적에서 계산합니다. 배관은 층마다 같은 양으로 나눕니다.</p>
+      </details>
+      <p class="filters">
+        <label>층 <select id="floorPick"></select></label>
+        <label><input type="checkbox" id="showFit"> Fitting 표시</label>
+        <label><input type="checkbox" id="showValve"> 밸브 표시</label>
+        <span><button data-view="iso">입체</button> <button data-view="top">평면</button> <button data-view="front">정면</button></span>
+      </p>
+      <p class="filters" id="legend3d"></p>
+      <canvas id="view3d" aria-label="임의 배관 배치 3D 그림. 끌면 회전하고 휠로 확대합니다. 길이는 아래 표에 있습니다."></canvas>
+      <p class="note" id="tip3d">끌면 회전, 휠로 확대. 배관에 마우스를 올리면 UT·Size·층이 보입니다. 배관이나 아래 표의 행을 누르면 그 Size만 강조합니다(다시 누르면 해제). 선 굵기는 Size 순서를 나타내며 실제 비율이 아닙니다.</p>
+      <p class="note" id="info3d"></p>
+      <table id="routeTable"></table>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+// ───── 가짜 기본 자료 (샘플_입력.xlsx와 같은 값) ─────
+const W = "http://www.drain.kr/pipe_sts1.php";
+const E = "https://stainless-steel-fitting.com/reference/90-degree-long-elbow-weight-chart/";
+const C = "https://engineeringtoolbox.com/pvc-cpvc-pipes-dimensions-d_795.html";
+const SAMPLE = {
+  "프로젝트": [
+    ["프로젝트","면적(㎡)","장비(대)","PCW(㎥/h)","CDA(N㎥/h)","N2(N㎥/h)","PCW 배관(m)","CDA 배관(m)","N2 배관(m)","밸브(개)"],
+    ["가상-A",12000,120,800,5000,3000,2400,1800,1500,420],
+    ["가상-B",18000,170,1300,7500,4200,3900,2600,2100,650],
+    ["가상-C",9000,95,550,3600,2400,1700,1300,1150,310],
+    ["가상-D",null,150,1100,6500,3900,3200,2300,2000,560],
+    ["가상-E",10500,105,700,4300,2700,2100,1550,null,370],
+    ["신규-N",15000,140,1000,6000,3600,null,null,null,null]],
+  "ITEM목록": [
+    ["프로젝트","UT","ITEM","단위","수량"],
+    ["가상-A","CDA","BALL V/V 50A","EA",40],
+    ["가상-B","N2","Ball Valve 50A","개",55],
+    ["가상-C","PCW","PIPE STS304 100A","mm",420000],
+    ["가상-C","PCW","PIPE STS304 200A","M",null],
+    ["가상-C","CDA","볼밸브 50A","EA",30],
+    ["가상-A","PCW","STS304 배관 100A","m",960],
+    ["가상-B","PCW","PIPE STS304 100A","m",1560],
+    ["가상-A","PCW","GATE V/V 50A","EA",18],
+    ["가상-A","PCW","PIPE STS304 50A","m",720],
+    ["가상-A","PCW","PIPE STS304 200A","m",720]],
+  "Fitting목록": [
+    ["프로젝트","UT","ITEM","Size","단위","수량"],
+    ["가상-A","PCW","ELBOW 90° LR","50A","EA",144],
+    ["가상-A","PCW","ELBOW 90° LR","100A","EA",120],
+    ["가상-A","PCW","ELBOW 90° LR","200A","EA",48],
+    ["가상-A","PCW","TEE","100A","EA",24],
+    ["가상-A","PCW","REDUCER","100A×50A","EA",12]],
+  "단위중량": [
+    ["품목","재질","두께등급","Size","단위","KS 중량","ASTM 중량","KS 출처","ASTM 출처","비고"],
+    ["PIPE","STS304","10S","50A","kg/m",4.02,3.97,W,W,"원문 확인 전"],
+    ["PIPE","STS304","10S","100A","kg/m",8.32,8.45,W,W,"원문 확인 전"],
+    ["PIPE","STS304","10S","200A","kg/m",21.2,20.2,W,W,"원문 확인 전. 다른 ASTM 자료는 20.0"],
+    ["ELBOW 90° LR","STS304","10S","50A","kg/EA",null,0.478,null,E,"원문 확인 전. ASME B16.9 형상 참고값"],
+    ["ELBOW 90° LR","STS304","10S","100A","kg/EA",null,1.97,null,E,"원문 확인 전. ASME B16.9 형상 참고값"],
+    ["ELBOW 90° LR","STS304","10S","200A","kg/EA",null,10,null,E,"원문 확인 전. ASME B16.9 형상 참고값"],
+    ["PIPE","CPVC","Sch80","50A","kg/m",null,1.518,null,C,"원문 확인 전. 1.02 lb/ft 환산"],
+    ["PIPE","CPVC","Sch80","100A","kg/m",null,4.539,null,C,"원문 확인 전. 3.05 lb/ft 환산"],
+    ["PIPE","CPVC","Sch80","200A","kg/m",null,13.141,null,C,"원문 확인 전. 8.83 lb/ft 환산"],
+    ["PIPE","Clean PVC",null,"100A","kg/m",null,null,null,null,"자료 못 찾음. 제조사 값을 넣을 칸"]],
+  "재질선택": [
+    ["UT","Size","재질","두께등급","5% 초과 시 적용 규격"],
+    ["PCW",null,"STS304","10S",null],
+    ["CDA",null,null,null,null],
+    ["N2",null,null,null,null]]
+};
+const MATERIALS = ["STS304","STS316","STS316L EP","CPVC","Clean PVC","PVDF","PE","HDPE"];
+const SCHEDULES = ["5S","10S","40S","Sch40","Sch80","SDR11","SDR17","SDR21"];
+const VALVE = "밸브";
+
+// ───── 상태 ─────
+let data;            // 불러온 자료
+let excluded = new Set();
+let factors = {};    // ut -> {v, reason}
+let picks = {};      // "ut|size" -> {mat, sch}. size ""는 UT 전체
+let stdChoice = {};  // "ut|품목|size" 또는 "ut||size" -> "KS"|"ASTM"
+
+const $ = id => document.getElementById(id);
+const fmt = n => Number.isFinite(n) ? Math.round(n + 1e-9).toLocaleString("ko-KR") : "-";
+const ton = n => (Math.round(n * 1000 + 1e-6) / 1000).toFixed(3);
+const median = a => { const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; };
+const str = v => v === null || v === undefined ? "" : String(v).trim();
+const toNum = v => { const s = str(v).replace(/,/g,""); if (s === "") return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
+const sizeNum = s => parseInt(s, 10);
+const bigSize = s => String(s).split(/[×xX*]/).map(t=>t.trim()).sort((a,b)=>sizeNum(b)-sizeNum(a))[0];
+
+// ───── DOM 도우미 ─────
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function row(table, cells, tag="td") {
+  const tr = el("tr");
+  for (const c of cells) {
+    const cell = el(tag);
+    if (c instanceof Node) cell.appendChild(c); else cell.textContent = c;
+    if (c === "미확인" || c === "미선택") cell.className = "unknown";
+    tr.appendChild(cell);
+  }
+  table.appendChild(tr);
+  return tr;
+}
+function input(type, value, cls, label) {
+  const i = el("input");
+  i.type = type; i.value = value; i.className = cls || "";
+  i.setAttribute("aria-label", label);
+  return i;
+}
+function select(options, value, label, blank) {
+  const s = el("select");
+  s.setAttribute("aria-label", label);
+  const all = [["", blank], ...options.map(o => Array.isArray(o) ? o : [o, o])];
+  if (value && !all.some(o => o[0] === value)) all.push([value, value]);
+  for (const [v, t] of all) { const o = el("option", t); o.value = v; s.appendChild(o); }
+  s.value = value || "";
+  return s;
+}
+
+// ───── 자료 읽기 ─────
+const normHead = h => str(h).replace(/\(.*?\)/g, "").replace(/\s+/g, "");
+function records(rows, need, label) {
+  const [head, ...body] = rows;
+  if (!head || !body.length) throw new Error(label+": 데이터 행이 없습니다.");
+  const cols = head.map(normHead);
+  const missing = need.filter(k => !cols.includes(normHead(k)));
+  if (missing.length) throw new Error(label+": 없는 열 - "+missing.join(", "));
+  return body.map((r, i) => {
+    const o = { _row: i+2 };
+    cols.forEach((c, j) => { o[c] = r[j] ?? null; });
+    return o;
+  }).filter(o => cols.some(c => str(o[c]) !== ""));
+}
+function parseProjects(rows) {
+  const recs = records(rows, ["프로젝트","면적","장비","밸브"], "프로젝트");
+  const cols = rows[0].map(normHead);
+  const uts = cols.filter(c => c.endsWith("배관")).map(c => c.slice(0,-2)).filter(u => cols.includes(u));
+  if (!uts.length) throw new Error("프로젝트: 'UT'와 'UT 배관' 열의 짝이 없습니다.");
+  const letter = {};
+  cols.forEach((c, i) => { letter[c] = String.fromCharCode(65+i); });
+  const names = new Set(), past = [];
+  let next = null;
+  for (const r of recs) {
+    const name = str(r["프로젝트"]);
+    if (!name || names.has(name)) throw new Error("프로젝트 "+r._row+"행: 프로젝트명이 비었거나 중복입니다.");
+    names.add(name);
+    const p = { name, row: r._row, vals: {}, bad: [] };
+    for (const k of ["면적","장비", ...uts, ...uts.map(u=>u+"배관"), VALVE]) {
+      const n = toNum(r[k]);
+      p.vals[k] = n > 0 ? n : null;
+      if (!(n > 0)) p.bad.push(k);
+    }
+    if (name.startsWith("신규")) next = p; else past.push(p);
+  }
+  if (!past.length) throw new Error("프로젝트: 과거 프로젝트 행이 없습니다.");
+  return { uts, past, next, letter };
+}
+function proposal(it) {
+  let name = str(it.item).replace(/\s+/g," ");
+  name = name.replace(/^ball\s*(v\/v|vv|valve|밸브)|^볼\s*밸브/i, "Ball Valve")
+             .replace(/^gate\s*(v\/v|vv|valve|밸브)|^게이트\s*밸브/i, "Gate Valve")
+             .replace(/^(\S+)\s*배관\s*(\d+A)$/, "PIPE $1 $2");
+  let unit = str(it.unit), qty = toNum(it.qty);
+  if (/^mm$/i.test(unit)) { unit = "m"; if (qty !== null) qty = qty/1000; }
+  else if (unit === "M") unit = "m";
+  else if (unit === "개" || /^ea$/i.test(unit)) unit = "EA";
+  return { name, unit, qty: qty === null ? "" : String(qty) };
+}
+function parseItems(rows) {
+  const need = ["프로젝트","ITEM","단위","수량"];
+  return records(rows, need, "ITEM목록").map(r => {
+    const it = { row: r._row, project: str(r["프로젝트"]), ut: str(r["UT"]), item: str(r["ITEM"]), unit: str(r["단위"]), qty: str(r["수량"]) };
+    it.fix = proposal(it);
+    return it;
+  });
+}
+function parseFittings(rows) {
+  return records(rows, ["프로젝트","UT","ITEM","Size","수량"], "Fitting목록").map(r => ({
+    row: r._row, project: str(r["프로젝트"]), ut: str(r["UT"]), item: str(r["ITEM"]), size: str(r["Size"]), qty: toNum(r["수량"])
+  }));
+}
+function parseWeights(rows) {
+  return records(rows, ["품목","재질","두께등급","Size","KS 중량","ASTM 중량"], "단위중량").map(r => ({
+    item: str(r["품목"]), mat: str(r["재질"]), sch: str(r["두께등급"]), size: str(r["Size"]),
+    ks: str(r["KS중량"]), astm: str(r["ASTM중량"]), note: str(r["비고"]), src: str(r["ASTM출처"]) || str(r["KS출처"])
+  }));
+}
+function parsePicks(rows) {
+  picks = {}; stdChoice = {};
+  for (const r of records(rows, ["UT","Size","재질","두께등급"], "재질선택")) {
+    const ut = str(r["UT"]), size = str(r["Size"]);
+    picks[ut+"|"+size] = { mat: str(r["재질"]), sch: str(r["두께등급"]) };
+    const std = str(r["5%초과시적용규격"]);
+    if (std) stdChoice["ut:"+ut+"|"+size] = std;
+  }
+}
+function loadSheets(sheets) {
+  if (!sheets["프로젝트"]) throw new Error("'프로젝트' 시트가 없습니다.");
+  const p = parseProjects(sheets["프로젝트"]);
+  const opt = (name, fn) => sheets[name] && sheets[name].length > 1 ? fn(sheets[name]) : [];
+  const next = {
+    ...p,
+    items: opt("ITEM목록", parseItems),
+    fittings: opt("Fitting목록", parseFittings),
+    weights: opt("단위중량", parseWeights)
+  };
+  data = next;
+  data.missingSheets = ["ITEM목록","Fitting목록","단위중량","재질선택"].filter(n => !sheets[n]);
+  if (sheets["재질선택"] && sheets["재질선택"].length > 1) parsePicks(sheets["재질선택"]); else { picks = {}; stdChoice = {}; }
+  excluded = new Set();
+  factors = Object.fromEntries(data.uts.map(u => [u, { v:"1.00", reason:"" }]));
+  $("confirmItems").checked = false;
+  buildStatic();
+  renderItems();
+  renderWeights();
+  renderAll();
+}
+
+// ───── xlsx 읽기 (외부 라이브러리 없이) ─────
+async function unzip(buf) {
+  const dv = new DataView(buf), bytes = new Uint8Array(buf);
+  let end = bytes.length - 22;
+  while (end >= 0 && dv.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error("xlsx 파일이 아닙니다.");
+  const count = dv.getUint16(end+10, true);
+  let p = dv.getUint32(end+16, true);
+  const files = {};
+  for (let i=0; i<count; i++) {
+    const method = dv.getUint16(p+10, true), size = dv.getUint32(p+20, true);
+    const nameLen = dv.getUint16(p+28, true), extra = dv.getUint16(p+30, true), comment = dv.getUint16(p+32, true);
+    const local = dv.getUint32(p+42, true);
+    const name = new TextDecoder().decode(bytes.subarray(p+46, p+46+nameLen));
+    const start = local + 30 + dv.getUint16(local+26, true) + dv.getUint16(local+28, true);
+    files[name] = { method, raw: bytes.subarray(start, start+size) };
+    p += 46 + nameLen + extra + comment;
+  }
+  return async name => {
+    const f = files[name];
+    if (!f) return null;
+    if (f.method === 0) return new TextDecoder().decode(f.raw);
+    const stream = new Blob([f.raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  };
+}
+async function readXlsx(buf) {
+  const read = await unzip(buf);
+  const xml = async n => { const t = await read(n); return t ? new DOMParser().parseFromString(t, "application/xml") : null; };
+  const tags = (node, name) => Array.from(node.getElementsByTagNameNS("*", name));
+  const textOf = node => tags(node, "t").filter(t => t.parentNode.localName !== "rPh").map(t => t.textContent).join("");
+  const wb = await xml("xl/workbook.xml"), rels = await xml("xl/_rels/workbook.xml.rels");
+  if (!wb || !rels) throw new Error("xlsx 구조를 읽을 수 없습니다.");
+  const sst = await xml("xl/sharedStrings.xml");
+  const shared = sst ? tags(sst, "si").map(textOf) : [];
+  const target = Object.fromEntries(tags(rels, "Relationship").map(r => [r.getAttribute("Id"), r.getAttribute("Target")]));
+  const out = {};
+  for (const s of tags(wb, "sheet")) {
+    const id = s.getAttribute("r:id");
+    let path = target[id].replace(/^\//, "");
+    if (!path.startsWith("xl/")) path = "xl/" + path;
+    const sheet = await xml(path);
+    const rows = [];
+    for (const r of tags(sheet, "row")) {
+      const at = Number(r.getAttribute("r")) - 1;
+      const cells = [];
+      for (const c of tags(r, "c")) {
+        const col = [...c.getAttribute("r").match(/^[A-Z]+/)[0]].reduce((n,ch) => n*26 + ch.charCodeAt(0)-64, 0) - 1;
+        const type = c.getAttribute("t");
+        const v = tags(c, "v")[0]?.textContent;
+        let value = null;
+        if (type === "inlineStr") value = textOf(c);
+        else if (v !== undefined) value = type === "s" ? shared[Number(v)] : type === "str" || type === "e" ? v : Number(v);
+        cells[col] = value;
+      }
+      rows[at] = Array.from(cells, x => x ?? null);
+    }
+    out[s.getAttribute("name")] = Array.from(rows, x => x ?? []);
+  }
+  return out;
+}
+
+// ───── 계산 ─────
+const conds = () => ["면적","장비", ...data.uts];
+const usable = () => data.past.filter(p => !p.bad.length);
+function readNew() {
+  return Object.fromEntries(conds().map((k,i) => [k, Number($("n_"+i).value)]));
+}
+function ranked(target) {
+  return usable().map(p => {
+    const diff = Object.fromEntries(conds().map(k => [k, (p.vals[k]-target[k])/target[k]]));
+    const score = conds().reduce((s,k) => s+Math.abs(diff[k]), 0)/conds().length;
+    return { p, diff, score };
+  }).sort((a,b) => a.score-b.score);
+}
+function perProject(refs, target, ut, basis) {
+  const d = basis === "area" ? "면적" : ut;
+  return refs.map(p => ({ name:p.name, value: p.vals[ut+"배관"] / p.vals[d] * target[d] }));
+}
+const valveRate = p => p.vals[VALVE] / data.uts.reduce((s,u) => s+p.vals[u+"배관"], 0);
+
+function problem() {
+  if (isManual()) return "";
+  const t = readNew();
+  if (conds().some(k => !(t[k] > 0))) return "신규 조건에 0보다 큰 값을 모두 입력하세요.";
+  if (usable().every(p => excluded.has(p.name))) return "참고 프로젝트를 1건 이상 선택하세요.";
+  if (data.uts.some(u => !(Number(factors[u].v) > 0))) return "보정계수는 0보다 커야 합니다.";
+  return "";
+}
+function pickFor(ut, size) {
+  const base = picks[ut+"|"] || { mat:"", sch:"" };
+  const own = size ? picks[ut+"|"+size] : null;
+  return { mat: own?.mat || base.mat, sch: own?.sch || base.sch };
+}
+// 과거 프로젝트의 UT·Size별 배관 길이. 합계가 맞지 않으면 사유를 돌려준다.
+function pastSizes(refName, ut) {
+  const p = usable().find(x => x.name === refName);
+  if (!p) return { why: "가져올 프로젝트를 고르지 않음" };
+  if (!$("confirmItems").checked) return { why: "'3. 자료 확정' 탭의 확정 전" };
+  const part = {};
+  for (const it of data.items) {
+    if (it.project !== refName || it.ut !== ut) continue;
+    const m = it.fix.name.match(/^PIPE\s+(.+?)\s+(\d+A)$/i);
+    if (!m) continue;
+    const q = toNum(it.fix.qty);
+    if (!(q > 0) || it.fix.unit !== "m") return { why: "ITEM목록 "+it.row+"행의 수량이나 단위를 확인해야 함" };
+    const s = part[m[2]] || (part[m[2]] = { m:0, mats:new Set(), rows:[] });
+    s.m += q; s.mats.add(m[1]); s.rows.push(it.row);
+  }
+  const sum = Object.values(part).reduce((a,b) => a+b.m, 0);
+  if (!sum) return { why: refName+"의 "+ut+" 배관 ITEM 없음" };
+  if (Math.abs(sum - p.vals[ut+"배관"]) > 0.5)
+    return { why: "ITEM 합계 "+fmt(sum)+" m ≠ 프로젝트 배관 "+fmt(p.vals[ut+"배관"])+" m" };
+  return { part, total: p.vals[ut+"배관"], project: p };
+}
+function unitWeight(item, ut, size) {
+  const sel = pickFor(ut, size);
+  const none = (why) => ({ w:null, std:"미확인", diff:"미확인", why, sel });
+  if (!sel.mat) return none("재질 미선택");
+  const key = bigSize(size);
+  const found = data.weights.find(x => x.item === item && x.mat === sel.mat && x.sch === sel.sch && x.size === key);
+  const ks = found ? toNum(found.ks) : null, astm = found ? toNum(found.astm) : null;
+  const okKs = ks > 0, okAstm = astm > 0;
+  if (!okKs && !okAstm) return none("단위중량 없음");
+  if (!okKs || !okAstm) return { w: okKs ? ks : astm, std: okKs ? "KS만" : "ASTM만", diff: "비교 불가", sel };
+  const d = Math.abs(ks-astm)/Math.min(ks,astm);
+  const diff = (d*100).toFixed(2)+"%";
+  if (d > 0.05 + 1e-12) {
+    const choiceKey = ut+"|"+item+"|"+size;
+    const chosen = stdChoice[choiceKey] || stdChoice["ut:"+ut+"|"+size] || stdChoice["ut:"+ut+"|"] || "";
+    return { w: chosen === "KS" ? ks : chosen === "ASTM" ? astm : null, std: chosen || "미확인", diff, sel, over: { choiceKey, chosen, ks, astm } };
+  }
+  return { w: Math.max(ks,astm), std: ks >= astm ? "KS" : "ASTM", diff, sel };
+}
+
+function compute() {
+  if (isManual()) return computeManual();
+  const target = readNew();
+  const refs = ranked(target).map(x=>x.p).filter(p => !excluded.has(p.name));
+  const basis = $("basis").value;
+  const results = data.uts.map(ut => {
+    const each = perProject(refs, target, ut, basis);
+    const f = Number(factors[ut].v);
+    const vals = each.map(e=>e.value);
+    return { ut, each, factor:f, reason:factors[ut].reason.trim(),
+      estimate: median(vals)*f, min: Math.min(...vals)*f, max: Math.max(...vals)*f };
+  });
+  const total = results.reduce((s,r)=>s+r.estimate, 0);
+  const rates = refs.map(valveRate);
+  const refName = $("refProject").value;
+
+  const sizes = [], fits = [], tons = [];
+  const newLen = {};
+  for (const r of results) {
+    const past = pastSizes(refName, r.ut);
+    if (past.why) {
+      sizes.push({ ut:r.ut, size:null, why: past.why, len: r.estimate });
+      continue;
+    }
+    for (const size of Object.keys(past.part).sort((a,b)=>sizeNum(a)-sizeNum(b))) {
+      const s = past.part[size];
+      const ratio = s.m/past.total, len = r.estimate*ratio;
+      newLen[r.ut+"|"+size] = { past: s.m, now: len };
+      const col = data.letter[r.ut+"배관"];
+      sizes.push({ ut:r.ut, size, ratio, len, pastMat:[...s.mats].join("/"),
+        source: s.rows.map(n=>"ITEM목록 "+n+"행").join(", ")+", 프로젝트!"+col+past.project.row });
+    }
+  }
+  for (const s of sizes) {
+    if (!s.size) {
+      tons.push({ ut:s.ut, item:"PIPE", size:null, qty:s.len, unit:"m", w:null, std:"미확인", diff:"미확인", ton:null, why:s.why });
+      continue;
+    }
+    const u = unitWeight("PIPE", s.ut, s.size);
+    tons.push({ ut:s.ut, item:"PIPE", size:s.size, qty:s.len, unit:"m", ...u, ton: u.w ? s.len*u.w/1000 : null });
+  }
+  for (const f of data.fittings.filter(x => x.project === refName)) {
+    const base = newLen[f.ut+"|"+bigSize(f.size)];
+    const count = base && f.qty !== null && f.qty >= 0 ? f.qty/base.past*base.now : null;
+    fits.push({ ...f, count, why: count === null ? (base ? "수량 빈 값" : "배관 길이 미확인") : "" });
+    const u = count === null ? { w:null, std:"미확인", diff:"미확인" } : unitWeight(f.item, f.ut, f.size);
+    tons.push({ ut:f.ut, item:f.item, size:f.size, qty:count, unit:"EA", ...u, ton: u.w && count !== null ? count*u.w/1000 : null });
+  }
+  const known = tons.filter(t => t.ton !== null);
+  return { target, refs, basis, results, total, refName,
+    valves: median(rates)*total, vmin: Math.min(...rates)*total, vmax: Math.max(...rates)*total,
+    sizes, fits, tons, tonTotal: known.reduce((s,t)=>s+t.ton, 0), known: known.length, unknown: tons.length-known.length };
+}
+
+// ───── 화면 ─────
+function buildStatic() {
+  const box = $("conditions"); box.replaceChildren();
+  const units = { "면적":"㎡", "장비":"대" };
+  const head = data.head || [];
+  conds().forEach((k, i) => {
+    const h = head.find(x => normHead(x) === k);
+    const unit = h?.match(/\((.*?)\)/)?.[1] || units[k] || "";
+    const lab = el("label", k+(unit ? " ("+unit+")" : ""), "field");
+    const inp = input("number", data.next?.vals[k] ?? "", "", k);
+    inp.id = "n_"+i; inp.min = "0"; inp.oninput = renderAll;
+    if (i >= 1) lab.dataset.mode = "past";
+    lab.appendChild(inp); box.appendChild(lab);
+  });
+  $("newName").value = data.next?.name || "신규";
+
+  const t = $("resultTable"); t.replaceChildren();
+  row(t, ["UT","추정 (m)","범위 (m)","보정계수","보정 사유"], "th");
+  data.uts.forEach((ut, i) => {
+    const fi = input("number", factors[ut].v, "num", ut+" 보정계수");
+    fi.step = "0.05"; fi.min = "0";
+    const ri = input("text", factors[ut].reason, "reason", ut+" 보정 사유");
+    ri.id = "r_"+i; ri.placeholder = "예: 배치가 길어짐";
+    fi.oninput = () => { factors[ut].v = fi.value; renderAll(); };
+    ri.oninput = () => { factors[ut].reason = ri.value; renderAll(); };
+    const tr = row(t, [ut, "", "", fi, ri]);
+    tr.children[1].id = "est_"+i; tr.children[1].className = "big";
+    tr.children[2].id = "rng_"+i;
+  });
+  const a = row(t, ["배관 합계","","","",""]); a.children[1].id="est_total"; a.children[1].className="big";
+  const v = row(t, ["밸브 (개)","","","",""]); v.children[1].id="est_valve"; v.children[1].className="big"; v.children[2].id="rng_valve";
+
+  buildChartFilters();
+  const sel = $("refProject"); sel.replaceChildren();
+  for (const [value, text] of [["","선택하세요"], ...usable().map(p=>[p.name,p.name])]) {
+    const o = el("option", text); o.value = value; sel.appendChild(o);
+  }
+}
+function renderRefs() {
+  const t = $("refTable"); t.replaceChildren();
+  row(t, ["사용 / 프로젝트", ...conds().map(c=>c+" 차이"), "평균차이"], "th");
+  const target = readNew();
+  const valid = conds().every(k => target[k] > 0);
+  for (const x of ranked(target)) {
+    const lab = el("label");
+    const cb = el("input"); cb.type="checkbox"; cb.checked = !excluded.has(x.p.name);
+    cb.onchange = () => { cb.checked ? excluded.delete(x.p.name) : excluded.add(x.p.name); renderAll(); };
+    lab.append(cb, " "+x.p.name);
+    const pct = v => valid ? (v>0?"+":"")+Math.round(v*100)+"%" : "-";
+    row(t, [lab, ...conds().map(k=>pct(x.diff[k])), valid ? (x.score*100).toFixed(1)+"%" : "-"]);
+  }
+  for (const p of data.past.filter(p => p.bad.length))
+    row(t, [p.name+" (제외)", ...conds().map(k => p.vals[k] === null ? "미확인" : "-"), "미확인"]);
+}
+function renderPicks() {
+  const t = $("pickTable"); t.replaceChildren();
+  row(t, ["UT","재질","두께등급"], "th");
+  for (const ut of curUts()) {
+    const cur = picks[ut+"|"] || { mat:"", sch:"" };
+    const m = select(MATERIALS, cur.mat, ut+" 재질", "미선택");
+    const s = select(SCHEDULES, cur.sch, ut+" 두께등급", "미선택");
+    const save = () => { picks[ut+"|"] = { mat:m.value, sch:s.value }; renderAll(); };
+    m.onchange = save; s.onchange = save;
+    row(t, [ut, m, s]);
+  }
+}
+function renderSizes(c) {
+  const t = $("sizeTable"); t.replaceChildren();
+  row(t, ["UT","Size","과거 재질(참고)","비율","길이 (m)","이 Size만 재질","두께등급","비고"], "th");
+  if (!c) return;
+  for (const s of c.sizes) {
+    if (!s.size) { row(t, [s.ut, "미확인", "-", "미확인", "미확인", "-", "-", s.why]); continue; }
+    const key = s.ut+"|"+s.size, cur = picks[key] || { mat:"", sch:"" };
+    const m = select(MATERIALS, cur.mat, s.ut+" "+s.size+" 재질", "UT 따름");
+    const sc = select(SCHEDULES, cur.sch, s.ut+" "+s.size+" 두께등급", "UT 따름");
+    const save = () => { picks[key] = { mat:m.value, sch:sc.value }; renderAll(); };
+    m.onchange = save; sc.onchange = save;
+    row(t, [s.ut, s.size, s.pastMat, s.ratio === null ? "-" : Math.round(s.ratio*100)+"%", fmt(s.len), m, sc, ""]);
+  }
+}
+function renderFits(c) {
+  if (isManual()) {
+    const t = $("fitTable"); t.replaceChildren();
+    row(t, ["UT","품목","Size","개수","근거 / 비고"], "th");
+    if (!c.fits.length) row(t, ["'1. 조건·길이' 탭의 직접 입력에 Fitting 행을 추가하세요."]);
+    for (const f of c.fits) row(t, [f.ut, f.item, f.size || "미확인", f.count === null ? "미확인" : fmt(f.count), f.source+(f.why ? " · "+f.why : "")]);
+    return;
+  }
+  const t = $("fitTable"); t.replaceChildren();
+  row(t, ["UT","품목","Size","개수","출처 / 비고"], "th");
+  if (!c) return;
+  if (!c.refName) { row(t, ["'4. 재질·수량' 탭에서 가져올 프로젝트를 고르세요."]); return; }
+  if (!c.fits.length) { row(t, [c.refName+"의 Fitting 자료가 없습니다."]); return; }
+  for (const f of c.fits)
+    row(t, [f.ut, f.item, f.size, f.count === null ? "미확인" : fmt(f.count), "Fitting목록 "+f.row+"행"+(f.why ? " · "+f.why : "")]);
+}
+function renderTons(c) {
+  const t = $("tonTable"); t.replaceChildren();
+  row(t, ["UT","품목","Size","수량","단위중량","적용 규격","KS·ASTM 차이","Ton"], "th");
+  if (!c) return;
+  for (const x of c.tons) {
+    let std = x.std;
+    if (x.over) {
+      std = select([["KS","KS "+x.over.ks], ["ASTM","ASTM "+x.over.astm]], x.over.chosen, x.ut+" "+x.item+" "+x.size+" 적용 규격", "5% 초과: 고르세요");
+      if (!x.over.chosen) std.classList.add("invalid");
+      std.onchange = () => { stdChoice[x.over.choiceKey] = std.value; renderAll(); };
+    }
+    const qty = x.qty === null ? "미확인" : fmt(x.qty)+" "+x.unit;
+    let last = x.ton === null ? "미확인" : ton(x.ton);
+    if (x.ton === null) {
+      last = el("button", "미확인 · 고치기", "fix");
+      last.onclick = () => { const f = fixFor(x, c); goTo(f.tab, f.find); };
+    }
+    const tr = row(t, [x.ut, x.item, x.size || "미확인", qty, x.w ? String(x.w) : "미확인", std, x.diff, last]);
+    if (x.why) tr.title = x.why;
+  }
+  const label = c.unknown ? "미확인 "+c.unknown+"건 제외" : "";
+  row(t, [c.unknown ? "부분 합계" : "합계", "", "", "", "", "", label, c.known ? ton(c.tonTotal) : "미확인"]).className = "big";
+}
+function renderItems() {
+  const t = $("itemTable"); t.replaceChildren();
+  row(t, ["행","프로젝트","UT","원래 값","확정 명칭","단위","수량","제안"], "th");
+  for (const it of data.items) {
+    const note = el("span");
+    const describe = () => {
+      const notes = [];
+      if (it.fix.name !== it.item) notes.push("명칭 → "+it.fix.name);
+      if (it.fix.unit !== it.unit) notes.push(/^mm$/i.test(it.unit) && it.fix.qty !== "" ? "환산 → "+it.fix.qty+" "+it.fix.unit : "단위 → "+it.fix.unit);
+      if (it.fix.qty === "") notes.push("수량 누락");
+      note.textContent = notes.join(" · ") || "이상 없음";
+      note.className = notes.length ? "warn" : "";
+      const tr = note.closest("tr");
+      if (tr) { tr.dataset.issue = notes.length ? "1" : ""; applyItemFilter(); }
+    };
+    const field = (k, cls, label) => {
+      const i = input("text", it.fix[k], cls, it.row+"행 "+label);
+      i.onchange = () => { it.fix[k] = i.value.trim(); $("confirmItems").checked = false; describe(); renderAll(); };
+      return i;
+    };
+    describe();
+    row(t, [String(it.row), it.project, it.ut, it.item+", "+it.unit+", "+(it.qty || "(빈 값)"), field("name","name","명칭"), field("unit","unit","단위"), field("qty","num","수량"), note]).dataset.row = it.row;
+    describe();
+  }
+  applyItemFilter();
+}
+function renderWeights() {
+  const t = $("weightTable"); t.replaceChildren();
+  row(t, ["품목","재질","두께등급","Size","KS 중량","ASTM 중량","비고 / 출처"], "th");
+  data.weights.forEach((w, i) => {
+    const field = (k, cls, label) => {
+      const inp = input("text", w[k], cls, (i+1)+"번 "+label);
+      inp.onchange = () => { w[k] = inp.value.trim(); renderAll(); };
+      return inp;
+    };
+    const tr = row(t, [field("item","name","품목"), field("mat","num","재질"), field("sch","unit","두께등급"), field("size","unit","Size"),
+      field("ks","num","KS 중량"), field("astm","num","ASTM 중량"), w.note]);
+    tr.lastChild.title = w.src;
+    tr.lastChild.className = "l";
+  });
+}
+function findings(c) {
+  if (isManual()) return manualFindings(c);
+  const out = [];
+  for (const s of data.missingSheets) out.push(["시트", "'"+s+"' 없음", "해당 계산은 미확인"]);
+  for (const p of data.past.filter(p => p.bad.length)) out.push(["프로젝트 "+p.row+"행", p.name+" "+p.bad.join(", ")+" 빈 값 또는 숫자 아님", "미확인, 계산에서 제외"]);
+  for (const [label, list] of [["ITEM목록", data.items], ["Fitting목록", data.fittings]]) {
+    for (const x of list) {
+      if (x.ut && !data.uts.includes(x.ut)) out.push([label+" "+x.row+"행", "프로젝트 시트에 없는 UT: "+x.ut, "UT 이름 확인"]);
+    }
+  }
+  for (const it of data.items.filter(x => x.fix.qty === "" || !(toNum(x.fix.qty) >= 0))) out.push(["ITEM목록 "+it.row+"행", "수량 빈 값 또는 숫자 아님", "원본 확인"]);
+  if (c) for (const t of c.tons.filter(t => t.ton === null)) out.push([t.ut+" "+t.item+" "+(t.size || ""), t.why || "Fitting 수량 미확인", "Ton 합계에서 제외"]);
+  return out;
+}
+function renderChecks(c) {
+  const t = $("checkTable"); t.replaceChildren();
+  row(t, ["위치","내용","처리"], "th");
+  const list = findings(c);
+  if (!list.length) row(t, ["없음","",""]);
+  for (const f of list) row(t, f).children[1].className = "l";
+}
+function renderBacktest() {
+  const t = $("backTable"); t.replaceChildren();
+  const past = usable();
+  if (past.length < 2) { row(t, ["계산 가능한 과거 자료가 2건 이상 필요합니다."]); return; }
+  row(t, ["빼고 맞춘 프로젝트","UT","실제 (m)","면적 기준 추정 / 오차","UT 기준 추정 / 오차"], "th");
+  const sum = { area:[], ut:[] };
+  for (const p of past) {
+    const others = past.filter(q=>q!==p);
+    for (const ut of data.uts) {
+      const actual = p.vals[ut+"배관"];
+      const cells = ["area","ut"].map(b => {
+        const est = median(perProject(others, p.vals, ut, b).map(e=>e.value));
+        const err = (est-actual)/actual*100;
+        sum[b].push(Math.abs(err));
+        return fmt(est)+" / "+(err>0?"+":"")+err.toFixed(1)+"%";
+      });
+      const tr = row(t, [p.name, ut, fmt(actual), ...cells]);
+      if (ut === data.uts[0]) { tr.firstChild.rowSpan = data.uts.length; tr.firstChild.className = "group"; }
+      else { tr.firstChild.remove(); tr.firstChild.className = "r"; }
+    }
+  }
+  const avg = a => (a.reduce((x,y)=>x+y,0)/a.length).toFixed(1)+"%";
+  row(t, ["평균 오차(절댓값)","","", avg(sum.area), avg(sum.ut)]).className = "big";
+}
+function renderAll() {
+  const msg = problem();
+  $("message").textContent = msg;
+  $("exportMsg").textContent = "";
+  const c = msg ? null : compute();
+  showMode();
+  buildChartFilters();
+  if (!isManual()) {
+  renderRefs();
+  data.uts.forEach((ut, i) => {
+    const r = c && c.results[i];
+    $("est_"+i).textContent = r ? fmt(r.estimate) : "-";
+    $("rng_"+i).textContent = r ? fmt(r.min)+" ~ "+fmt(r.max) : "-";
+    $("r_"+i).classList.toggle("invalid", Number(factors[ut].v)!==1 && !factors[ut].reason.trim());
+  });
+  $("est_total").textContent = c ? fmt(c.total) : "-";
+  $("est_valve").textContent = c ? fmt(c.valves) : "-";
+  $("rng_valve").textContent = c ? fmt(c.vmin)+" ~ "+fmt(c.vmax) : "-";
+  }
+  renderPicks();
+  renderSizes(c);
+  renderFits(c);
+  renderTons(c);
+  renderChecks(c);
+  if (!isManual()) renderBacktest();
+  renderCompare(c);
+  renderItemCompare(c);
+  render3D(c);
+  renderSummary(c);
+}
+
+// ───── 그래프 ─────
+// 한 프로젝트의 ITEM 목록. 신규는 추정 결과, 과거는 그 프로젝트의 실제 자료로 계산한다.
+function projectLines(p, c) {
+  if (p === null) return c ? c.tons : [];
+  const lines = [];
+  for (const ut of data.uts) {
+    const past = p.bad.length ? { why: "빈 값이 있는 프로젝트(계산 제외)" } : pastSizes(p.name, ut);
+    if (past.why) {
+      lines.push({ ut, item:"PIPE", size:null, qty:p.vals[ut+"배관"], unit:"m", ton:null, why:past.why });
+      continue;
+    }
+    for (const size of Object.keys(past.part).sort((a,b)=>sizeNum(a)-sizeNum(b))) {
+      const m = past.part[size].m, u = unitWeight("PIPE", ut, size);
+      lines.push({ ut, item:"PIPE", size, qty:m, unit:"m", ton: u.w ? m*u.w/1000 : null, why:u.why });
+    }
+  }
+  const fits = data.fittings.filter(f => f.project === p.name);
+  for (const f of fits) {
+    const u = unitWeight(f.item, f.ut, f.size);
+    const ok = !p.bad.length && u.w && f.qty !== null && f.qty >= 0;
+    lines.push({ ut:f.ut, item:f.item, size:f.size, qty:f.qty, unit:"EA", ton: ok ? f.qty*u.w/1000 : null, why: ok ? "" : u.why || "수량 확인 필요" });
+  }
+  if (!fits.length) lines.push({ ut:"", item:"Fitting", size:null, qty:null, unit:"EA", ton:null, why:"Fitting 자료 없음" });
+  return lines;
+}
+function sumKnown(values) {
+  const known = values.filter(v => v !== null && v !== undefined);
+  return { value: known.length ? known.reduce((a,b)=>a+b, 0) : null, missing: values.length - known.length };
+}
+function projectSummary(c) {
+  if (isManual()) return [{ name: ($("newName").value || "신규")+" (직접 입력)", p:null,
+    lengths: c.results.map(r => r.estimate), valve: c.valves, lines: c.tons }];
+  const list = data.past.map(p => ({ name:p.name, p }));
+  list.push({ name: ($("newName").value || "신규")+" (추정)", p: null });
+  return list.map(x => {
+    const lengths = data.uts.map((ut, i) => x.p ? x.p.vals[ut+"배관"] : c ? c.results[i].estimate : null);
+    return { ...x, lengths, valve: x.p ? x.p.vals[VALVE] : c ? c.valves : null, lines: projectLines(x.p, c) };
+  });
+}
+function barChart(box, rows, unitText, scale) {
+  const max = scale ?? Math.max(0, ...rows.map(r => r.value ?? 0));
+  for (const r of rows) {
+    const line = el("div", undefined, "bar-row");
+    const label = el("span", r.label, "bar-label");
+    const track = el("span", undefined, "bar-track");
+    if (r.value !== null && max > 0) {
+      const bar = el("span", undefined, "bar"+(r.partial ? " partial" : ""));
+      bar.style.width = (r.value/max*100)+"%";
+      track.appendChild(bar);
+    }
+    const text = r.value === null ? "미확인" : r.text+" "+unitText+(r.partial ? " (일부)" : "");
+    line.title = r.label+": "+text+(r.tip ? "\n"+r.tip : "");
+    line.append(label, track, el("span", text, "bar-value"+(r.value === null ? " unknown" : "")));
+    box.appendChild(line);
+  }
+}
+const fittingTypes = () => [...new Set((isManual() ? manual.filter(r => r.item && r.item !== "PIPE" && r.item !== VALVE) : data.fittings).map(f => f.item))];
+let tonKind = "";  // Ton 보기에서 담당자가 고른 품목
+function renderCompare(c) {
+  const metric = $("cmpMetric").value, utSel = $("cmpUt").value;
+  const kind = metric === "ton" ? tonKind : metric === "fitting" ? "fit" : metric === "length" ? "pipe" : "";
+  $("cmpUt").disabled = metric === "valve";
+  $("cmpKind").disabled = metric !== "ton";
+  $("cmpKind").value = kind;
+  const fitView = kind === "fit";
+  const all = projectSummary(c);
+  const pickLines = x => x.lines.filter(l => (!utSel || l.ut === utSel) && (kind !== "pipe" || l.unit === "m") && (!fitView || l.unit === "EA"));
+  const box = $("cmpChart"); box.replaceChildren();
+  const rows = all.map(x => {
+    let s;
+    if (metric === "valve") s = sumKnown([x.valve]);
+    else if (metric === "length") s = sumKnown(x.lengths.filter((_, i) => !utSel || curUts()[i] === utSel));
+    else s = sumKnown(pickLines(x).map(l => metric === "ton" ? l.ton : l.qty ?? null));
+    return { label:x.name, value:s.value, partial: s.value !== null && s.missing > 0,
+      text: s.value === null ? "" : metric === "ton" ? ton(s.value) : fmt(s.value),
+      tip: s.missing ? "미확인 "+s.missing+"건 제외" : "" };
+  });
+  barChart(box, rows, metric === "ton" ? "Ton" : metric === "length" ? "m" : "개");
+  $("cmpNote").textContent = metric === "ton"
+    ? "Ton은 지금 고른 재질·두께등급을 모든 프로젝트에 똑같이 적용한 값입니다. 빗금 막대는 일부 ITEM만 확인된 합계라 프로젝트끼리 바로 비교하면 안 됩니다."
+    : metric === "fitting" ? "신규는 추정 개수, 나머지는 Fitting목록의 과거 개수입니다. Fitting 자료가 없는 프로젝트는 미확인입니다."
+    : "빗금 막대는 일부 값이 비어 있는 합계입니다. 신규는 추정값, 나머지는 과거 자료입니다.";
+  if (isManual()) $("cmpNote").textContent = "직접 입력한 이번 입찰만 표시합니다. 과거 프로젝트와는 비교하지 않습니다.";
+  const t = $("cmpTable"); t.replaceChildren();
+  const cell = v => v === null || v === undefined ? "미확인" : fmt(v);
+  const tonCell = v => v === null ? "미확인" : ton(v);
+  if (fitView) {
+    const types = fittingTypes();
+    row(t, ["프로젝트", ...types.map(n => n+" (개)"), "Fitting 합계 (개)", "Fitting Ton 확인분", "Ton 미확인"], "th");
+    for (const x of all) {
+      const lines = pickLines(x), tons = sumKnown(lines.map(l => l.ton));
+      row(t, [x.name, ...types.map(n => cell(sumKnown(lines.filter(l => l.item === n).map(l => l.qty)).value)),
+        cell(sumKnown(lines.map(l => l.qty ?? null)).value), tonCell(tons.value), lines.length ? tons.missing+"건" : "-"]);
+    }
+    return;
+  }
+  row(t, ["프로젝트", ...curUts().map(u=>u+" (m)"), "합계 (m)", "밸브 (개)", "Ton 확인분", "Ton 미확인"], "th");
+  for (const x of all) {
+    const len = sumKnown(x.lengths);
+    const tons = sumKnown(x.lines.filter(l => kind !== "pipe" || metric !== "ton" || l.unit === "m").map(l=>l.ton));
+    row(t, [x.name, ...x.lengths.map(cell), cell(len.value)+(len.value !== null && len.missing ? " (일부)" : ""),
+      cell(x.valve), tonCell(tons.value), x.p === null && !c ? "-" : tons.missing+"건"]);
+  }
+}
+// Size와 UT를 합친 품목 묶음 하나
+function groupLines(label, list, unit) {
+  const tons = sumKnown(list.map(l => l.ton)), qty = sumKnown(list.map(l => l.qty ?? null));
+  const skipped = [...new Set(list.filter(l => l.ton === null).map(l => [l.ut, label === "Fitting 합계" && l.ut ? l.item : "", l.size].filter(Boolean).join(" ") || "자료 없음"))];
+  return { label, unit, ton: tons.value, missing: tons.missing, qty: qty.value, qtyMissing: qty.missing,
+    note: skipped.length ? "Ton 미확인: "+skipped.join(", ") : "" };
+}
+function renderItemCompare(c) {
+  const which = $("itemProject").value, metric = $("itemMetric").value;
+  const p = data.past.find(x => x.name === which) || null;
+  const lines = projectLines(p, c);
+  const total = sumKnown(lines.map(l=>l.ton));
+  const share = v => v === null || !total.value ? "-" : (v/total.value*100).toFixed(1)+"%";
+  const box = $("itemChart"); box.replaceChildren();
+  const t = $("itemSumTable"); t.replaceChildren();
+  if (metric === "ton") {
+    const pipe = groupLines("Pipe", lines.filter(l => l.unit === "m"), "m");
+    const fits = lines.filter(l => l.unit === "EA");
+    const fitAll = groupLines("Fitting 합계", fits, "EA");
+    const types = fittingTypes().map(n => groupLines(n, fits.filter(l => l.item === n), "EA"))
+      .filter((g, i) => fits.some(l => l.item === fittingTypes()[i]))
+      .sort((a,b) => (b.ton ?? -1) - (a.ton ?? -1));
+    const max = Math.max(0, pipe.ton ?? 0, fitAll.ton ?? 0);
+    const bar = g => ({ label:g.label, value:g.ton, partial: g.ton !== null && g.missing > 0,
+      text: g.ton === null ? "" : ton(g.ton), tip:g.note });
+    for (const [title, list] of [["Pipe · Fitting 전체", [pipe, fitAll]], ["Fitting 종류별", types]]) {
+      if (!list.length) continue;
+      box.appendChild(el("h3", title));
+      barChart(box, list.map(bar), "Ton", max);
+    }
+    row(t, ["품목","수량","Ton","확인분 중 비중","비고"], "th");
+    for (const g of [pipe, ...types, fitAll]) {
+      const tr = row(t, [g.label, g.qty === null ? "미확인" : fmt(g.qty)+" "+g.unit+(g.qtyMissing ? " (일부)" : ""),
+        g.ton === null ? "미확인" : ton(g.ton)+(g.missing ? " (일부)" : ""), share(g.ton), g.note]);
+      if (g === fitAll) tr.className = "big";
+    }
+    row(t, ["합계 (Pipe+Fitting)", "", total.value === null ? "미확인" : ton(total.value)+(total.missing ? " (일부)" : ""),
+      share(total.value), total.missing ? "미확인 "+total.missing+"건 제외" : ""]).className = "big";
+  } else {
+    const name = l => [l.ut, l.item, l.size].filter(Boolean).join(" ");
+    const valve = p ? p.vals[VALVE] : c ? c.valves : null;
+    const groups = [
+      ["배관 길이 (m)", lines.filter(l => l.unit === "m"), "m"],
+      ["Fitting·밸브 개수", [...lines.filter(l => l.unit === "EA" && l.item !== "Fitting"), { item:"밸브", qty:valve, unit:"EA" }], "개"]];
+    for (const [title, list, unit] of groups) {
+      box.appendChild(el("h3", title));
+      barChart(box, list.map(l => ({ label:name(l), value: l.qty ?? null, text: fmt(l.qty), tip: l.size === null ? "Size 구분 미확인" : "" })), unit);
+    }
+    row(t, ["UT","품목","Size","수량","Ton","확인분 중 비중","비고"], "th");
+    for (const l of lines)
+      row(t, [l.ut || "-", l.item, l.size || "미확인", l.qty === null || l.qty === undefined ? "미확인" : fmt(l.qty)+" "+l.unit,
+        l.ton === null ? "미확인" : ton(l.ton), share(l.ton), l.ton === null ? l.why || "" : ""]);
+  }
+  $("itemNote").textContent = metric === "ton"
+    ? "Size와 UT를 합친 값입니다(Size별은 '5. Ton 집계' 탭). 밸브는 Ton에 넣지 않습니다. 빗금 막대는 미확인 건이 빠진 합계입니다."
+    : "단위가 다른 값은 그래프를 나눴습니다.";
+}
+function buildChartFilters() {
+  const fill = (id, options) => {
+    const s = $(id), keep = s.value; s.replaceChildren();
+    for (const [v, text] of options) { const o = el("option", text); o.value = v; s.appendChild(o); }
+    s.value = options.some(o => o[0] === keep) ? keep : "";
+  };
+  fill("cmpUt", [["","전체"], ...curUts().map(u=>[u,u])]);
+  fill("itemProject", isManual() ? [["", "이번 입찰 (직접 입력)"]] : [["", "신규 (추정)"], ...data.past.map(p=>[p.name, p.name])]);
+}
+
+// ───── 직접 입력 (과거 자료 미사용) ─────
+let manual = ["PCW","CDA","N2"].map(ut => ({ ut, item:"PIPE", size:"", how:"qty", value:"", why:"" }));
+const isManual = () => $("mode").value === "manual";
+const curUts = () => isManual() ? [...new Set(manual.map(r => r.ut).filter(Boolean))] : data.uts;
+const newArea = () => Number($("n_0").value);
+const allKnown = list => list.length && list.every(v => v !== null) ? list.reduce((a,b)=>a+b, 0) : null;
+const HOW = [["qty","수량 그대로"],["area","㎡당"],["perm","배관 m당"]];
+
+function computeManual() {
+  const rows = manual.filter(r => r.item);
+  const value = r => { const v = toNum(r.value); return v !== null && v >= 0 ? v : null; };
+  const isPipe = r => r.item === "PIPE", isValve = r => r.item === VALVE;
+  const pipes = rows.filter(isPipe).map(r => {
+    let len = null, why = "";
+    if (value(r) === null) why = "값 없음";
+    else if (r.how === "qty") len = value(r);
+    else if (r.how === "area") { if (newArea() > 0) len = value(r)*newArea(); else why = "면적 없음"; }
+    else why = "배관은 '배관 m당'을 쓸 수 없음";
+    return { r, len, why };
+  });
+  const pipeLen = (ut, size) => allKnown(pipes.filter(p => (!ut || p.r.ut === ut) && (!size || p.r.size === size)).map(p => p.len));
+  const count = r => {
+    const v = value(r);
+    if (v === null) return { n:null, why:"값 없음" };
+    if (r.how === "qty") return { n:v, why:"" };
+    if (r.how === "area") return newArea() > 0 ? { n:v*newArea(), why:"" } : { n:null, why:"면적 없음" };
+    const base = pipeLen(r.ut, r.size && bigSize(r.size));
+    return base === null ? { n:null, why:"기준이 될 배관 길이 없음" } : { n:v*base, why:"" };
+  };
+  const results = curUts().map(ut => ({ ut, estimate: pipeLen(ut, "") }));
+  const sizes = [], tons = [], fits = [];
+  const unknown = why => ({ w:null, std:"미확인", diff:"미확인", why });
+  const line = (r, item, qty, unit, why) => {
+    const u = qty === null ? unknown(why) : !r.size ? unknown("Size 없음") : unitWeight(item, r.ut, r.size);
+    tons.push({ ut:r.ut, item, size:r.size || null, qty, unit, ...u, ton: u.w && qty !== null ? qty*u.w/1000 : null });
+  };
+  for (const p of pipes) {
+    const total = pipeLen(p.r.ut, "");
+    sizes.push(p.r.size && p.len !== null
+      ? { ut:p.r.ut, size:p.r.size, ratio: total ? p.len/total : null, len:p.len, pastMat:"-", source:p.r.why || "직접 입력" }
+      : { ut:p.r.ut, size:null, why: p.why || "Size 없음" });
+    line(p.r, "PIPE", p.len, "m", p.why);
+  }
+  for (const r of rows.filter(r => !isPipe(r) && !isValve(r))) {
+    const c = count(r);
+    fits.push({ ut:r.ut, item:r.item, size:r.size, count:c.n, why:c.why, source:r.why || "직접 입력" });
+    line(r, r.item, c.n, "EA", c.why);
+  }
+  const known = tons.filter(t => t.ton !== null);
+  return { results, total: allKnown(results.map(r => r.estimate)), valves: allKnown(rows.filter(isValve).map(r => count(r).n)),
+    refName:"", sizes, fits, tons, tonTotal: known.reduce((s,t)=>s+t.ton, 0), known: known.length, unknown: tons.length-known.length };
+}
+function manualFindings(c) {
+  const out = [];
+  manual.forEach((r, i) => {
+    const at = "직접 입력 "+(i+1)+"번 "+[r.ut, r.item, r.size].filter(Boolean).join(" ");
+    if (!r.ut && r.item !== VALVE) out.push([at, "UT 없음", "UT 입력"]);
+    if (toNum(r.value) === null || !(toNum(r.value) >= 0)) out.push([at, "값 빈 칸 또는 숫자 아님", "미확인"]);
+    else if (!r.why) out.push([at, "근거 없음", "근거를 적어 두기"]);
+  });
+  if (c) for (const t of c.tons.filter(t => t.ton === null)) out.push([t.ut+" "+t.item+" "+(t.size || ""), t.why || "단위중량 확인 필요", "Ton 합계에서 제외"]);
+  return out;
+}
+function renderManual() {
+  const t = $("manualTable"); t.replaceChildren();
+  row(t, ["UT","품목","Size","방식","값","근거",""], "th");
+  manual.forEach((r, i) => {
+    const field = (k, type, cls, label, list) => {
+      const inp = input(type, r[k], cls, (i+1)+"번 "+label);
+      if (list) inp.setAttribute("list", list);
+      inp.onchange = () => { r[k] = inp.value.trim(); if (k === "item" && /^pipe$/i.test(r[k])) r[k] = inp.value = "PIPE"; renderAll(); };
+      return inp;
+    };
+    const how = el("select"); how.setAttribute("aria-label", (i+1)+"번 방식");
+    for (const [v, text] of HOW) { const o = el("option", text); o.value = v; how.appendChild(o); }
+    how.value = r.how; how.onchange = () => { r.how = how.value; renderAll(); };
+    const del = el("button", "삭제"); del.onclick = () => { manual.splice(i, 1); renderManual(); renderAll(); };
+    row(t, [field("ut","text","ut","UT","utList"), field("item","text","item","품목","itemList"), field("size","text","unit","Size"),
+      how, field("value","number","num","값"), field("why","text","why","근거"), del]);
+  });
+}
+function manualRows() {
+  return [["UT","품목","Size","방식","값","근거"], ["","면적","","",$("n_0").value,""],
+    ...manual.map(r => [r.ut, r.item, r.size, HOW.find(x => x[0] === r.how)[1], r.value, r.why])];
+}
+function loadManual(rows) {
+  const recs = records(rows, ["UT","품목","Size","방식","값"], "직접 입력");
+  const area = recs.find(x => str(x["품목"]) === "면적");
+  manual = recs.filter(x => x !== area).map(x => ({ ut:str(x["UT"]), item:str(x["품목"]), size:str(x["Size"]),
+    how: (HOW.find(o => o[1] === str(x["방식"])) || HOW[0])[0], value:str(x["값"]).replace(/^'/,""), why:str(x["근거"]).replace(/^'/,"") }));
+  if (area) $("n_0").value = str(area["값"]);
+}
+let pastBadge = "";
+let otherHead = ["", ""];
+let otherPicks = [{}, {}];  // 지금 쓰지 않는 방식의 재질·규격 선택
+function applyMode() {
+  [[picks, stdChoice], otherPicks] = [otherPicks, [picks, stdChoice]];
+  if (isManual()) { pastBadge = $("dataBadge").textContent; $("dataBadge").textContent = "직접 입력 · 과거 자료 미사용"; }
+  else if (pastBadge) $("dataBadge").textContent = pastBadge;
+  // 프로젝트명과 면적은 방식별로 따로 둔다(직접 입력에는 가짜 신규 조건을 쓰지 않는다)
+  const head = [$("newName").value, $("n_0").value];
+  [$("newName").value, $("n_0").value] = otherHead;
+  otherHead = head;
+  renderAll();
+}
+function showMode() {
+  document.querySelector(".two").classList.toggle("stack", isManual());
+  for (const e of document.querySelectorAll("[data-mode]")) e.hidden = e.dataset.mode !== $("mode").value;
+}
+function exportManual() {
+  const c = computeManual();
+  const out = [["산정 방식","직접 입력 (과거 자료 미사용)"], ["신규 프로젝트", $("newName").value || "신규"], ["상태","승인 전"],
+    ["주의","단위중량은 KS·ASTM 원문이 아님. 원문 확인 필요"], [], ...manualRows(), [],
+    ["UT","품목","Size","수량","단위","재질","두께등급","단위중량","적용 규격","KS·ASTM 차이","Ton","대조 표시"]];
+  for (const x of c.tons) {
+    const sel = pickFor(x.ut, x.size || "");
+    out.push([x.ut, x.item, x.size || "미확인", x.qty === null ? "미확인" : Math.round(x.qty), x.unit, sel.mat || "미선택", sel.sch || "미선택",
+      x.w ?? "미확인", x.std, x.diff, x.ton === null ? "미확인" : ton(x.ton), ""]);
+  }
+  out.push([c.unknown ? "부분 합계" : "합계", c.unknown ? "미확인 "+c.unknown+"건 제외" : "", "", "", "", "", "", "", "", "", c.known ? ton(c.tonTotal) : "미확인"]);
+  out.push(["밸브(개)", c.valves === null ? "미확인" : Math.round(c.valves)]);
+  out.push([], ["확인필요 위치","내용","처리"], ...manualFindings(c));
+  return out;
+}
+function download(rows, name) {
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF"+toCSV(rows)], {type:"text/csv"}));
+  a.download = name.replace(/[\\/:*?"<>|]/g,"_")+".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ───── 3D 임의 배치 ─────
+const UT_COLORS = ["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2"];
+const hidden3d = new Set();
+const view = { yaw: -0.6, pitch: 0.55, zoom: 1 };
+let scene = null, drawn = [], sel3d = null, under = null;
+
+function routeConfig() {
+  const floors = Math.min(20, Math.max(0, Math.floor(Number($("floors").value))));
+  const H = Number($("floorH").value), area = Number($("n_0").value);
+  const given = id => $(id).value === "" ? null : Number($(id).value);
+  let W = given("width3d"), D = given("depth3d");
+  if (!(floors >= 1 && H > 0)) return null;
+  const F = area > 0 ? ($("areaKind").value === "total" ? area/floors : area) : null;
+  if ((W === null || D === null) && F === null) return null;
+  const auto = { width: W === null, depth: D === null };
+  if (W === null && D === null) { W = Math.sqrt(F*2); D = F/W; }
+  else if (W === null) W = F/D;
+  else if (D === null) D = F/W;
+  if (!(W >= 5 && D >= 5)) return null;
+  return { floors, H, W, D, floorArea: W*D, areaPerFloor: F, auto };
+}
+// 한 층, 한 UT, 한 Size의 길이 len을 선분으로 채운다. 선분 길이의 합은 len과 같다.
+function layRuns(add, len, o) {
+  let left = len, k = 0;
+  while (left > 1e-6) {
+    const step = Math.min(left, o.max);
+    o.place(add, k++, step);
+    left -= step;
+  }
+}
+function buildRoute(c, cfg) {
+  const { floors, H, W, D } = cfg;
+  const names = curUts(), segments = [], markers = [], rows = [], skipped = [];
+  const pipes = c.tons.filter(t => t.unit === "m");
+  names.forEach((ut, i) => {
+    const sum = new Map();
+    for (const t of pipes.filter(t => t.ut === ut)) {
+      if (t.qty === null) { skipped.push(ut+" "+(t.size || "")+" 길이 미확인"); continue; }
+      sum.set(t.size, (sum.get(t.size) || 0) + t.qty);
+    }
+    const sizes = [...sum.keys()].sort((a,b) => (b ? sizeNum(b) : -1) - (a ? sizeNum(a) : -1));
+    const n = names.length;
+    const elev = H*(0.3 + 0.6*(i+0.5)/n);                    // 층 안에서 UT별 높이
+    const rackY = D/2 + (i-(n-1)/2)*Math.min(D*0.06, 3);      // UT별 주관 위치
+    const x0 = W*0.02 + i*Math.min(W*0.02, 1.5);              // UT별 입상관 위치
+    sizes.forEach((size, rank) => {
+      let total = sum.get(size);
+      const add = (a, b, floor) => segments.push({ a, b, ut, size, floor, len: Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]) });
+      if (rank === 0) {                                        // 가장 큰 Size: 입상관 먼저
+        for (let f = 1; f < floors && total > 1e-6; f++) {
+          const step = Math.min(H, total);
+          add([x0, rackY, (f-1)*H+elev], [x0, rackY, (f-1)*H+elev+step], f);
+          total -= step;
+        }
+      }
+      for (let f = 0; f < floors; f++) {
+        const z = f*H + elev - rank*H*0.03;
+        let branch = total/floors;
+        if (rank === 0) {                                      // 주관: 건물 길이 방향
+          const runMax = W*0.96 - x0;
+          const main = sizes.length > 1 ? branch : Math.min(branch*0.4, runMax*2);
+          branch -= main;
+          layRuns(add, main, { max: runMax, place: (add, k, len) => {
+            const y = rackY + (k%6)*D*0.012, zk = z + (Math.floor(k/6)%4)*H*0.04;
+            add([x0, y, zk], [x0+len, y, zk], f);
+          } });
+        }
+        const max = Math.min(rackY, D-rackY)*0.85, count = Math.ceil(branch/max - 1e-9);
+        layRuns(add, branch, { max, place: (add, k, len) => {  // 가지관: 주관에서 좌우로
+          const x = x0 + (W*0.95-x0)*((k + 0.2 + 0.6*((rank*0.37+i*0.19)%1))/Math.max(1, count));
+          add([x, rackY, z], [x, rackY + (k%2 ? -len : len), z], f);
+        } });
+      }
+    });
+    for (const size of sizes) {
+      const made = segments.filter(s => s.ut === ut && s.size === size).reduce((a,s) => a+s.len, 0);
+      rows.push({ ut, size, qty: sum.get(size), made });
+    }
+  });
+  // Fitting·밸브는 개수만큼 배관 위에 고르게 찍는다
+  const scatter = (list, count, kind, ut) => {
+    const total = list.reduce((a,s) => a+s.len, 0);
+    if (!total || !count) return 0;
+    let at = 0, j = 0;
+    const gap = total/count;
+    for (let k = 0; k < count; k++) {
+      const pos = gap*(k+0.5);
+      while (at + list[j].len < pos && j < list.length-1) at += list[j++].len;
+      const s = list[j], r = (pos-at)/s.len;
+      markers.push({ p: s.a.map((v,d) => v + (s.b[d]-v)*r), ut: s.ut, floor: s.floor, kind });
+    }
+    return count;
+  };
+  let fitCount = 0;
+  for (const t of c.tons.filter(t => t.unit === "EA" && t.qty !== null)) {
+    const same = segments.filter(s => s.ut === t.ut && t.size && s.size === bigSize(t.size));
+    fitCount += scatter(same.length ? same : segments.filter(s => s.ut === t.ut), Math.round(t.qty), "fit", t.ut);
+  }
+  const valveCount = c.valves === null ? 0 : scatter(segments, Math.round(c.valves), "valve", "");
+  return { ...cfg, names, segments, markers, rows, skipped, fitCount, valveCount };
+}
+function render3D(c) {
+  const cfg = c && routeConfig();
+  scene = cfg ? buildRoute(c, cfg) : null;
+  const pick = $("floorPick"), keep = pick.value;
+  pick.replaceChildren();
+  for (const [v, text] of [["","전체"], ...Array.from({ length: cfg ? cfg.floors : 0 }, (_, i) => [String(i), (i+1)+"층"])]) {
+    const o = el("option", text); o.value = v; pick.appendChild(o);
+  }
+  pick.value = cfg && keep !== "" && Number(keep) < cfg.floors ? keep : "";
+  const legend = $("legend3d"); legend.replaceChildren();
+  const t = $("routeTable"); t.replaceChildren();
+  $("info3d").textContent = "";
+  for (const [id, key, v] of [["width3d","width",cfg?.W], ["depth3d","depth",cfg?.D]]) $(id).placeholder = cfg?.auto[key] ? "자동 "+fmt(v) : "";
+  if (!scene) { $("info3d").textContent = "면적, 층수, 층고를 넣고, 가로·세로는 비우거나 5 m 이상을 넣으면 그립니다."; draw3D(); return; }
+  scene.names.forEach((ut, i) => {
+    const lab = el("label"), cb = el("input"), key = el("span", "", "key");
+    cb.type = "checkbox"; cb.checked = !hidden3d.has(ut);
+    cb.onchange = () => { cb.checked ? hidden3d.delete(ut) : hidden3d.add(ut); draw3D(); };
+    key.style.background = UT_COLORS[i] || "#888";
+    lab.append(cb, " ", key, ut); legend.appendChild(lab);
+  });
+  row(t, ["UT","Size","산출 길이 (m)","그린 길이 (m)","차이 (m)"], "th");
+  for (const r of scene.rows) {
+    const tr = row(t, [r.ut, r.size || "미확인", fmt(r.qty), fmt(r.made), (Math.abs(r.made-r.qty) < 0.01 ? "0" : (r.made-r.qty).toFixed(2))]);
+    tr.tabIndex = 0; tr.dataset.key = r.ut+"|"+(r.size || "");
+    tr.onclick = () => pick3D(tr.dataset.key);
+    tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick3D(tr.dataset.key); } };
+  }
+  if (sel3d && !scene.rows.some(r => r.ut+"|"+(r.size || "") === sel3d)) sel3d = null;
+  markRows();
+  $("set3dSum").textContent = "건물 치수 바꾸기 · "+scene.floors+"개 층, 층고 "+scene.H+" m, "+fmt(scene.W)+" × "+fmt(scene.D)+" m (층수·층고 기본값은 가정)";
+  if (scene.rows.length)
+    row(t, ["합계", "", fmt(scene.rows.reduce((a,r)=>a+r.qty,0)), fmt(scene.rows.reduce((a,r)=>a+r.made,0)), ""]).className = "big";
+  $("info3d").textContent = "층당 "+fmt(scene.floorArea)+" ㎡, 가로 "+fmt(scene.W)+" m × 세로 "+fmt(scene.D)+" m, "+scene.floors+"개 층. Fitting "+fmt(scene.fitCount)+"개, 밸브 "+fmt(scene.valveCount)+"개."
+    + (scene.areaPerFloor && Math.abs(scene.floorArea/scene.areaPerFloor - 1) > 0.005
+      ? " 가로×세로가 입력 면적의 층당 "+fmt(scene.areaPerFloor)+" ㎡와 다릅니다. 배관 길이는 입력 면적으로 산출한 값 그대로입니다." : "")
+    + (scene.skipped.length ? " 그리지 못한 것: "+scene.skipped.join(", ")+"." : "");
+  draw3D();
+}
+function draw3D() {
+  const cv = $("view3d");
+  if ($("p6").hidden || !cv.clientWidth) return;
+  const dpr = window.devicePixelRatio || 1, width = cv.clientWidth, height = cv.clientHeight;
+  cv.width = width*dpr; cv.height = height*dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, width, height);
+  drawn = [];
+  if (!scene) return;
+  const { floors, H, W, D } = scene;
+  const zs = Math.max(1, W*0.35/(floors*H));                   // 층 간격은 보기 좋게 늘린다
+  const cos = Math.cos(view.yaw), sin = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  const project = ([x,y,z]) => {
+    const dx = x-W/2, dy = y-D/2, dz = (z-floors*H/2)*zs;
+    const rx = dx*cos - dy*sin, ry = dx*sin + dy*cos;
+    return [rx, -(dz*cp + ry*sp), ry*cp - dz*sp];
+  };
+  const corners = [];
+  for (const x of [0,W]) for (const y of [0,D]) for (const z of [0,floors*H]) corners.push(project([x,y,z]));
+  const span = k => Math.max(...corners.map(p => Math.abs(p[k]))) || 1;
+  const scale = Math.min((width/2-30)/span(0), (height/2-24)/span(1))*view.zoom;
+  const screen = p => { const q = project(p); return [width/2 + q[0]*scale, height/2 + q[1]*scale, q[2]]; };
+  const only = $("floorPick").value;
+  const shown = f => only === "" || Number(only) === f;
+  // 층 바닥
+  for (let f = 0; f < floors; f++) {
+    if (!shown(f)) continue;
+    const q = [[0,0],[W,0],[W,D],[0,D]].map(([x,y]) => screen([x,y,f*H]));
+    g.beginPath(); q.forEach((p,i) => i ? g.lineTo(p[0],p[1]) : g.moveTo(p[0],p[1])); g.closePath();
+    g.fillStyle = "rgba(120,135,155,0.07)"; g.fill(); g.strokeStyle = "#b9c2cd"; g.lineWidth = 1; g.stroke();
+    g.fillStyle = "#5b6674"; g.font = "12px sans-serif"; g.fillText((f+1)+"층", q[0][0]-24, q[0][1]+4);
+  }
+  const color = ut => UT_COLORS[scene.names.indexOf(ut)] || "#888";
+  const items = scene.segments.filter(s => shown(s.floor) && !hidden3d.has(s.ut))
+    .map(s => { const a = screen(s.a), b = screen(s.b); return { s, a, b, depth: (a[2]+b[2])/2 }; })
+    .sort((p,q) => q.depth - p.depth);
+  const key = s => s.ut+"|"+(s.size || "");
+  if (sel3d) items.sort((p,q) => (key(p.s) === sel3d) - (key(q.s) === sel3d));  // 고른 배관을 맨 위에
+  g.lineCap = "round";
+  for (const it of items) {
+    g.strokeStyle = color(it.s.ut);
+    g.lineWidth = (it.s.size ? Math.min(6, Math.max(1.4, sizeNum(it.s.size)/40)) : 2) + (sel3d === key(it.s) ? 2 : 0);
+    g.globalAlpha = !sel3d || sel3d === key(it.s) ? 1 : 0.1;
+    g.setLineDash(it.s.size ? [] : [6,4]);                     // Size 미확인은 점선
+    g.beginPath(); g.moveTo(it.a[0], it.a[1]); g.lineTo(it.b[0], it.b[1]); g.stroke();
+  }
+  g.setLineDash([]); g.globalAlpha = 1;
+  for (const m of scene.markers) {
+    if (!shown(m.floor) || hidden3d.has(m.ut) || !$(m.kind === "fit" ? "showFit" : "showValve").checked) continue;
+    const [x,y] = screen(m.p);
+    g.fillStyle = "#1c2430";
+    if (m.kind === "fit") { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); }
+    else g.fillRect(x-2.5, y-2.5, 5, 5);
+  }
+  drawn = items;
+}
+function markRows() {
+  for (const tr of $("routeTable").querySelectorAll("tr[data-key]")) { tr.classList.toggle("sel", tr.dataset.key === sel3d); tr.setAttribute("aria-pressed", String(tr.dataset.key === sel3d)); }
+}
+function pick3D(k) { sel3d = sel3d === k ? null : k; markRows(); draw3D(); }
+function hover3D(e) {
+  const box = $("view3d").getBoundingClientRect(), x = e.clientX-box.left, y = e.clientY-box.top;
+  let best = null, near = 6;
+  for (const it of drawn) {
+    const dx = it.b[0]-it.a[0], dy = it.b[1]-it.a[1], l2 = dx*dx+dy*dy;
+    const r = l2 ? Math.max(0, Math.min(1, ((x-it.a[0])*dx + (y-it.a[1])*dy)/l2)) : 0;
+    const d = Math.hypot(x-it.a[0]-r*dx, y-it.a[1]-r*dy);
+    if (d < near) { near = d; best = it.s; }
+  }
+  under = best;
+  $("view3d").title = best ? best.ut+" "+(best.size || "Size 미확인")+" · "+(best.floor+1)+"층 · 이 구간 "+best.len.toFixed(1)+" m" : "";
+}
+function setup3D() {
+  const cv = $("view3d");
+  let from = null;
+  let downAt = null;
+  cv.onpointerdown = e => { hover3D(e); downAt = [e.clientX, e.clientY]; from = [e.clientX, e.clientY]; try { cv.setPointerCapture(e.pointerId); } catch {} };
+  cv.onpointercancel = () => { from = null; };
+  cv.onpointerup = e => {
+    from = null;
+    if (!downAt || Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]) > 4) return;  // 끌기는 회전
+    hover3D(e);
+    if (under) pick3D(under.ut+"|"+(under.size || "")); else if (sel3d) pick3D(sel3d);
+  };
+  cv.onpointermove = e => {
+    if (!e.buttons) from = null;  // 화면 밖에서 단추를 뗀 경우
+    if (!from) { hover3D(e); return; }
+    view.yaw += (e.clientX-from[0])*0.008;
+    view.pitch = Math.max(0, Math.min(Math.PI/2, view.pitch + (e.clientY-from[1])*0.008));
+    from = [e.clientX, e.clientY];
+    draw3D();
+  };
+  cv.addEventListener("wheel", e => { e.preventDefault(); view.zoom = Math.max(0.4, Math.min(8, view.zoom*(e.deltaY < 0 ? 1.15 : 1/1.15))); draw3D(); }, { passive: false });
+  for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => {
+    Object.assign(view, { iso: { yaw:-0.6, pitch:0.55 }, top: { yaw:0, pitch:Math.PI/2 }, front: { yaw:0, pitch:0 } }[b.dataset.view], { zoom: 1 });
+    draw3D();
+  };
+  for (const id of ["floors","floorH","width3d","depth3d","areaKind"]) $(id).onchange = renderAll;
+  for (const id of ["floorPick","showFit","showValve"]) $(id).onchange = draw3D;
+  window.addEventListener("resize", draw3D);
+}
+
+// ───── 요약 바, 바로가기, 단계 표시 ─────
+let shown = { len:null, valve:null, ton:null }, base = null, lastControl = null, dirty = false;
+const byLabel = label => [...document.querySelectorAll("main [aria-label]")].find(e => e.getAttribute("aria-label") === label);
+// Ton이 미확인인 줄을 어디에서 고치는지
+function fixFor(t, c) {
+  const at = (tab, find, label) => ({ tab, find, label });
+  if (isManual() && (t.qty === null || !t.size)) {
+    const i = manual.findIndex(r => r.ut === t.ut && r.item === t.item && (r.size || null) === t.size);
+    return at("p1", () => byLabel((i+1)+"번 "+(t.qty === null ? "값" : "Size")), "직접 입력 값·Size 넣기");
+  }
+  if (!isManual() && t.qty === null && t.unit === "EA") {
+    const pipe = c.tons.find(x => x.unit === "m" && x.ut === t.ut && !x.size);
+    return pipe ? fixFor(pipe, c) : at("p3", () => $("fitTable"), "Fitting 수량 확인");
+  }
+  if (!t.size) {
+    const why = t.why || "", bad = why.match(/ITEM목록 (\d+)행/);
+    if (why.includes("확정 전")) return at("p2", () => $("confirmItems"), "ITEM 기준 확정하기");
+    if (bad) return at("p2", () => byLabel(bad[1]+"행 수량"), "ITEM 수량·단위 확인");
+    return at("p3", () => $("refProject"), why.includes("고르지") ? "가져올 프로젝트 고르기" : "다른 프로젝트 고르기");
+  }
+  if (t.over && !t.over.chosen) return at("p4", () => byLabel(t.ut+" "+t.item+" "+t.size+" 적용 규격"), "KS·ASTM 중 고르기");
+  const sel = t.sel || pickFor(t.ut, t.size);
+  if (!sel.mat) return at("p3", () => byLabel(t.ut+" 재질"), "재질 고르기");
+  if (!sel.sch) return at("p3", () => byLabel(t.ut+" 두께등급"), "두께등급 고르기");
+  return at("p4", () => $("addWeight"), "단위중량 넣기");
+}
+function goTo(tab, find) {
+  $("tab_"+tab).click();
+  $("todo").hidden = true; $("todoBtn").setAttribute("aria-expanded", "false");
+  const e = find();
+  if (!e) return;
+  const details = e.closest("details"); if (details) details.open = true;
+  if (e.closest("tr")?.hidden) { $("onlyIssues").checked = false; applyItemFilter(); }
+  const box = e.closest("tr") || e.closest("label") || e;
+  e.scrollIntoView({ block:"center" }); e.focus({ preventScroll:true });
+  box.classList.add("flash"); setTimeout(() => box.classList.remove("flash"), 2500);
+}
+function applyItemFilter() {
+  const rows = [...$("itemTable").querySelectorAll("tr[data-row]")];
+  for (const tr of rows) tr.hidden = $("onlyIssues").checked && tr.dataset.issue !== "1";
+  $("issueCount").textContent = "확인 필요 "+rows.filter(tr => tr.dataset.issue === "1").length+"행 / 전체 "+rows.length+"행";
+}
+function renderTodo(c) {
+  const box = $("todo"); box.replaceChildren();
+  const list = c ? c.tons.filter(t => t.ton === null) : [];
+  if (!c) { box.appendChild(el("p", problem(), "warn")); return; }
+  if (!list.length) { box.appendChild(el("p", "Ton에서 빠진 항목이 없습니다.", "note")); return; }
+  const t = el("table");
+  row(t, ["빠진 항목","이유",""], "th");
+  for (const x of list) {
+    const f = fixFor(x, c), b = el("button", f.label+" →");
+    b.onclick = () => goTo(f.tab, f.find);
+    row(t, [[x.ut, x.item, x.size].filter(Boolean).join(" "), x.why || (x.qty === null ? "수량 미확인" : "단위중량 확인"), b]);
+  }
+  box.appendChild(t);
+}
+function setMark(tab, count, done) {
+  const b = $("tab_"+tab);
+  b.querySelector(".mark")?.remove();
+  if (count === null) return;
+  const m = el("span", count ? String(count) : "✓", "mark "+(count ? "todo" : "ok"));
+  m.title = count ? "확인할 것 "+count+"건" : done;
+  b.appendChild(m);
+}
+function renderSummary(c) {
+  const now = { len: c ? c.total : null, valve: c ? c.valves : null, ton: c && c.known ? c.tonTotal : null };
+  shown = now;
+  const value = (v, f) => v === null || v === undefined ? "미확인" : f(v);
+  $("sumLen").textContent = c ? value(now.len, v => fmt(v)+" m") : "-";
+  $("sumValve").textContent = c ? value(now.valve, v => fmt(v)+" 개") : "-";
+  $("sumTon").textContent = c ? value(now.ton, ton) : "-";
+  $("sumTonKey").textContent = c && c.unknown ? "Ton (일부)" : "Ton";
+  for (const [id, key, f] of [["dLen","len",fmt], ["dValve","valve",fmt], ["dTon","ton",ton]]) {
+    const d = base && base[key] !== null && now[key] !== null && now[key] !== undefined ? now[key]-base[key] : 0;
+    $(id).textContent = Math.abs(d) >= (key === "ton" ? 0.0005 : 0.5) ? (d > 0 ? "▲" : "▼")+f(Math.abs(d)) : "";
+    $(id).title = "방금 바꾼 값의 영향";
+  }
+  const n = c ? c.unknown : null;
+  $("todoBtn").textContent = n === null ? "입력 확인 필요" : "미확인 "+n+"건";
+  $("todoBtn").classList.toggle("has", n !== 0);
+  renderTodo(c);
+  const past = !isManual();
+  const noMat = curUts().filter(u => !(picks[u+"|"]?.mat && picks[u+"|"]?.sch)).length;
+  setMark("p1", problem() ? 1 : 0, "조건 입력 완료");
+  setMark("p2", past ? ($("confirmItems").checked ? 0 : 1) : null, "확정함");
+  setMark("p3", noMat + (past && !$("refProject").value ? 1 : 0), "선택 완료");
+  setMark("p4", n, "Ton에서 빠진 항목 없음");
+  document.documentElement.style.setProperty("--top", ($("top").querySelector("nav").offsetHeight + $("top").querySelector(".summary").offsetHeight + 8)+"px");
+}
+// 다른 칸을 고치기 시작하면 그때 값을 기준으로 증감을 보여준다
+function trackChange(e) {
+  if (e.target.type === "file" || e.target.closest("#p5, #p6, .filters")) return;
+  dirty = true;
+  const id = e.target.id || e.target.getAttribute("aria-label") || e.target;
+  if (id !== lastControl) { base = { ...shown }; lastControl = id; }
+}
+
+// ───── 작업 저장·불러오기 (자동 저장은 하지 않는다) ─────
+const VIEW_IDS = ["floors","floorH","width3d","depth3d","areaKind"];
+function workState() {
+  const s = { kind:"pipe-estimate-work", version:1, mode:$("mode").value, name:$("newName").value, area:$("n_0").value,
+    picks, stdChoice, weights:data.weights, view:Object.fromEntries(VIEW_IDS.map(id => [id, $(id).value])) };
+  if (isManual()) return { ...s, manual };            // 직접 입력 방식은 과거 자료를 담지 않는다
+  return { ...s, data, factors, excluded:[...excluded], confirmed:$("confirmItems").checked, refProject:$("refProject").value,
+    basis:$("basis").value, conditions:conds().map((k,i) => $("n_"+i).value), badge:$("dataBadge").textContent };
+}
+function loadWork(s) {
+  const ok = s && s.kind === "pipe-estimate-work" && ["past","manual"].includes(s.mode) && s.picks && s.stdChoice && Array.isArray(s.weights) && s.view
+    && (s.mode === "manual" ? Array.isArray(s.manual) : s.data && Array.isArray(s.data.uts) && Array.isArray(s.data.past) && s.factors && Array.isArray(s.conditions));
+  if (!ok) throw new Error("이 화면에서 저장한 작업 파일이 아닙니다.");
+  if ($("mode").value !== s.mode) { $("mode").value = s.mode; applyMode(); }
+  if (s.mode === "past") {
+    data = s.data; factors = s.factors; excluded = new Set(s.excluded);
+    data.weights = s.weights; picks = s.picks; stdChoice = s.stdChoice;
+    buildStatic(); renderItems();
+    s.conditions.forEach((v,i) => { if ($("n_"+i)) $("n_"+i).value = v; });
+    $("confirmItems").checked = !!s.confirmed; $("refProject").value = s.refProject; $("basis").value = s.basis;
+    $("dataBadge").textContent = s.badge || "불러온 작업";
+  } else {
+    manual = s.manual; data.weights = s.weights; picks = s.picks; stdChoice = s.stdChoice;
+    renderManual();
+  }
+  $("newName").value = s.name; $("n_0").value = s.area;
+  for (const id of VIEW_IDS) $(id).value = s.view[id] ?? $(id).value;
+  renderWeights();
+  base = null; lastControl = null;
+  renderAll();
+}
+function setupUx() {
+  document.addEventListener("input", trackChange, true);
+  document.addEventListener("change", trackChange, true);
+  window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  $("todoBtn").onclick = () => { const open = $("todo").hidden; $("todo").hidden = !open; $("todoBtn").setAttribute("aria-expanded", String(open)); };
+  $("onlyIssues").onchange = applyItemFilter;
+  $("saveWork").onclick = () => {
+    const a = el("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(workState())], { type:"application/json" }));
+    a.download = ("작업_"+($("newName").value || "신규")).replace(/[\\/:*?"<>|]/g,"_")+".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    dirty = false;
+    $("workMsg").textContent = isManual() ? "저장함. 과거 자료는 담지 않았습니다." : "저장함. 파일에 과거 물량이 들어 있으니 사내 보관 기준을 따르세요.";
+  };
+  onFile("workFile", "작업 파일", async file => {
+    loadWork(JSON.parse(await file.text()));
+    dirty = false; $("workMsg").textContent = "불러옴: "+file.name;
+  });
+  // 다음 단계 단추: 입력 → 자료 확정 → 재질 → Ton → 그래프
+  for (const [page, pick] of [["p1", () => isManual() ? "p3" : "p2"], ["p2", () => "p3"], ["p3", () => "p4"], ["p4", () => "p5"]]) {
+    const p = el("p", undefined, "next"), b = el("button", "다음 단계 →");
+    b.onclick = () => $("tab_"+pick()).click();
+    p.appendChild(b); $(page).appendChild(p);
+  }
+}
+
+// ───── CSV ─────
+function parseCSV(text) {
+  const rows = []; let r = [], f = "", q = false;
+  for (let i=0; i<text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i+1] === '"') { f+='"'; i++; } else q = false; }
+      else f += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ",") { r.push(f); f = ""; }
+    else if (ch === "\n") { r.push(f); rows.push(r); r = []; f = ""; }
+    else if (ch !== "\r") f += ch;
+  }
+  if (f !== "" || r.length) { r.push(f); rows.push(r); }
+  return rows.filter(x => x.some(v => v.trim() !== ""));
+}
+async function readText(file) {
+  const buf = await file.arrayBuffer();
+  // 엑셀에서 저장한 한글 CSV(EUC-KR)도 읽는다
+  try { return new TextDecoder("utf-8", {fatal:true}).decode(buf); }
+  catch { return new TextDecoder("euc-kr").decode(buf); }
+}
+const csvRows = text => parseCSV(text.replace(/^\uFEFF/, ""));
+function exportRows() {
+  if (isManual()) return exportManual();
+  const c = compute();
+  const out = [["신규 프로젝트", $("newName").value], ["산정 기준", c.basis === "area" ? "면적" : "UT 사용량"],
+    ["참고 프로젝트", c.refs.map(p=>p.name).join(" / ")], ["Size·Fitting 기준 프로젝트", c.refName || "미선택"],
+    ["ITEM 통일 기준 확정", $("confirmItems").checked ? "확정" : "확정 전"], ["상태", "승인 전"],
+    ["주의", "단위중량은 KS·ASTM 원문이 아님. 원문 확인 필요"]];
+  for (const k of conds()) out.push(["신규 "+k, c.target[k]]);
+  out.push([], ["UT","추정 m","최소 m","최대 m","보정계수","보정 사유", ...c.refs.map(p=>p.name+" 기준 m(보정 전)")]);
+  for (const r of c.results)
+    out.push([r.ut, Math.round(r.estimate), Math.round(r.min), Math.round(r.max), r.factor, r.reason,
+      ...c.refs.map(p => Math.round(r.each.find(e=>e.name===p.name).value))]);
+  out.push(["밸브(개)", Math.round(c.valves), Math.round(c.vmin), Math.round(c.vmax)]);
+  out.push([], ["UT","재질","Size","비율 %","길이 m","출처"]);
+  for (const s of c.sizes)
+    out.push(s.size ? [s.ut, pickFor(s.ut,s.size).mat || "미선택", s.size, Math.round(s.ratio*100), Math.round(s.len), s.source]
+                    : [s.ut, pickFor(s.ut,"").mat || "미선택", "미확인", "미확인", "미확인", s.why]);
+  out.push([], ["UT","Fitting","Size","개수","출처"]);
+  for (const f of c.fits) out.push([f.ut, f.item, f.size, f.count === null ? "미확인" : Math.round(f.count), "Fitting목록 "+f.row+"행"]);
+  out.push([], ["UT","품목","Size","수량","단위","재질","두께등급","단위중량","적용 규격","KS·ASTM 차이","Ton","대조 표시"]);
+  for (const x of c.tons) {
+    const sel = x.size ? pickFor(x.ut, x.size) : pickFor(x.ut, "");
+    out.push([x.ut, x.item, x.size || "미확인", x.qty === null ? "미확인" : Math.round(x.qty), x.unit, sel.mat || "미선택", sel.sch || "미선택",
+      x.w ?? "미확인", x.std, x.diff, x.ton === null ? "미확인" : ton(x.ton), ""]);
+  }
+  out.push([c.unknown ? "부분 합계" : "합계", c.unknown ? "미확인 "+c.unknown+"건 제외" : "", "", "", "", "", "", "", "", "", c.known ? ton(c.tonTotal) : "미확인"]);
+  out.push([], ["확인필요 위치","내용","처리"], ...findings(c));
+  return out;
+}
+function toCSV(rows) {
+  return rows.map(r => r.map(v => {
+    let s = String(v);
+    if (typeof v === "string" && /^[=+\-@]/.test(s)) s = "'"+s; // 엑셀 수식 실행 방지
+    return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  }).join(",")).join("\r\n");
+}
+function exportBlocker() {
+  if (isManual()) return "";
+  if (problem()) return problem();
+  if (data.uts.some(u => Number(factors[u].v)!==1 && !factors[u].reason.trim())) return "보정 사유를 입력하세요.";
+  return "";
+}
+
+$("exportBtn").onclick = () => {
+  const why = exportBlocker();
+  if (why) { $("exportMsg").textContent = why; return; }
+  download(exportRows(), "산출근거_"+($("newName").value || "신규"));
+};
+$("mode").onchange = applyMode;
+$("addRow").onclick = () => { manual.push({ ut:"", item:"PIPE", size:"", how:"qty", value:"", why:"" }); renderManual(); renderAll(); };
+$("saveRows").onclick = () => download(manualRows(), "직접입력_"+($("newName").value || "신규"));
+onFile("manualFile", "직접 입력", async file => { loadManual(csvRows(await readText(file))); renderManual(); renderAll(); });
+$("basis").onchange = renderAll;
+for (const id of ["cmpMetric","cmpUt","itemProject","itemMetric"]) $(id).onchange = renderAll;
+$("cmpKind").onchange = () => { tonKind = $("cmpKind").value; renderAll(); };
+for (const tab of document.querySelectorAll("nav [role=tab]")) {
+  tab.onclick = () => {
+    for (const other of document.querySelectorAll("nav [role=tab]")) {
+      other.setAttribute("aria-selected", String(other === tab));
+      $(other.getAttribute("aria-controls")).hidden = other !== tab;
+    }
+    window.scrollTo(0, 0);
+    draw3D();  // 숨은 탭에서는 크기를 알 수 없어 열 때 그린다
+  };
+}
+$("refProject").onchange = renderAll;
+$("confirmItems").onchange = renderAll;
+$("addWeight").onclick = () => {
+  data.weights.push({ item:"", mat:"", sch:"", size:"", ks:"", astm:"", note:"직접 추가", src:"" });
+  renderWeights();
+};
+// 파일 하나를 읽는 공통 처리: 실패하면 지금 자료를 그대로 둔다
+function onFile(id, what, handler) {
+  $(id).onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try { await handler(file); }
+    catch (err) { $("message").textContent = what+"을(를) 불러오지 못했습니다. "+err.message; }
+    e.target.value = "";
+  };
+}
+async function loadXlsxBuffer(buf, name) {
+  const sheets = await readXlsx(buf);
+  const keep = [picks, stdChoice];
+  try { loadSheets(sheets); }
+  catch (err) { [picks, stdChoice] = keep; throw err; }
+  data.head = sheets["프로젝트"][0];
+  buildStatic(); renderAll();
+  $("dataBadge").textContent = "불러온 자료: "+name;
+}
+onFile("xlsxFile", "xlsx", async file => loadXlsxBuffer(await file.arrayBuffer(), file.name));
+onFile("projectFile", "과거자료", async file => {
+  const rows = csvRows(await readText(file));
+  const p = parseProjects(rows);
+  // CSV는 프로젝트 표만 바꾼다. 신규 행이 없으면 지금 입력한 조건을 유지한다.
+  const before = readNew(), name = $("newName").value;
+  Object.assign(data, p, { head: rows[0], next: p.next || { name, vals: before } });
+  excluded = new Set();
+  factors = Object.fromEntries(data.uts.map(u => [u, { v:"1.00", reason:"" }]));
+  buildStatic(); renderAll();
+  $("dataBadge").textContent = "불러온 과거자료: "+file.name;
+});
+onFile("itemFile", "ITEM 목록", async file => {
+  data.items = parseItems(csvRows(await readText(file)));
+  $("confirmItems").checked = false;
+  renderItems(); renderAll();
+});
+
+setup3D();
+setupUx();
+$("mode").value = "past";
+renderManual();
+data = {};
+loadSheets(SAMPLE);
+data.head = SAMPLE["프로젝트"][0];
+buildStatic(); renderAll();
+</script>
+</body>
+</html>
