@@ -1,0 +1,32 @@
+# 결과물 저장소(pages_repo)의 .github/workflows/deploy.yml 에 두는 배포 작업.
+# GitHub 기본 배포는 작업 3개를 차례로 돌려 40초를 넘기기 쉬워서, 하나로 합쳤습니다.
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  # 배포 중에 또 올라오면, 끝난 뒤 가장 최신 상태 하나만 이어서 배포합니다.
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+          retention-days: 1
+      - id: deploy
+        uses: actions/deploy-pages@v5
+        with:
+          reporting_interval: 1000
