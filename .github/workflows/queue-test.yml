@@ -1,0 +1,43 @@
+# 결과물 저장소(pages_repo)의 .github/workflows/deploy.yml 에 두는 배포 작업.
+# GitHub 기본 배포는 작업 3개를 차례로 돌려 40초를 넘기기 쉬워서, 하나로 합쳤습니다.
+name: Queue test
+on:
+  push:
+    branches: [queue-test]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # concurrency로 줄을 세우면 앞 배포가 끝난 뒤에야 서버를 준비해서 10초쯤 더 걸립니다.
+      # 그래서 서버부터 준비해 두고 여기서 차례를 기다립니다. 배포는 한 번에 하나만 합니다.
+      - name: Wait for my turn
+        id: turn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 100); do
+            if running=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/queue-test.yml/runs?status=in_progress&per_page=30" --jq '.workflow_runs[].run_number'); then
+              newer=0; older=0
+              for n in $running; do
+                if [ "$n" -gt "$GITHUB_RUN_NUMBER" ]; then newer=$n; fi
+                if [ "$n" -lt "$GITHUB_RUN_NUMBER" ]; then older=$n; fi
+              done
+              if [ "$newer" -gt 0 ]; then
+                echo "#$newer deploys these files too"; echo "mine=false" >> "$GITHUB_OUTPUT"; exit 0
+              fi
+              if [ "$older" -eq 0 ]; then break; fi
+            fi
+            sleep 2
+          done
+          echo "mine=true" >> "$GITHUB_OUTPUT"
+      - if: steps.turn.outputs.mine == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}  # 기다리는 동안 더 올라온 파일까지
+      - if: steps.turn.outputs.mine == 'true'
+        name: Pretend to deploy
+        run: ls n*; sleep 9
