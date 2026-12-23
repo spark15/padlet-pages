@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스크러버 기본 설계</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Malgun Gothic",system-ui,sans-serif;background:#f3f5f7;color:#1c2630}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;background:#17415f;color:#fff}
+h1{font-size:18px;margin:0}
+h2{font-size:15px;margin:0 0 10px;color:#17415f}
+h3{font-size:13px;margin:14px 0 6px;color:#51626f}
+.banner{padding:8px 20px;background:#fff4d6;border-bottom:1px solid #e8cf85}
+main{display:grid;grid-template-columns:minmax(320px,420px) minmax(0,1fr);gap:16px;padding:16px 20px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+section{background:#fff;border:1px solid #dbe2e8;border-radius:8px;padding:14px;margin-bottom:16px}
+label{display:grid;grid-template-columns:1fr 120px;gap:8px;align-items:center;margin-bottom:6px}
+input,select{font:inherit;padding:4px 6px;border:1px solid #b9c5cf;border-radius:4px;width:100%;background:#fffdf0;min-width:0}
+input[type=checkbox]{width:auto}
+input:disabled{background:#eceff1}
+button{font:inherit;padding:6px 12px;border:1px solid #17415f;border-radius:6px;background:#fff;color:#17415f;cursor:pointer}
+button.primary{background:#17415f;color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.comp{display:grid;grid-template-columns:minmax(0,1fr) 84px auto auto;gap:6px;align-items:center;margin-bottom:6px}
+.comp label{display:flex;gap:4px;margin:0;font-size:12px;white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+th,td{border-bottom:1px solid #e3e8ec;padding:5px 8px;text-align:left;vertical-align:top}
+td.num,th.num{text-align:right}
+td.num{font-weight:700;white-space:nowrap}
+#result td:first-child,#result th:first-child{min-width:150px;word-break:keep-all}
+.sub{color:#60707d;font-size:12px}
+.warn li{margin-bottom:4px}
+.error{color:#a3201b;font-weight:700}
+td.bad{color:#a3201b}
+td.ok{color:#1a6b35}
+td.unknown{color:#8a5a00}
+.scroll{overflow-x:auto}
+#refs input,#refs select{width:90px}
+#refs input.wide{width:180px}
+#refs th{white-space:nowrap;font-size:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.views{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:16px;align-items:start;margin-top:12px}
+.views>div{min-width:0;border:1px solid #dbe2e8;border-radius:6px;padding:6px}
+.views h3{margin:0 0 4px}
+#model3d{display:block;width:100%;background:#f8fafb;border:1px solid #dbe2e8;border-radius:6px;cursor:grab;touch-action:none}
+#summary{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 20px;background:rgba(255,255,255,.96);border-bottom:1px solid #dbe2e8}
+.chip{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid #c5d0d8;background:#fff;color:#1c2630}
+.chip.bad{border-color:#a3201b;color:#a3201b;background:#fdeeed}
+.chip.ok{border-color:#1a6b35;color:#1a6b35;background:#eef8f0}
+.chip.on{background:#17415f;color:#fff;border-color:#17415f}
+#summary .nav{margin-left:auto;display:flex;gap:4px}
+section,#shapeSection{scroll-margin-top:64px}
+input:focus-visible,select:focus-visible,button:focus-visible,#model3d:focus-visible{outline:3px solid #2e86c1;outline-offset:1px}
+button{transition:background .15s,box-shadow .15s}
+button:not(:disabled):hover{box-shadow:0 0 0 2px #cfe0ec}
+input.invalid,select.invalid{border-color:#a3201b;background:#fdeeed}
+.stale h3,.stale table,.stale a{opacity:.35}
+@keyframes changed{from{background:#ffe27a}to{background:transparent}}
+td.changed{animation:changed 1.8s ease-out}
+@media(prefers-reduced-motion:reduce){td.changed{animation:none;background:#fff3bf}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;display:flex;gap:12px;align-items:center;padding:10px 16px;border-radius:8px;background:#1c2630;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#toast button{padding:2px 10px}
+#viewer{position:relative;background:#fff}
+#viewer:fullscreen{padding:12px;overflow:auto}
+#viewer:fullscreen #model3d svg{height:calc(100vh - 140px)!important}
+#tip{position:absolute;z-index:3;pointer-events:none;padding:6px 10px;border-radius:6px;background:#1c2630;color:#fff;font-size:12px;max-width:260px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>스크러버 기본 설계 <span class="sub" style="color:#cfe0ec">수평형(Cross-flow) 충전식</span></h1>
+  <div><button id="toggleRefs">기준표</button> <button id="reset">초기화</button></div>
+</header>
+<div class="banner">처음 들어 있는 기준값은 모두 <b>테스트용 가짜 값</b>입니다. 원문과 과거 실적으로 바꾸고 "확인"을 체크한 뒤 사용하세요. 입력값은 이 PC 밖으로 전송되지 않습니다.</div>
+
+<section id="refPanel" hidden style="margin:16px 20px 0">
+  <h2>기준표</h2>
+  <div class="sub">바꾼 값은 이 브라우저에 저장됩니다. "약품 몰비"와 "염 g/mol"은 처리 물질 1 mol 기준입니다.</div>
+  <div class="scroll"><table id="refs"></table></div>
+  <p style="display:flex;gap:8px;flex-wrap:wrap"><input id="newName" placeholder="새 물질 이름" style="width:180px"><button id="addRef">새 물질 등록</button><button id="resetRefs">기준표를 가짜 기본값으로 되돌리기</button></p>
+</section>
+
+<nav id="summary" aria-label="설계 요약"></nav>
+
+<main>
+  <div>
+    <section>
+      <h2>① 처리 물질 (복합 가스)</h2>
+      <div id="comps"></div>
+      <button id="addComp">+ 물질 추가</button>
+      <p class="sub">산계와 알칼리계는 약품이 달라 계통을 나눠 각각 설계합니다.</p>
+    </section>
+    <section>
+      <h2>② 설계 조건</h2>
+      <div id="inputs"></div>
+    </section>
+  </div>
+  <div style="min-width:0">
+    <section>
+      <h2>보고서 로고</h2>
+      <input type="file" id="logoFile" accept="image/png,image/jpeg" aria-label="로고 파일">
+      <p style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 0"><img id="logoPreview" alt="선택한 로고" style="max-height:32px;max-width:160px" hidden><button id="logoRemove" hidden>기본 CI로 되돌리기</button><span class="sub" id="logoStatus"></span></p>
+    </section>
+    <section>
+      <h2>③ 결과</h2>
+      <div id="result" class="scroll"></div>
+    </section>
+    <section>
+      <h2>④ 확인 필요</h2>
+      <ul id="warnings" class="warn"></ul>
+    </section>
+    <section>
+      <button class="primary" id="excel">엑셀 계산서 받기</button>
+      <button class="primary" id="ppt">PPT 받기 (3장)</button>
+      <button class="primary" id="word">워드 받기 (2장 이내)</button>
+    </section>
+  </div>
+</main>
+
+<div id="toast" role="status" hidden></div>
+
+<section id="shapeSection" style="margin:0 20px 20px">
+  <h2>⑤ 형상 확인 (평면도·입면도·3D)</h2>
+  <div id="shape"></div>
+</section>
+
+<script id="core">
+const COMPANY='삼성물산 건설부문';
+const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;};
+/* 로고 표시 크기(inch): 높이 기준, 너무 넓으면 폭 기준으로 줄인다 */
+const logoSize=(logo,maxH,maxW)=>{let h=maxH,w=h*logo.w/logo.h;if(w>maxW){w=maxW;h=w*logo.h/logo.w;}return {w,h};};
+const MOTORS=[0.4,0.75,1.5,2.2,3.7,5.5,7.5,11,15,18.5,22,30,37,45,55,75,90,110,132,160,200,250,315];
+const SYSTEMS=['산','알칼리'];
+const CHEM_PCT=25; /* 약품 공급 농도 wt% */
+/* 도로 운송 기준: 화면에서 입력받지 않는 고정값 */
+const TRANSPORT={tW:2.5,tH:4.0,deck:1.0,tL:12,allow:0.1,sump:0.8};
+
+const INPUTS=[
+ ['배기 조건',[
+  ['project','건명','','text','가나 팹 배기 처리'],
+  ['date','작성일','','date',today()],
+  ['qAcid','산계 전체 배기 풍량','m³/min','num',300],
+  ['capAcid','산계 설비 1대 용량','m³/min','num',400],
+  ['qAlk','알칼리계 전체 배기 풍량','m³/min','num',150],
+  ['capAlk','알칼리계 설비 1대 용량','m³/min','num',200],
+  ['load','부하율 (운전 풍량 비율)','%','num',90]]],
+ ['배출기준',[
+  ['country','국가','','country','kr']]],
+ ['습공기 조건 (증발량 자동 계산)',[
+  ['temp','입구 가스 온도','℃','num',25],
+  ['rh','입구 상대습도','%','num',50],
+  ['press','대기압','kPa','num',101.325],
+  ['waterTemp','보급수 온도','℃','num',15],
+  ['satEff','포화 효율','%','num',100]]],
+ ['압력손실',[
+  ['dpDuct','덕트','mmAq','num',80],
+  ['dpBed','충전층','mmAq','num',60],
+  ['dpDemi','데미스터','mmAq','num',20],
+  ['dpEtc','기타','mmAq','num',20]]],
+ ['효율·운전',[
+  ['fanEff','팬 효율','%','num',65],
+  ['fanMF','팬 모터 여유계수','배','num',1.15],
+  ['pumpEff','펌프 효율','%','num',60],
+  ['pumpMF','펌프 모터 여유계수','배','num',1.2],
+  ['hours','운전시간','h/일','num',24]]],
+ ['내부 길이 구성',[
+  ['lenIn','입구부','m','num',1.0],
+  ['lenSpray','분무부','m','num',0.5],
+  ['lenDemi','데미스터부','m','num',0.6],
+  ['lenOut','출구부','m','num',1.0]]],
+ ['형상 가정 (도면용)',[
+  ['stackH','스택 높이 (지면부터)','m','num',8],
+  ['ductV','덕트 유속','m/s','num',12],
+  ['stackV','스택 토출 유속','m/s','num',15]]]
+];
+
+const REF_FIELDS=[
+ ['group','계열','group'],['agent','약품','text'],['agentMw','약품 분자량','num'],['mw','물질 분자량','num'],
+ ['ratio','약품 몰비','num'],['saltG','염 g/mol','num'],['saltPct','허용 염농도 %','num'],
+ ['conc','대표 농도 ppm','num'],['eff','제거효율 %','num'],['v','가스 유속 m/s','num'],['lg','액기비 L/m³','num'],
+ ['bed','충전층 길이 m','num'],['head','펌프 양정 m','num'],['material','재질','text'],['limit','직접입력 허용기준 ppm','num'],
+ ['source','출처','text'],['checked','확인','check']
+];
+
+function defaultRefs(){
+ const out={};
+ const add=(name,group,mw,ratio,saltG,saltPct,conc,eff,v,lg,bed,material,note)=>{
+  const acid=group==='산';
+  out[name]={group,agent:acid?'NaOH':'H2SO4',agentMw:acid?40:98.08,mw,ratio,saltG,saltPct,conc,eff,v,lg,bed,head:15,
+   material:material||'PP',limit:'',source:'가짜 데이터',checked:false,note:note||''};
+ };
+ add('HCl (염화수소)','산',36.46,1,58.44,3,50,95,2,2,2);
+ add('HF (불화수소)','산',20.01,1,41.99,2,20,95,2,2,2,'PP/PVDF','HF는 유리를 침식합니다. FRP 접액면과 유리 충전재 사용을 피하세요.');
+ add('HNO3 (질산)','산',63.01,1,84.99,3,20,90,1.8,2.5,2);
+ add('H2SO4 (황산)','산',98.08,2,142.04,3,10,90,2,2,2,'PP','미스트 형태일 수 있습니다. 고효율 데미스터나 미스트 제거 설비를 검토하세요.');
+ add('H3PO4 (인산)','산',98,2,141.96,3,5,90,2,2,2,'PP','미스트 형태일 수 있습니다. 데미스터 성능을 검토하세요.');
+ add('CH3COOH (초산)','산',60.05,1,82.03,3,20,90,1.8,2.5,2);
+ add('HBr (브롬화수소)','산',80.91,1,102.89,3,20,95,2,2,2);
+ add('Cl2 (염소)','산',70.9,2,132.88,2,10,90,1.8,3,2.5,'PP/PVDF','NaOCl이 생성됩니다. 폐수 처리와 pH·ORP 관리 방법을 확인하세요.');
+ add('F2 (불소)','산',38,2,83.98,2,5,90,1.8,3,2.5,'PVDF','반응성이 매우 높고 OF2가 생길 수 있습니다. 습식 처리 가능 여부와 전단 처리(POU)를 확인하세요.');
+ add('BCl3 (삼염화붕소)','산',117.17,4,277.15,3,10,95,1.8,2.5,2.5,'PP','가수분해로 고형물이 생겨 충전층이 막힐 수 있습니다.');
+ add('SiF4 (사불화규소)','산',104.08,6,290.02,2,10,90,1.8,3,2,'PP/PVDF','실리카가 석출되어 노즐과 충전층이 막힐 수 있습니다.');
+ add('SiH2Cl2 (DCS)','산',101.01,4,238.94,2,10,90,1.8,3,2,'PP','수소가 발생하고 실리카가 석출됩니다. 폭발·막힘 검토와 전단 처리(POU)를 확인하세요.');
+ add('NO2 (이산화질소)','산',46.01,1,77,3,10,50,1.5,3,3,'PP','알칼리 세정만으로는 NOx 제거효율이 낮습니다. 산화 단계를 검토하세요.');
+ add('SO2 (이산화황)','산',64.07,2,126.04,3,20,90,2,2.5,2);
+ add('NH3 (암모니아)','알칼리',17.03,0.5,66.07,5,30,95,2,2,2);
+ return out;
+}
+const blankRef=()=>({group:'산',agent:'NaOH',agentMw:40,mw:'',ratio:'',saltG:'',saltPct:'',conc:'',eff:'',v:'',lg:'',bed:'',head:15,material:'',limit:'',source:'',checked:false,note:''});
+
+function defaultInputs(){
+ const o={};
+ INPUTS.forEach(g=>g[1].forEach(f=>o[f[0]]=f[4]));
+ o.comps=[{name:'HCl (염화수소)',conc:50,unknown:false},{name:'HF (불화수소)',conc:20,unknown:false},{name:'NH3 (암모니아)',conc:30,unknown:false}];
+ return o;
+}
+
+const ceil1=x=>Math.ceil(x*10-1e-6)/10;
+const floor1=x=>Math.floor(x*10+1e-6)/10;
+const motor=x=>MOTORS.find(m=>m>=x-1e-9);
+const isNum=v=>v!==''&&v!==null&&v!==undefined&&Number.isFinite(+v);
+
+/* ---------- 습공기 ---------- */
+const psat=t=>0.61121*Math.exp((18.678-t/234.5)*(t/(257.14+t)));
+const satW=(t,P)=>0.621945*psat(t)/(P-psat(t));
+const enth=(t,w)=>1.006*t+w*(2501+1.86*t);
+function air(inp){
+ const T=+inp.temp,P=+inp.press,Tw=+inp.waterTemp;
+ const pw=inp.rh/100*psat(T);
+ const w1=0.621945*pw/(P-pw);
+ let lo=-20,hi=90;
+ for(let i=0;i<40;i++){
+  const m=(lo+hi)/2,ws=satW(m,P);
+  if(enth(m,ws)-enth(T,w1)-(ws-w1)*4.186*Tw<0) lo=m; else hi=m;
+ }
+ const ts=(lo+hi)/2,ws=satW(ts,P);
+ const wOut=w1+inp.satEff/100*(ws-w1);
+ return {pw,w1,ah:pw*1e6/(461.5*(T+273.15)),ts,ws,wOut,tOut:T-inp.satEff/100*(T-ts),rho:(P-pw)/(0.287055*(T+273.15))};
+}
+
+/* ---------- 설계 ---------- */
+function compute(inp,refs){
+ inp={...inp,...TRANSPORT};
+ const errors=[];
+ const range=(k,label,min,max,open)=>{
+  const v=inp[k];
+  if(!isNum(v)||(open?+v<=min:+v<min)||+v>max) (errors.badKeys=errors.badKeys||[]).push(k), errors.push(`${label}: ${min}${open?' 초과':' 이상'} ${max} 이하로 입력하세요.`);
+ };
+ range('load','부하율',0,100,true);
+ range('temp','입구 가스 온도',0,80);range('rh','입구 상대습도',0,100);range('press','대기압',80,110);
+ range('waterTemp','보급수 온도',0,60);range('satEff','포화 효율',0,100);
+ ['dpDuct','dpBed','dpDemi','dpEtc'].forEach(k=>range(k,'압력손실',0,2000));
+ range('fanEff','팬 효율',0,100,true);range('pumpEff','펌프 효율',0,100,true);
+ range('fanMF','팬 모터 여유계수',1,3);range('pumpMF','펌프 모터 여유계수',1,3);range('hours','운전시간',0,24);
+ ['lenIn','lenSpray','lenDemi','lenOut'].forEach(k=>range(k,'치수',0,10));
+ range('stackH','스택 높이',5,80);range('ductV','덕트 유속',5,25);range('stackV','스택 토출 유속',5,30);
+ if(!inp.comps.length) errors.push('처리 물질을 1개 이상 추가하세요.');
+
+ const need={mw:'물질 분자량',agentMw:'약품 분자량',ratio:'약품 몰비',saltG:'염 g/mol',saltPct:'허용 염농도',eff:'제거효율',v:'가스 유속',lg:'액기비',bed:'충전층 길이',head:'펌프 양정'};
+ const seen=new Set(),comps=[];
+ inp.comps.forEach(c=>{
+  const ref=refs[c.name];
+  if(!ref){errors.push(`기준표에 없는 물질입니다: ${c.name}`);return;}
+  if(seen.has(c.name)) errors.push(`${c.name}이(가) 두 번 들어 있습니다.`);
+  seen.add(c.name);
+  const missing=Object.keys(need).filter(k=>!isNum(ref[k])||+ref[k]<=0).map(k=>need[k]);
+  if(missing.length) errors.push(`${c.name} 기준값이 없어 계산을 멈췄습니다: ${missing.join(', ')}`);
+  if(+ref.eff>100) errors.push(`${c.name} 제거효율은 100%를 넘을 수 없습니다.`);
+  const conc=c.unknown?ref.conc:c.conc;
+  if(!isNum(conc)||+conc<=0) errors.push(`${c.name} 농도를 입력하거나 "모름"을 체크하세요.`);
+  comps.push({name:c.name,unknown:c.unknown,conc:+conc,ref});
+ });
+ SYSTEMS.forEach(g=>{
+  const key=g==='산'?'qAcid':'qAlk';
+  if(comps.some(c=>c.ref.group===g)){
+   if(!isNum(inp[key])||+inp[key]<=0) errors.push(`${g}계 전체 배기 풍량을 0보다 크게 입력하세요.`);
+   const capKey=g==='산'?'capAcid':'capAlk';
+   if(!isNum(inp[capKey])||+inp[capKey]<=0) errors.push(`${g}계 설비 1대 용량을 0보다 크게 입력하세요.`);
+   if(new Set(comps.filter(c=>c.ref.group===g).map(c=>c.ref.agent)).size>1) errors.push(`${g}계 물질의 약품이 서로 다릅니다. 기준표의 약품을 통일하세요.`);
+  }
+ });
+ if(errors.length) return {errors};
+
+ const wm=floor1(inp.tW-2*inp.allow), hm=floor1(inp.tH-inp.deck-inp.sump-2*inp.allow);
+ if(wm<=0||hm<=0) return {errors:['운송 치수에서 수조와 보강재를 빼면 가스 통로가 남지 않습니다.']};
+
+ const a=air(inp);
+ const systems=SYSTEMS.filter(g=>comps.some(c=>c.ref.group===g)).map(g=>{
+  const list=comps.filter(c=>c.ref.group===g);
+  const s={name:g,comps:list,agent:list[0].ref.agent};
+  s.total=+(g==='산'?inp.qAcid:inp.qAlk);
+  s.cap=+(g==='산'?inp.capAcid:inp.capAlk);
+  s.units=Math.max(1,Math.ceil(s.total/s.cap-1e-6));
+  s.q=s.total/s.units; /* 1기가 맡는 배기량 */
+  s.v=Math.min(...list.map(c=>+c.ref.v));
+  for(const k of ['lg','bed','head']) s[k]=Math.max(...list.map(c=>+c.ref[k]));
+  s.qOp=s.q*inp.load/100;
+  s.spare=s.cap-s.qOp; /* 확장 대응 풍량 (1기) */
+  s.sparePct=s.spare/s.qOp*100;
+  s.qd=s.cap; /* 1기 설계 풍량 = 설비 용량 */
+  s.area=s.qd/60/s.v;
+  s.H=Math.min(hm,ceil1(Math.sqrt(s.area)));
+  s.W=ceil1(s.area/s.H);
+  if(s.area<=wm*hm+1e-9&&s.W>wm){s.W=wm;s.H=ceil1(s.area/wm);}
+  s.L=+inp.lenIn+s.bed+ +inp.lenSpray+ +inp.lenDemi+ +inp.lenOut;
+  s.OW=s.W+2*inp.allow; s.OH=s.H+ +inp.sump+2*inp.allow; s.OL=s.L+2*inp.allow;
+  s.tHeight=s.OH+ +inp.deck;
+  s.over=[];
+  if(s.OW>+inp.tW+1e-9) s.over.push('폭');
+  if(s.tHeight>+inp.tH+1e-9) s.over.push('높이');
+  if(s.OL>+inp.tL+1e-9) s.over.push('길이');
+  s.trans=s.over.length?'초과':'적합';
+  s.vReal=s.qd/60/(s.W*s.H);
+  s.qEach=s.qd;
+  s.pumpLpm=s.qEach*s.lg;
+  s.wet=s.pumpLpm*60/1000/(s.W*s.bed);
+  s.pumpReq=1000*9.81*(s.pumpLpm/1000/60)*s.head/(inp.pumpEff/100)/1000*inp.pumpMF;
+  s.pumpMotor=motor(s.pumpReq);
+  s.dp=+inp.dpDuct+ +inp.dpBed+ +inp.dpDemi+ +inp.dpEtc;
+  s.fanReq=s.qd*s.dp/(6120*(inp.fanEff/100))*inp.fanMF;
+  s.fanMotor=motor(s.fanReq);
+  s.nm3=s.qOp*60*273.15/(273.15+ +inp.temp)*inp.press/101.325;
+  s.dry=s.qOp*60*a.rho;
+  s.evap=s.dry*(a.wOut-a.w1)/1000;
+  s.evapMax=s.evap*s.qd/s.qOp;
+  list.forEach(c=>{
+   const r=c.ref;
+   c.removed=s.nm3*c.conc*1e-6/22.414*r.mw*(r.eff/100);
+   c.agentKg=c.removed/r.mw*r.ratio*r.agentMw;
+   c.saltKg=c.removed/r.mw*r.saltG;
+   c.blow=c.saltKg/(r.saltPct*10);
+   c.outlet=c.conc*(1-r.eff/100);
+  });
+  s.agentKg=list.reduce((t,c)=>t+c.agentKg,0)/(CHEM_PCT/100);
+  s.blow=list.reduce((t,c)=>t+c.blow,0);
+  s.water=s.evap+s.blow;
+  s.blowDay=s.blow*inp.hours; s.waterDay=s.water*inp.hours;
+  s.allBlowDay=s.blowDay*s.units; s.allWaterDay=s.waterDay*s.units; s.allAgent=s.agentKg*s.units;
+  return s;
+ });
+ return {errors,air:a,systems,comps};
+}
+
+/* ---------- 국가별 배출기준 ----------
+   v: 기준값, mg: true면 mg/Nm³(mw로 ppm 환산), eff: 이 제거효율(%) 이상이면 농도와 무관하게 충족.
+   2026-12-23에 확인. 적용 시설·설치 시기·산소 보정에 따라 달라지므로 원문 대조가 필요하다. */
+const F_ATOMS={'HF (불화수소)':1,'F2 (불소)':2,'SiF4 (사불화규소)':4};
+const N={hcl:'HCl (염화수소)',hno3:'HNO3 (질산)',h2so4:'H2SO4 (황산)',h3po4:'H3PO4 (인산)',hf:'HF (불화수소)',hbr:'HBr (브롬화수소)',cl2:'Cl2 (염소)',no2:'NO2 (이산화질소)',so2:'SO2 (이산화황)',nh3:'NH3 (암모니아)'};
+const twSet=(v,eff)=>Object.fromEntries([N.hcl,N.hno3,N.h2so4,N.h3po4,N.hf].map(n=>[n,{v,eff}]));
+const vnSet=i=>{
+ const pick=a=>({v:a[i],mg:true});
+ return {
+  [N.nh3]:{...pick([15,20,25]),mw:17.03},[N.hcl]:{...pick([6,8,10]),mw:36.46},
+  F:{...pick([3,3,4]),mw:19},[N.cl2]:{...pick([4,5,6]),mw:70.9},[N.h2so4]:{...pick([10,20,25]),mw:98.08},
+  [N.hbr]:{...pick([10,10,15]),mw:79.9},[N.so2]:{...pick([200,300,350]),mw:64.07},[N.no2]:{...pick([30,40,50]),mw:46.01}
+ };
+};
+const VN_SRC='https://moit.gov.vn/upload/2005517/20250105/QCVN_19_2024_Khi_thai_cong_nghiep_Signed_886ba.pdf';
+const VN_NOTE='QCVN 19:2024/BTNMT. HCl·불소·NOx는 반도체 항목, 나머지는 그 밖의 설비 항목입니다. 시행일과 기존 시설 유예는 확인하지 않았습니다.';
+const COUNTRIES={
+ kr:{label:'한국',source:'https://www.law.go.kr/LSW/flDownload.do?gubun=&flSeq=125201549&bylClsCd=110201',
+  note:'대기환경보전법 시행규칙 별표 8(2022.12.28 개정), 2020년 이후 일반 기준. HCl·불소는 반도체 시설(불소는 2015년 이후 설치), 나머지는 그 밖의 시설입니다. 특정대기유해물질을 연 10톤 이상 배출하는 사업장은 더 엄격합니다. 더 새로운 개정본이 있는지 확인하세요.',
+  items:{[N.nh3]:{v:30},[N.hcl]:{v:4},F:{v:2},[N.hbr]:{v:3},[N.so2]:{v:200},[N.no2]:{v:150}}},
+ cn:{label:'중국 (베이징 지방기준)',source:'https://sthjj.beijing.gov.cn/bjhrb/resource/cms/2019/06/2019062117154973029.pdf',
+  note:'DB11/1631-2019 전자공업. 베이징 기준이며 중국의 다른 지역에는 적용되지 않습니다. NOx는 질산 산세 공정 기준입니다.',
+  items:{[N.hcl]:{v:10,mg:true,mw:36.46},F:{v:3,mg:true,mw:19},[N.cl2]:{v:3,mg:true,mw:70.9},[N.h2so4]:{v:5,mg:true,mw:98.08},[N.nh3]:{v:10,mg:true,mw:17.03},[N.no2]:{v:50,mg:true,mw:46.01}}},
+ twNew:{label:'대만 (신설 공정)',source:'https://oaout.moenv.gov.tw/law/LawContent.aspx?id=FL015380',
+  note:'半導體製造業空氣污染管制及排放標準(2023.05.04 개정). 산 5종은 제거효율 96% 이상 또는 0.3 ppm 이하입니다.',items:twSet(0.3,96)},
+ twOld:{label:'대만 (기존 공정)',source:'https://oaout.moenv.gov.tw/law/LawContent.aspx?id=FL015380',
+  note:'半導體製造業空氣污染管制及排放標準(2023.05.04 개정). 산 5종은 제거효율 95% 이상 또는 0.5 ppm 이하입니다.',items:twSet(0.5,95)},
+ us:{label:'미국 (연방 NESHAP)',source:'https://www.ecfr.gov/current/title-40/chapter-I/subchapter-C/part-63/subpart-BBBBB',
+  note:'40 CFR 63 Subpart BBBBB. 유해대기오염물질(HAP) 주요 배출원의 무기 HAP: 제거효율 95% 이상 또는 0.42 ppmv 이하. 검색 결과로만 확인했고, 주(州) 기준은 포함하지 않았습니다.',
+  items:Object.fromEntries([N.hcl,N.hf,N.cl2].map(n=>[n,{v:0.42,eff:95}]))},
+ vnA:{label:'베트남 A (엄격 보호구역)',source:VN_SRC,note:VN_NOTE,items:vnSet(0)},
+ vnB:{label:'베트남 B (배출 제한구역)',source:VN_SRC,note:VN_NOTE,items:vnSet(1)},
+ vnC:{label:'베트남 C (그 밖의 지역)',source:VN_SRC,note:VN_NOTE,items:vnSet(2)},
+ custom:{label:'직접 입력 (기준표의 허용기준)',source:'',note:'기준표의 "직접입력 허용기준 ppm" 값으로 판정합니다.',items:null}
+};
+
+/* 판정 행: parts = [물질 순번, 계수] */
+function judge(inp,r){
+ const c=COUNTRIES[inp.country]||COUNTRIES.kr;
+ const rows=[],grouped=new Set();
+ if(c.items&&c.items.F){
+  const parts=[];
+  r.comps.forEach((x,i)=>{if(F_ATOMS[x.name]){parts.push([i,F_ATOMS[x.name]]);grouped.add(i);}});
+  if(parts.length) rows.push({label:'불소화합물 합계 (F로서)',parts,limit:c.items.F});
+ }
+ r.comps.forEach((x,i)=>{
+  if(grouped.has(i)) return;
+  const limit=c.items?c.items[x.name]:(isNum(x.ref.limit)?{v:+x.ref.limit}:undefined);
+  rows.push({label:x.name,parts:[[i,1]],limit});
+ });
+ rows.forEach(row=>{
+  row.outlet=row.parts.reduce((t,[i,k])=>t+r.comps[i].outlet*k,0);
+  row.eff=Math.min(...row.parts.map(([i])=>+r.comps[i].ref.eff));
+  const L=row.limit;
+  if(!L){row.verdict='기준 미확인';return;}
+  row.ppm=L.mg?L.v*22.414/L.mw:L.v;
+  row.verdict=row.outlet<=row.ppm*1.000000001?'적합':(L.eff&&row.eff>=L.eff?'적합(효율)':'초과');
+ });
+ return {country:c,rows};
+}
+
+function warningsFor(inp,r){
+ inp={...inp,...TRANSPORT};
+ const w=[];
+ r.comps.forEach(c=>{
+  if(c.unknown) w.push(`[가정] ${c.name} 농도를 몰라 대표값 ${c.conc} ppm을 적용했습니다.`);
+  if(c.ref.note) w.push(`${c.name}: ${c.ref.note}`);
+ });
+ const j=judge(inp,r);
+ j.rows.filter(x=>x.verdict==='초과').forEach(x=>w.push(`[초과] ${x.label}: 예상 출구 ${x.outlet.toFixed(2)} ppm > ${j.country.label} 기준 ${x.ppm.toFixed(2)} ppm`));
+ const none=j.rows.filter(x=>!x.limit).map(x=>x.label);
+ if(none.length) w.push(`[기준 미확인] ${j.country.label} 기준을 확인하지 못한 물질: ${none.join(', ')}. 적합으로 보지 마세요.`);
+ w.push(`${j.country.label}: ${j.country.note}`);
+ w.push('판정은 설계 가정 효율로 계산한 출구 농도 기준입니다. 산소 농도·건가스 보정은 하지 않았고, 인허가 조건이나 지방 조례가 더 엄격할 수 있습니다.');
+ const unchecked=r.comps.filter(c=>!c.ref.checked).map(c=>c.name);
+ if(unchecked.length) w.unshift(`[미확인] 기준값 미확인: ${unchecked.join(', ')}`);
+ r.systems.forEach(s=>{
+  const n=s.name+'계';
+  for(const [label,req,m] of [['배기팬',s.fanReq,s.fanMotor],['펌프',s.pumpReq,s.pumpMotor]]){
+   if(m===undefined) w.push(`${n} ${label} 소요동력 ${req.toFixed(1)} kW가 모터 목록을 넘습니다. 대수를 나누세요.`);
+   else if((m-req)/m<0.05) w.push(`${n} ${label} 모터 ${m} kW는 소요 ${req.toFixed(2)} kW 대비 여유가 5% 미만입니다.`);
+  }
+  if(s.over.length) w.push(`[운송 초과] ${n} 1기는 ${s.over.join('·')} 제한을 넘습니다 (외형 폭 ${s.OW.toFixed(1)} m, 운송 높이 ${s.tHeight.toFixed(1)} m, 길이 ${s.OL.toFixed(1)} m). 분해 없이 도로 운송할 수 없습니다. 분할 제작 후 현장 조립하거나 특수 운송 가능 여부를 확인하세요.`);
+  if(s.units>1) w.push(`${n}: 전체 ${s.total} m³/min을 ${s.cap} m³/min 설비 ${s.units}기로 처리합니다. 계산값은 1기 기준이며 예비기는 포함하지 않았습니다. 덕트 분배와 설치 공간을 확인하세요.`);
+  if(s.comps.length>1) w.push(`${n} 복합가스: 가장 낮은 유속, 가장 큰 액기비·충전층·양정을 적용하고 염은 합산했습니다. 물질 간 반응과 효율 간섭을 검토하세요.`);
+ });
+ w.push(`도로 운송 기준(분해 없이): 폭 ${TRANSPORT.tW} m, 지면부터 높이 ${TRANSPORT.tH} m (적재면 ${TRANSPORT.deck} m 포함), 적재 길이 ${TRANSPORT.tL} m, 보강재·플랜지 한쪽 ${TRANSPORT.allow} m, 순환수조 ${TRANSPORT.sump} m. 적재면·길이·보강재·수조는 가정값이며 법령 원문 확인이 필요합니다.`);
+ w.push('배기팬은 스크러버 1기당 1대이며 예비가 없습니다. 팬 본체의 운송 치수는 검토하지 않았습니다.');
+ w.push('운송 치수는 외형만 검토했습니다. 중량, 운송 경로의 통과 높이, 상부 덕트·노즐 돌출은 별도로 확인하세요.');
+ w.push('증발량은 단열포화 가정입니다. 반응열, 펌프 발열, 비산 손실은 반영하지 않았습니다.');
+ w.push('SiH4, PH3, AsH3, PFC 등 습식 약액 세정으로 처리하기 어려운 가스는 목록에서 뺐습니다. POU 등 별도 처리를 검토하세요.');
+ return w;
+}
+
+/* ---------- 엑셀 ---------- */
+const col=i=>String.fromCharCode(65+i);
+const fx=(f,v)=>({f,v:v===undefined?'초과':v,s:4});
+const H=v=>({v,s:2});
+
+function buildSheets(inp,r){
+ inp={...inp,...TRANSPORT};
+ const sheets=[];
+ const at={};
+ /* 입력 */
+ const inRows=[[H('항목'),H('값'),H('단위')]];
+ INPUTS.forEach(g=>{
+  inRows.push([{v:g[0],s:1}]);
+  g[1].forEach(([k,label,unit,type])=>{
+   if(((k==='qAcid'||k==='capAcid')&&!r.systems.some(x=>x.name==='산'))||((k==='qAlk'||k==='capAlk')&&!r.systems.some(x=>x.name==='알칼리'))) return;
+   at[k]=`'입력'!$B$${inRows.length+1}`;
+   const raw=inp[k];
+   inRows.push([label,{v:type==='country'?COUNTRIES[raw].label:type==='num'&&isNum(raw)?+raw:raw,s:3},type==='country'?'국가 변경은 화면에서 다시 받기':unit]);
+  });
+ });
+ Object.entries(TRANSPORT).forEach(([k,v])=>at[k]=String(v));
+ sheets.push(['입력',inRows,[34,24,10]]);
+
+ /* 기준값 : 선택 물질 1행씩 */
+ const fields=REF_FIELDS.filter(f=>f[0]!=='group');
+ const refRows=[[H('물질'),H('계열'),...fields.map(f=>H(f[1]))]];
+ const refAt=r.comps.map((c,i)=>{
+  const row=i+2,map={};
+  refRows.push([c.name,c.ref.group,...fields.map(([k,,type],j)=>{
+   map[k]=`'기준값'!$${col(j+2)}$${row}`;
+   let v=c.ref[k];
+   if(type==='check') v=v?'확인':'미확인'; else if(type==='num'&&isNum(v)) v=+v;
+   return {v,s:3};
+  })]);
+  return map;
+ });
+ sheets.push(['기준값',refRows,[24,8,...fields.map(f=>f[0]==='source'||f[0]==='material'?18:13)]]);
+
+ const motorRows=[[H('표준 모터 kW')],...MOTORS.map(m=>[m])];
+ const motors=`'모터'!$A$2:$A$${MOTORS.length+1}`;
+ const pick=x=>`IFERROR(SMALL(${motors},COUNTIF(${motors},"<"&(${x}-0.000000001))+1),"초과")`;
+
+ /* 습공기 : 이분법 40회 */
+ const a=r.air;
+ const airRows=[[H('항목'),H('값'),H('단위'),H('근거')]];
+ const T=at.temp,P=at.press,Tw=at.waterTemp;
+ const ps=t=>`0.61121*EXP((18.678-${t}/234.5)*(${t}/(257.14+${t})))`;
+ const addAir=(k,label,f,v,unit,basis)=>{at[k]=`'습공기'!$B$${airRows.length+1}`;airRows.push([label,fx(f,v),unit,basis]);};
+ addAir('pw','수증기 분압',`${at.rh}/100*${ps(T)}`,a.pw,'kPa','상대습도×포화수증기압 (Buck식)');
+ addAir('w1','입구 절대습도 (건공기당)',`0.621945*${at.pw}/(${P}-${at.pw})`,a.w1,'kg/kg','0.622·pw/(P−pw)');
+ addAir('ah','입구 절대습도 (체적당)',`${at.pw}*1000000/(461.5*(${T}+273.15))`,a.ah,'g/m³','이상기체식');
+ addAir('rho','건공기 밀도 (입구)',`(${P}-${at.pw})/(0.287055*(${T}+273.15))`,a.rho,'kg/m³','');
+ const first=16, last=first+39;
+ addAir('ts','단열포화 온도',`(A${last}+B${last})/2+0*E${last}`,undefined,'℃','아래 이분법 결과');
+ airRows[airRows.length-1][1].f=`IF(E${last}<0,(C${last}+B${last})/2,(A${last}+C${last})/2)`;
+ airRows[airRows.length-1][1].v=a.ts;
+ addAir('ws','포화 절대습도',`0.621945*${ps(at.ts)}/(${P}-${ps(at.ts)})`,a.ws,'kg/kg','');
+ addAir('wOut','출구 절대습도',`${at.w1}+${at.satEff}/100*(${at.ws}-${at.w1})`,a.wOut,'kg/kg','');
+ addAir('tOut','출구 가스 온도',`${T}-${at.satEff}/100*(${T}-${at.ts})`,a.tOut,'℃','');
+ while(airRows.length<first-2) airRows.push([]);
+ airRows.push([H('하한 ℃'),H('상한 ℃'),H('중간 ℃'),H('포화 절대습도'),H('엔탈피 수지 잔차')]);
+ let lo=-20,hi=90;
+ for(let n=first;n<=last;n++){
+  const m=(lo+hi)/2,ws=satW(m,+inp.press);
+  const res=enth(m,ws)-enth(+inp.temp,a.w1)-(ws-a.w1)*4.186*inp.waterTemp;
+  airRows.push([
+   n===first?-20:fx(`IF(E${n-1}<0,C${n-1},A${n-1})`,lo),
+   n===first?90:fx(`IF(E${n-1}<0,B${n-1},C${n-1})`,hi),
+   fx(`(A${n}+B${n})/2`,m),
+   fx(`0.621945*${ps('C'+n)}/(${P}-${ps('C'+n)})`,ws),
+   fx(`1.006*C${n}+D${n}*(2501+1.86*C${n})-(1.006*${T}+${at.w1}*(2501+1.86*${T}))-(D${n}-${at.w1})*4.186*${Tw}`,res)
+  ]);
+  if(res<0) lo=m; else hi=m;
+ }
+
+ /* 물질별 */
+ const compRows=[[H('물질'),H('계열'),H('입구 ppm'),H('가정'),H('제거량 kg/h'),H('약품 kg/h (100%)'),H('염 kg/h'),H('폐수 m³/h'),H('출구 ppm')]];
+ const compAt=[];
+ const sysCol={};
+ r.systems.forEach((s,i)=>sysCol[s.name]=col(i+1));
+
+ /* 계산 : 계통별 1열 */
+ const calc=[[H('항목'),...r.systems.map(s=>H(s.name+'계')),H('단위'),H('근거')]];
+ const rowOf={};
+ const ref=(k,s)=>`'계산'!$${sysCol[s.name]}$${rowOf[k]}`;
+ const add=(k,label,unit,basis,make)=>{
+  rowOf[k]=calc.length+1;
+  calc.push([label,...r.systems.map(s=>{const [f,v]=make(s,n=>ref(n,s),s.comps.map(c=>r.comps.indexOf(c)));return fx(f,v);}),unit,basis]);
+ };
+ const agg=(fn,key)=>(s,_,idx)=>[`${fn}(${idx.map(i=>refAt[i][key]).join(',')})`,s[key]];
+ add('total','전체 배기 풍량','m³/min','계통 전체',s=>[at[s.name==='산'?'qAcid':'qAlk'],s.total]);
+ add('cap','설비 1대 용량','m³/min','입력값',s=>[at[s.name==='산'?'capAcid':'capAlk'],s.cap]);
+ add('units','필요 설비 대수','기','전체 풍량÷1대 용량, 올림',(s,c)=>[`MAX(1,ROUNDUP(ROUND(${c('total')}/${c('cap')},6),0))`,s.units]);
+ add('q','1기 배기량','m³/min','전체 풍량÷대수',(s,c)=>[`${c('total')}/${c('units')}`,s.q]);
+ add('qOp','1기 운전 풍량','m³/min','1기 배기량×부하율',(s,c)=>[`${c('q')}*${at.load}/100`,s.qOp]);
+ add('spare','확장 대응 풍량 (1기)','m³/min','설비 1대 용량−1기 운전 풍량',(s,c)=>[`${c('cap')}-${c('qOp')}`,s.spare]);
+ add('sparePct','확장 대응 비율','%','확장 대응 풍량÷1기 운전 풍량',(s,c)=>[`${c('spare')}/${c('qOp')}*100`,s.sparePct]);
+ add('qd','1기 설계 풍량','m³/min','설비 1대 용량',(s,c)=>[c('cap'),s.qd]);
+ add('v','설계 가스 유속','m/s','물질 중 최소',agg('MIN','v'));
+ add('lg','액기비','L/m³','물질 중 최대',agg('MAX','lg'));
+ add('bed','충전층 길이','m','물질 중 최대',agg('MAX','bed'));
+ add('head','펌프 양정','m','물질 중 최대',agg('MAX','head'));
+ add('area','필요 통과 단면적','m²','풍량÷유속',(s,c)=>[`${c('qd')}/60/${c('v')}`,s.area]);
+ const wmF=`(ROUNDDOWN(ROUND((${at.tW}-2*${at.allow})*10,6),0)/10)`;
+ const hmF=`(ROUNDDOWN(ROUND((${at.tH}-${at.deck}-${at.sump}-2*${at.allow})*10,6),0)/10)`;
+ const up=x=>`ROUNDUP(ROUND((${x})*10,6),0)/10`;
+ add('h0','통로 높이 (1차)','m','정사각형에 가깝게',(s,c)=>{const h=Math.min(floor1(inp.tH-inp.deck-inp.sump-2*inp.allow),ceil1(Math.sqrt(s.area)));return [`MIN(${hmF},${up(`SQRT(${c('area')})`)})`,h];});
+ add('W','통로 폭 (내부)','m','운송 제한을 넘으면 폭을 늘림',(s,c)=>{const w=up(`${c('area')}/${c('h0')}`);return [`IF(${c('area')}<=${wmF}*${hmF}+0.000001,MIN(${wmF},${w}),${w})`,s.W];});
+ add('H','통로 높이 (내부)','m','',(s,c)=>[`MAX(${c('h0')},${up(`${c('area')}/${c('W')}`)})`,s.H]);
+ add('L','내부 길이','m','입구+충전+분무+데미스터+출구',(s,c)=>[`${at.lenIn}+${c('bed')}+${at.lenSpray}+${at.lenDemi}+${at.lenOut}`,s.L]);
+ add('OW','외형 폭','m','',(s,c)=>[`${c('W')}+2*${at.allow}`,s.OW]);
+ add('OH','외형 높이 (수조 포함)','m','',(s,c)=>[`${c('H')}+${at.sump}+2*${at.allow}`,s.OH]);
+ add('OL','외형 길이','m','',(s,c)=>[`${c('L')}+2*${at.allow}`,s.OL]);
+ add('tHeight','운송 시 높이','m','외형+적재면',(s,c)=>[`${c('OH')}+${at.deck}`,s.tHeight]);
+ add('trans','운송 치수 판정','','폭·높이·길이',(s,c)=>[`IF(AND(${c('OW')}<=${at.tW}+0.000001,${c('tHeight')}<=${at.tH}+0.000001,${c('OL')}<=${at.tL}+0.000001),"적합","초과")`,s.trans]);
+ add('vReal','실제 통과 유속','m/s','',(s,c)=>[`${c('qd')}/60/(${c('W')}*${c('H')})`,s.vReal]);
+ add('qEach','스크러버 풍량 (1기)','m³/min','',(s,c)=>[c('qd'),s.qEach]);
+ add('pumpLpm','펌프 유량 (1대)','L/min','풍량×액기비',(s,c)=>[`${c('qEach')}*${c('lg')}`,s.pumpLpm]);
+ add('wet','액 분사 밀도','m³/m²·h','유량÷(폭×충전층 길이)',(s,c)=>[`${c('pumpLpm')}*60/1000/(${c('W')}*${c('bed')})`,s.wet]);
+ add('pumpReq','펌프 소요동력','kW','ρgQH/η × 여유계수',(s,c)=>[`1000*9.81*(${c('pumpLpm')}/1000/60)*${c('head')}/(${at.pumpEff}/100)/1000*${at.pumpMF}`,s.pumpReq]);
+ add('pumpMotor','펌프 모터','kW','표준 용량',(s,c)=>[pick(c('pumpReq')),s.pumpMotor]);
+ add('dp','압력손실 합계','mmAq','',s=>[`${at.dpDuct}+${at.dpBed}+${at.dpDemi}+${at.dpEtc}`,s.dp]);
+ add('fanReq','팬 소요동력 (1대)','kW','계통당 1대, 설계 풍량 전체. Q·P/(6120η) × 여유계수',(s,c)=>[`${c('qd')}*${c('dp')}/(6120*(${at.fanEff}/100))*${at.fanMF}`,s.fanReq]);
+ add('fanMotor','팬 모터','kW','표준 용량',(s,c)=>[pick(c('fanReq')),s.fanMotor]);
+ add('nm3','표준상태 가스량','Nm³/h','0℃, 101.325 kPa',(s,c)=>[`${c('qOp')}*60*273.15/(273.15+${at.temp})*${at.press}/101.325`,s.nm3]);
+ add('dry','건공기 질량 유량','kg/h','운전 풍량',(s,c)=>[`${c('qOp')}*60*${at.rho}`,s.dry]);
+ add('evap','증발량','m³/h','건공기×(출구−입구 절대습도)',(s,c)=>[`${c('dry')}*(${at.wOut}-${at.w1})/1000`,s.evap]);
+ add('evapMax','증발량 (설계 풍량 시)','m³/h','보급수 배관 검토용',(s,c)=>[`${c('evap')}*${c('qd')}/${c('qOp')}`,s.evapMax]);
+
+ r.comps.forEach((c,i)=>{
+  const s=r.systems.find(x=>x.name===c.ref.group),row=i+2,m=refAt[i];
+  compAt[i]=row;
+  compRows.push([c.name,s.name,{v:c.conc,s:3},c.unknown?'대표값':'',
+   fx(`${ref('nm3',s)}*C${row}*0.000001/22.414*${m.mw}*(${m.eff}/100)`,c.removed),
+   fx(`E${row}/${m.mw}*${m.ratio}*${m.agentMw}`,c.agentKg),
+   fx(`E${row}/${m.mw}*${m.saltG}`,c.saltKg),
+   fx(`G${row}/(${m.saltPct}*10)`,c.blow),
+   fx(`C${row}*(1-${m.eff}/100)`,c.outlet)]);
+ });
+ const sum=letter=>(s,_,idx)=>[`SUM(${idx.map(i=>`'물질별'!${letter}${compAt[i]}`).join(',')})`,s.blow];
+ add('agentKg',`약품 소요량 (${CHEM_PCT}% 용액)`,'kg/h','산계 NaOH / 알칼리계 H2SO4, 100% 소요량÷농도',(s,_,idx)=>[`SUM(${idx.map(i=>`'물질별'!F${compAt[i]}`).join(',')})/(${CHEM_PCT}/100)`,s.agentKg]);
+ add('blow','폐수 발생량','m³/h','염 생성량÷허용 염농도',sum('H'));
+ add('water','용수 사용량','m³/h','증발+폐수',(s,c)=>[`${c('evap')}+${c('blow')}`,s.water]);
+ add('blowDay','폐수 발생량 (일)','m³/일','',(s,c)=>[`${c('blow')}*${at.hours}`,s.blowDay]);
+ add('waterDay','용수 사용량 (일)','m³/일','',(s,c)=>[`${c('water')}*${at.hours}`,s.waterDay]);
+ add('allAgent',`전체 약품 소요량 (${CHEM_PCT}% 용액)`,'kg/h','1기×대수',(s,c)=>[`${c('agentKg')}*${c('units')}`,s.allAgent]);
+ add('allBlowDay','전체 폐수 발생량','m³/일','1기×대수',(s,c)=>[`${c('blowDay')}*${c('units')}`,s.allBlowDay]);
+ add('allWaterDay','전체 용수 사용량','m³/일','1기×대수',(s,c)=>[`${c('waterDay')}*${c('units')}`,s.allWaterDay]);
+ sheets.push(['계산',calc,[26,...r.systems.map(()=>16),10,34]]);
+ sheets.push(['물질별',compRows,[24,8,11,9,13,12,11,12,11]]);
+ sheets.push(['습공기',airRows,[26,16,14,28,18]]);
+
+ /* 배출기준 판정 */
+ const j=judge(inp,r);
+ const judgeRows=[[H('항목'),H('예상 출구 ppm'),H('기준값'),H('단위'),H('환산 분자량'),H('기준 ppm'),H('대체 효율 %'),H('설계 효율 %'),H('판정')]];
+ j.rows.forEach(x=>{
+  const n=judgeRows.length+1,L=x.limit;
+  const out=fx(x.parts.map(([i,k])=>`'물질별'!I${compAt[i]}*${k}`).join('+'),x.outlet);
+  const eff=fx(`MIN(${x.parts.map(([i])=>refAt[i].eff).join(',')})`,x.eff);
+  if(!L){judgeRows.push([x.label,out,'','','','','',eff,'기준 미확인']);return;}
+  judgeRows.push([x.label,out,{v:L.v,s:3},L.mg?'mg/Nm³':'ppm',L.mg?L.mw:'',
+   fx(L.mg?`C${n}*22.414/E${n}`:`C${n}`,x.ppm),L.eff?{v:L.eff,s:3}:'',eff,
+   fx(`IF(B${n}<=F${n}*1.000000001,"적합",IF(AND(ISNUMBER(G${n}),H${n}>=G${n}),"적합(효율)","초과"))`,x.verdict)]);
+ });
+ judgeRows.push([],['국가',j.country.label],['근거',j.country.note],['원문',j.country.source]);
+ sheets.push(['배출기준',judgeRows,[30,16,12,10,12,12,12,12,14]]);
+
+ /* 업체사양 */
+ const spec=[[H('업체 전달 사양'),...r.systems.map(s=>H(s.name+'계')),H('단위')]];
+ const link=(label,k,unit)=>spec.push([label,...r.systems.map(s=>fx(ref(k,s),s[k])),unit]);
+ const text=(label,fn,unit)=>spec.push([label,...r.systems.map(fn),unit||'']);
+ text('형식',()=>'수평형 충전식');
+ text('처리 물질',s=>s.comps.map(c=>`${c.name} ${c.conc}ppm`).join(', '));
+ link('전체 배기 풍량','total','m³/min');link('필요 설비 대수','units','기');text('분해 없는 도로 운송',s=>s.over.length?`불가 (${s.over.join('·')} 초과)`:'가능');link('설비 용량 (1기)','qd','m³/min');link('확장 대응 풍량 (1기)','spare','m³/min');link('확장 대응 비율','sparePct','%');
+ link('외형 폭','OW','m');link('외형 높이','OH','m');link('외형 길이','OL','m');
+ link('충전층 길이','bed','m');
+ text('재질',s=>[...new Set(s.comps.map(c=>c.ref.material))].join(', '));
+ text('약품',s=>`${s.agent} ${CHEM_PCT}%`);
+ link(`약품 소요량 (${CHEM_PCT}% 용액)`,'agentKg','kg/h');
+ text('펌프 구성 (1기당)',()=>'1+1 (가동 1, 예비 1)');
+ link('펌프 유량 (1대)','pumpLpm','L/min');link('펌프 양정','head','m');link('펌프 모터','pumpMotor','kW');
+ link('팬 대수','units','대 (1기당 1대, 예비 없음)');link('팬 풍량','qd','m³/min');link('팬 정압','dp','mmAq');link('팬 모터','fanMotor','kW');
+ sheets.push(['업체사양',spec,[24,...r.systems.map(()=>44),18]]);
+
+ sheets.push(['확인필요',[[H('확인 필요 (파일 생성 시점 기준, 값을 바꿔도 갱신되지 않음)')],...warningsFor(inp,r).map(t=>[t])],[120]]);
+ sheets.push(['모터',motorRows,[16]]);
+ return sheets;
+}
+
+const esc=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function sheetXml(rows,widths,header,drawing){
+ const body=rows.map((row,i)=>`<row r="${i+1}">`+row.map((c,j)=>{
+  const ref=col(j)+(i+1);
+  const o=c!==null&&typeof c==='object'?c:{v:c};
+  const s=o.s?` s="${o.s}"`:'';
+  if(o.f!==undefined){
+   const str=typeof o.v==='string';
+   return `<c r="${ref}"${s}${str?' t="str"':''}><f>${esc(o.f)}</f><v>${esc(o.v)}</v></c>`;
+  }
+  if(typeof o.v==='number') return `<c r="${ref}"${s}><v>${o.v}</v></c>`;
+  if(o.v===''||o.v===undefined||o.v===null) return `<c r="${ref}"${s}/>`;
+  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(o.v)}</t></is></c>`;
+ }).join('')+'</row>').join('');
+ const cols=widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('');
+ return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${cols}</cols><sheetData>${body}</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/><headerFooter><oddHeader>${esc('&R'+header)}</oddHeader></headerFooter>${drawing?'<drawing r:id="rId1"/>':''}</worksheet>`;
+}
+
+function zip(files){
+ const enc=new TextEncoder();
+ const table=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
+ const crc=b=>{let c=0xffffffff;for(const x of b)c=table[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0;};
+ const le=(...pairs)=>{const out=[];for(const [v,n] of pairs)for(let i=0;i<n;i++)out.push((v>>>(8*i))&255);return Uint8Array.from(out);};
+ const parts=[],central=[];let offset=0;
+ for(const [name,text] of files){
+  const n=enc.encode(name),d=typeof text==='string'?enc.encode(text):text,c=crc(d);
+  const local=le([0x04034b50,4],[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[c,4],[d.length,4],[d.length,4],[n.length,2],[0,2]);
+  parts.push(local,n,d);
+  central.push(le([0x02014b50,4],[20,2],[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[c,4],[d.length,4],[d.length,4],[n.length,2],[0,2],[0,2],[0,2],[0,2],[0,4],[offset,4]),n);
+  offset+=local.length+n.length+d.length;
+ }
+ const size=central.reduce((a,b)=>a+b.length,0);
+ const all=[...parts,...central,le([0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[size,4],[offset,4],[0,2])];
+ const out=new Uint8Array(all.reduce((a,b)=>a+b.length,0));
+ let p=0;for(const a of all){out.set(a,p);p+=a.length;}
+ return out;
+}
+
+function buildXlsx(inp,r){
+ const sheets=buildSheets(inp,r);
+ const logo=inp.logo;
+ const header=`${COMPANY}  |  작성일 ${inp.date}`;
+ const logoSheets=logo?sheets.map((x,i)=>['입력','업체사양'].includes(x[0])?i:-1).filter(i=>i>=0):[];
+ const drawingParts=logoSheets.flatMap((i,k)=>{
+  const size=logoSize(logo,0.5,1.8),widths=sheets[i][2];
+  return [
+   [`xl/worksheets/_rels/sheet${i+1}.xml.rels`,rels([['drawing',`../drawings/drawing${k+1}.xml`]])],
+   [`xl/drawings/drawing${k+1}.xml`,`${XMLH}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${RELNS}"><xdr:oneCellAnchor><xdr:from><xdr:col>${widths.length}</xdr:col><xdr:colOff>91440</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${Math.round(size.w*914400)}" cy="${Math.round(size.h*914400)}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`],
+   [`xl/drawings/_rels/drawing${k+1}.xml.rels`,rels([['image',`../media/logo.${logo.ext}`]])]
+  ];
+ });
+ if(logoSheets.length) drawingParts.push([`xl/media/logo.${logo.ext}`,logo.bytes]);
+ const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const M='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const CT='application/vnd.openxmlformats-officedocument.spreadsheetml';
+ const fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="${c}"/></patternFill></fill>`;
+ const xf=(font,fillId,num)=>`<xf numFmtId="${num}" fontId="${font}" fillId="${fillId}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/>`;
+ const styles=`${X}<styleSheet xmlns="${M}"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.####"/></numFmts><fonts count="3"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('FF17415F')}${fill('FFFFF6CC')}</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="5">${xf(0,0,0)}${xf(1,0,0)}${xf(2,2,0)}${xf(0,3,0)}${xf(1,0,164)}</cellXfs></styleSheet>`;
+ const files=[
+  ['[Content_Types].xml',`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>${logoSheets.map((_,k)=>`<Override PartName="/xl/drawings/drawing${k+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}<Override PartName="/xl/workbook.xml" ContentType="${CT}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${CT}.worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels',`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${s[0]}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',styles],
+  ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s[1],s[2],header,logoSheets.includes(i))]),
+  ...drawingParts
+ ];
+ return zip(files);
+}
+
+/* ---------- 보고서 (PPT·워드) 공통 내용 ---------- */
+function reportModel(inp,r){
+ const j=judge(inp,r), S=r.systems;
+ const n=(x,d=2)=>(Math.abs(x)<1e-6?0:+x).toLocaleString('ko-KR',{maximumFractionDigits:d});
+ const kw=m=>m===undefined?'목록 초과':m+' kW';
+ const unchecked=r.comps.filter(c=>!c.ref.checked), assumed=r.comps.filter(c=>c.unknown);
+ const row=(label,fn)=>[label,...S.map(fn)];
+ const sysHead=['항목',...S.map(s=>s.name+'계')];
+ const cond=[['구분','조건'],
+  ...S.map(s=>[`${s.name}계 전체 풍량 / 1대 용량`,`${n(s.total)} / ${n(s.cap)} m³/min`]),
+  ['부하율',`${inp.load}%`],
+  ['가스 온도 / 상대습도',`${inp.temp} ℃ / ${inp.rh}%`],
+  ['대기압 / 보급수 온도',`${inp.press} kPa / ${inp.waterTemp} ℃`],
+  ['압력손실 합계',`${n(S[0].dp,0)} mmAq`],
+  ['팬 / 펌프 효율',`${inp.fanEff}% / ${inp.pumpEff}%`],
+  ['운전시간',`${inp.hours} h/일`],
+  ['배출기준',j.country.label]];
+ const comps=[['처리 물질','계열','입구 ppm','제거효율'],
+  ...r.comps.map(c=>[c.name,c.ref.group,n(c.conc)+(c.unknown?' (가정)':''),c.ref.eff+'%'])];
+ const equip=[sysHead,
+  row('필요 설비 대수',s=>`${s.units}기`),
+  row('1기 운전 / 설계 풍량 (m³/min)',s=>`${n(s.qOp)} / ${n(s.qd)}`),
+  row('확장 대응 풍량 (1기)',s=>`${n(s.spare)} m³/min (${n(s.sparePct,1)}%)`),
+  row('외형 폭×높이×길이 (m)',s=>`${n(s.OW,1)} × ${n(s.OH,1)} × ${n(s.OL,1)}`),
+  row('충전층 길이 / 통과 유속',s=>`${n(s.bed)} m / ${n(s.vReal)} m/s`),
+  row('분해 없는 도로 운송',s=>s.over.length?`불가 (${s.over.join('·')} 초과)`:'가능'),
+  row('스프레이 펌프',s=>`${n(s.pumpLpm,0)} L/min, ${kw(s.pumpMotor)}`),
+  row('펌프 구성',()=>'1+1 (가동 1, 예비 1)'),
+  row('배기팬',s=>`${n(s.qd,0)} m³/min, ${kw(s.fanMotor)}, 1대`),
+  row('팬 정압',s=>`${n(s.dp,0)} mmAq`)];
+ const util=[sysHead,
+  row('증발량, 1기 (m³/h)',s=>n(s.evap,3)),
+  row('폐수, 1기 (m³/일)',s=>n(s.blowDay)),
+  row('용수, 1기 (m³/일)',s=>n(s.waterDay)),
+  row(`약품 ${CHEM_PCT}%, 1기 (kg/h)`,s=>`${s.agent} ${n(s.agentKg)}`),
+  row('전체 폐수 (m³/일)',s=>n(s.allBlowDay)),
+  row('전체 용수 (m³/일)',s=>n(s.allWaterDay)),
+  row('전체 약품 (kg/h)',s=>n(s.allAgent))];
+ const order={'초과':0,'기준 미확인':1,'적합(효율)':2,'적합':3};
+ const verdict=[['배출기준 항목','예상 출구 ppm','기준 ppm','판정'],
+  ...[...j.rows].sort((a,b)=>order[a.verdict]-order[b.verdict]).map(x=>[x.label,n(x.outlet),x.limit?n(x.ppm)+(x.limit.eff?` 또는 효율 ${x.limit.eff}%`:''):'-',x.verdict])];
+ const names=v=>j.rows.filter(x=>x.verdict===v).map(x=>x.label.split(' (')[0]);
+ const over=names('초과'), none=names('기준 미확인');
+ const opinions=[];
+ opinions.push(over.length?`${j.country.label} 기준 초과 예상: ${over.join(', ')}. 처리 방식과 제거효율 재검토가 필요합니다.`
+  :`${j.country.label} 기준을 확인한 항목에서 초과 예상은 없습니다.`);
+ if(none.length) opinions.push(`기준 미확인 ${none.length}건(${none.join(', ')}): 적합 여부를 판단하지 않았습니다.`);
+ const far=S.filter(s=>s.over.length);
+ if(far.length) opinions.push(`${far.map(s=>s.name+'계').join(', ')} 스크러버는 분해 없는 운송이 불가합니다. 분할 제작·현장 조립 검토가 필요합니다.`);
+ if(unchecked.length) opinions.push(`기준값(효율·유속·액기비 등) ${unchecked.length}종이 미확인 상태입니다. 확정 전 원문·실적 대조가 필요합니다.`);
+ if(assumed.length) opinions.push(`농도 가정 적용: ${assumed.map(c=>c.name.split(' (')[0]).join(', ')}. 발주처 확인이 필요합니다.`);
+ opinions.push('배기팬은 스크러버 1기당 1대이며 예비기는 없습니다. 판정은 가정 효율 기준이며 산소 보정은 하지 않았습니다.');
+ const noted=r.comps.filter(c=>c.ref.note).map(c=>c.name.split(' (')[0]);
+ if(noted.length) opinions.push(`처리 시 주의 물질: ${noted.join(', ')} (상세는 계산서 "확인필요" 시트).`);
+ return {title:`${inp.project||'무제'} 스크러버 기본 설계`,draft:unchecked.length||assumed.length?'검토용 초안 (미확인 값 포함)':'',
+  country:j.country,cond,comps,equip,util,verdict,opinions};
+}
+
+const XMLH='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const RELNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const rels=(list,named=[])=>`${XMLH}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map(([type,target],i)=>`<Relationship Id="rId${i+1}" Type="${RELNS}/${type}" Target="${target}"/>`).join('')}${named.map(([id,type,target])=>`<Relationship Id="${id}" Type="${RELNS}/${type}" Target="${target}"/>`).join('')}</Relationships>`;
+const types=overrides=>`${XMLH}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>${overrides.map(([p,t])=>`<Override PartName="${p}" ContentType="application/vnd.openxmlformats-officedocument.${t}+xml"/>`).join('')}</Types>`;
+const cellColor=t=>t==='초과'||String(t).startsWith('불가')?'A3201B':t==='기준 미확인'?'8A5A00':'1C2630';
+
+/* ---------- PPT ---------- */
+function buildPptx(inp,r){
+ const m=reportModel(inp,r), E=914400, logo=inp.logo;
+ const NS=`xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${RELNS}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"`;
+ const emu=x=>Math.round(x*E);
+ const run=(t,size,color,bold)=>`<a:r><a:rPr lang="ko-KR" sz="${size*100}"${bold?' b="1"':''}><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></a:rPr><a:t>${esc(t)}</a:t></a:r>`;
+ let id=1;
+ const box=(x,y,w,h,paras,fill)=>`<p:sp><p:nvSpPr><p:cNvPr id="${++id}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill?`<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill>`:'<a:noFill/>'}</p:spPr><p:txBody><a:bodyPr wrap="square" anchor="ctr"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp>`;
+ const para=(t,size,color,bold)=>`<a:p>${run(t,size,color||'1C2630',bold)}</a:p>`;
+ const table=(x,y,widths,rows,size,rowH)=>{
+  const border=tag=>`<a:${tag} w="6350"><a:solidFill><a:srgbClr val="C5D0D8"/></a:solidFill></a:${tag}>`;
+  const cell=(t,i)=>`<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${para(t,size,i===0?'FFFFFF':cellColor(t),i===0)}</a:txBody><a:tcPr marL="54864" marR="54864" marT="18288" marB="18288" anchor="ctr">${['lnL','lnR','lnT','lnB'].map(border).join('')}<a:solidFill><a:srgbClr val="${i===0?'17415F':i%2?'FFFFFF':'F3F5F7'}"/></a:solidFill></a:tcPr></a:tc>`;
+  return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${++id}" name="Table ${id}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(widths.reduce((a,b)=>a+b,0))}" cy="${emu(rowH*rows.length)}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${widths.map(w=>`<a:gridCol w="${emu(w)}"/>`).join('')}</a:tblGrid>${rows.map((row,i)=>`<a:tr h="${emu(rowH)}">${row.map(t=>cell(t,i)).join('')}</a:tr>`).join('')}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+ };
+ const tree=body=>`<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${body}</p:spTree></p:cSld>`;
+ const drawings=inp.drawings||[], images=[];
+ const slideUses=[];
+ const slide=(heading,body,page)=>{
+  id=1;
+  const head=box(0,0,13.333,0.8,para(`${page}. ${heading}`,22,'FFFFFF',true),'17415F');
+  const foot=box(0.4,7.02,7.0,0.38,para(`${m.title}${m.draft?' · '+m.draft:''}`,9,'60707D'));
+  const before=images.length;
+  const content=body();
+  slideUses.push(images.map((_,i)=>i).slice(before));
+  const right=(t)=>box(8.0,7.02,logo?3.3:5.0,0.38,`<a:p><a:pPr algn="r"/>${run(t,9,'60707D')}</a:p>`);
+  let brand;
+  if(logo){
+   const size=logoSize(logo,0.42,1.6);
+   brand=box(13.05-size.w-3.45,7.02,3.3,0.38,`<a:p><a:pPr algn="r"/>${run('작성일 '+inp.date,9,'60707D')}</a:p>`)
+    +`<p:pic><p:nvPicPr><p:cNvPr id="${++id}" name="Logo"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${emu(13.05-size.w)}" y="${emu(7.03)}"/><a:ext cx="${emu(size.w)}" cy="${emu(size.h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+  }else brand=right(`작성일 ${inp.date}  |  ${COMPANY}`);
+  return `${XMLH}<p:sld ${NS}>${tree(head+content+foot+brand)}</p:sld>`;
+ };
+ const sysW=m.equip[0].length-1;
+ const picture=(img,x,y,w,h)=>{
+  images.push(img);
+  const scale=Math.min(w/img.w,h/img.h),cw=img.w*scale,ch=img.h*scale;
+  return `<p:pic><p:nvPicPr><p:cNvPr id="${++id}" name="Drawing ${id}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="img${images.length}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="${emu(x+(w-cw)/2)}" y="${emu(y+(h-ch)/2)}"/><a:ext cx="${emu(cw)}" cy="${emu(ch)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+ };
+ const shapes=()=>{
+  if(!drawings.length) return box(0.6,3,12,1,para('도면은 계산기 화면의 버튼으로 받을 때 들어갑니다.',14,'60707D'));
+  const rowH=5.95/drawings.length;
+  return drawings.map((d,i)=>{
+   const y=0.92+i*rowH;
+   return box(0.3,y,6,0.3,para(`${d.sys}계 (${d.units}기 중 1기): 3D / 입면도 / 평면도`,12,'17415F',true))
+    +picture(d.iso,0.3,y+0.3,4.0,rowH-0.35)+picture(d.side,4.4,y+0.3,4.9,rowH-0.35)+picture(d.top,9.35,y+0.3,3.7,rowH-0.35);
+  }).join('');
+ };
+ const slides=[
+  slide('설계 조건 및 설비 용량·수량',()=>table(0.35,0.95,[2.7,...Array(sysW).fill(sysW===2?1.95:3.9)],m.equip,10,0.27)
+    +table(0.35,4.1,[2.7,3.9],m.cond,10,0.25)+table(7.2,0.95,[3.1,0.8,1.1,0.8],m.comps,10,0.27),1),
+  slide('스크러버 형상',shapes,2),
+  slide('폐수·용수·약품 및 검토 의견',()=>table(0.4,1.05,[2.2,...Array(sysW).fill(sysW===2?1.7:3.4)],m.util,11,0.34)
+    +table(6.3,1.05,[3.0,1.2,1.7,0.9],m.verdict,9,0.24)
+    +box(0.4,5.05,12.5,1.9,m.opinions.map(t=>para('• '+t,11)).join(''),'FFF4D6'),3)
+ ];
+ const fillSolid='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+ const colors={dk1:'000000',lt1:'FFFFFF',dk2:'17415F',lt2:'F3F5F7',accent1:'17415F',accent2:'2E7DA6',accent3:'1A6B35',accent4:'8A5A00',accent5:'A3201B',accent6:'60707D',hlink:'0563C1',folHlink:'954F72'};
+ const font='<a:latin typeface="맑은 고딕"/><a:ea typeface="맑은 고딕"/><a:cs typeface=""/>';
+ const theme=`${XMLH}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Report"><a:themeElements><a:clrScheme name="Report">${Object.entries(colors).map(([k,v])=>`<a:${k}><a:srgbClr val="${v}"/></a:${k}>`).join('')}</a:clrScheme><a:fontScheme name="Report"><a:majorFont>${font}</a:majorFont><a:minorFont>${font}</a:minorFont></a:fontScheme><a:fmtScheme name="Report"><a:fillStyleLst>${fillSolid.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${`<a:ln w="9525">${fillSolid}</a:ln>`.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fillSolid.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
+ const master=`${XMLH}<p:sldMaster ${NS}>${tree('')}<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`;
+ const layout=`${XMLH}<p:sldLayout ${NS} type="blank">${tree('')}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
+ const pres=`${XMLH}<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((_,i)=>`<p:sldId id="${256+i}" r:id="rId${i+2}"/>`).join('')}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`;
+ const P='presentationml';
+ return zip([
+  ['[Content_Types].xml',types([['/ppt/presentation.xml',P+'.presentation.main'],['/ppt/slideMasters/slideMaster1.xml',P+'.slideMaster'],['/ppt/slideLayouts/slideLayout1.xml',P+'.slideLayout'],['/ppt/theme/theme1.xml','theme'],...slides.map((_,i)=>[`/ppt/slides/slide${i+1}.xml`,P+'.slide'])])],
+  ['_rels/.rels',rels([['officeDocument','ppt/presentation.xml']])],
+  ['ppt/presentation.xml',pres],
+  ['ppt/_rels/presentation.xml.rels',rels([['slideMaster','slideMasters/slideMaster1.xml'],...slides.map((_,i)=>['slide',`slides/slide${i+1}.xml`]),['theme','theme/theme1.xml']])],
+  ['ppt/slideMasters/slideMaster1.xml',master],
+  ['ppt/slideMasters/_rels/slideMaster1.xml.rels',rels([['slideLayout','../slideLayouts/slideLayout1.xml'],['theme','../theme/theme1.xml']])],
+  ['ppt/slideLayouts/slideLayout1.xml',layout],
+  ['ppt/slideLayouts/_rels/slideLayout1.xml.rels',rels([['slideMaster','../slideMasters/slideMaster1.xml']])],
+  ['ppt/theme/theme1.xml',theme],
+  ...slides.flatMap((x,i)=>[[`ppt/slides/slide${i+1}.xml`,x],[`ppt/slides/_rels/slide${i+1}.xml.rels`,rels([['slideLayout','../slideLayouts/slideLayout1.xml'],...(logo?[['image',`../media/logo.${logo.ext}`]]:[])],slideUses[i].map(k=>[`img${k+1}`,'image',`../media/drawing${k+1}.png`]))]]),
+  ...images.map((img,k)=>[`ppt/media/drawing${k+1}.png`,img.bytes]),
+  ...(logo?[[`ppt/media/logo.${logo.ext}`,logo.bytes]]:[])
+ ]);
+}
+
+/* ---------- 워드 ---------- */
+function buildDocx(inp,r){
+ const m=reportModel(inp,r);
+ const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const run=(t,size,color,bold)=>`<w:r><w:rPr>${bold?'<w:b/>':''}<w:color w:val="${color||'1C2630'}"/><w:sz w:val="${size*2}"/></w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+ const p=(t,size=9,o={})=>`<w:p><w:pPr><w:spacing w:before="${o.before||0}" w:after="${o.after===undefined?40:o.after}"/>${o.keep?'<w:keepNext/>':''}</w:pPr>${run(t,size,o.color,o.bold)}</w:p>`;
+ const h=t=>p(t,11,{bold:true,color:'17415F',before:100,keep:true});
+ const table=(rows,widths)=>{
+  const border=['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:color="B9C5CF"/>`).join('');
+  return `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a,b)=>a+b,0)}" w:type="dxa"/><w:tblBorders>${border}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((row,i)=>`<w:tr><w:trPr><w:cantSplit/>${i?'':'<w:tblHeader/>'}</w:trPr>${row.map((t,k)=>`<w:tc><w:tcPr><w:tcW w:w="${widths[k]}" w:type="dxa"/>${i?'':'<w:shd w:val="clear" w:fill="DCE6ED"/>'}</w:tcPr>${p(t,8.5,{after:0,bold:!i,color:cellColor(t)})}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;
+ };
+ const sys=m.equip[0].length-1, total=10200;
+ const sysWidths=[3000,...Array(sys).fill((total-3000)/sys)];
+ const gas=m.comps.slice(1).map(c=>`${c[0]} ${c[2]} ppm (${c[1]}계, 효율 ${c[3]})`).join(' / ');
+ const logo=inp.logo;
+ let brand=run(COMPANY,9,'60707D');
+ if(logo){
+  const size=logoSize(logo,0.42,1.5),cx=Math.round(size.w*914400),cy=Math.round(size.h*914400);
+  brand=`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="1" name="Logo"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+ }
+ const headerXml=`${XMLH}<w:hdr xmlns:w="${W}" xmlns:r="${RELNS}"><w:p><w:pPr><w:jc w:val="right"/><w:spacing w:after="0"/></w:pPr>${brand}</w:p></w:hdr>`;
+ const drawings=inp.drawings||[], images=[];
+ const picture=(img,maxW,maxH)=>{
+  images.push(img);
+  const k=images.length,scale=Math.min(maxW/img.w,maxH/img.h),cx=Math.round(img.w*scale*914400),cy=Math.round(img.h*scale*914400);
+  return `<w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${k+1}" name="Drawing ${k}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${k+1}" name="Drawing ${k}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img${k}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+ };
+ /* 판정 행이 많으면 도면을 줄여 2장을 지킨다 */
+ const shrink=Math.max(.55,1-Math.max(0,m.verdict.length-5)*.045);
+ const figures=()=>drawings.map(d=>p(`${d.sys}계 (${d.units}기 중 1기): 입면도(측면 단면)·평면도 / 3D`,8.5,{bold:true,after:0,keep:true})
+   +`<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="20" w:type="dxa"/><w:right w:w="20" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${[6300,3900].map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="6300" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${picture(d.side,4.3,1.95*shrink)+picture(d.top,4.3,1.1*shrink)}</w:tc><w:tc><w:tcPr><w:tcW w:w="3900" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${picture(d.iso,2.65,2.7*shrink)}</w:tc></w:tr></w:tbl>`).join('');
+ const shapeBlock=drawings.length?h('4. 스크러버 형상')+figures()+p('3D와 입면도의 스택은 중간을 줄여 그렸습니다. 덕트·스택 지름과 스택 높이는 가정값이며, 팬·펌프·배관은 개략 표시입니다.',8,{color:'60707D'}):'';
+ const no=k=>drawings.length?k+1:k;
+ const half=Math.ceil((m.cond.length-1)/2);
+ const condPairs=[['구분','조건','구분','조건'],...Array.from({length:half},(_,i)=>[...m.cond[1+i],...(m.cond[1+half+i]||['',''])])];
+ const body=p(m.title,15,{bold:true,color:'17415F'})
+  +p(`작성일: ${inp.date}`,9,{color:'60707D'})
+  +(m.draft?p(m.draft,9,{color:'8A5A00',bold:true}):'')
+  +h('1. 설계 개요')+p(`배기가스를 산계(NaOH)와 알칼리계(H₂SO₄)로 나눠 수평형 충전식 스크러버로 처리하는 기본 설계입니다. 해당 계통: ${m.equip[0].slice(1).join(', ')}.`)
+  +h('2. 설계 조건 및 가정')+table(condPairs,[2700,2400,2700,2400])+p('처리 물질: '+gas,8.5,{before:60})
+  +h('3. 설비 용량·수량')+table(m.equip,sysWidths)
+  +shapeBlock
+  +h(`${no(4)}. 폐수·용수·약품`)+table(m.util,sysWidths)
+  +h(`${no(5)}. 배출기준 판정 (${m.country.label})`)+table(m.verdict,[4200,1700,2900,1400])
+  +p('근거: '+m.country.note,8,{color:'60707D',before:40})
+  +h(`${no(6)}. 검토 의견`)+m.opinions.map(t=>p('• '+t,9)).join('');
+ const doc=`${XMLH}<w:document xmlns:w="${W}" xmlns:r="${RELNS}"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+ const styles=`${XMLH}<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="맑은 고딕" w:hAnsi="맑은 고딕" w:eastAsia="맑은 고딕"/><w:sz w:val="18"/><w:lang w:val="ko-KR" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>`;
+ return zip([
+  ['[Content_Types].xml',types([['/word/document.xml','wordprocessingml.document.main'],['/word/styles.xml','wordprocessingml.styles'],['/word/header1.xml','wordprocessingml.header']])],
+  ['_rels/.rels',rels([['officeDocument','word/document.xml']])],
+  ['word/document.xml',doc],
+  ['word/_rels/document.xml.rels',rels([['styles','styles.xml'],['header','header1.xml']],images.map((_,k)=>[`img${k+1}`,'image',`media/drawing${k+1}.png`]))],
+  ...images.map((img,k)=>[`word/media/drawing${k+1}.png`,img.bytes]),
+  ['word/header1.xml',headerXml],
+  ...(logo?[['word/_rels/header1.xml.rels',rels([['image',`media/logo.${logo.ext}`]])],[`word/media/logo.${logo.ext}`,logo.bytes]]:[]),
+  ['word/styles.xml',styles]
+ ]);
+}
+</script>
+
+<script>
+const KEY='scrubber-refs-v2', LOGO_KEY='scrubber-logo';
+/* 기본 CI: 삼성물산 건설부문 공식 사이트 https://www.secc.co.kr/assets/ko/images/common/ci.svg (2026-12-23 내려받음) */
+const DEFAULT_CI='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjgwIiBoZWlnaHQ9IjEwMCIgdmlld0JveD0iMCAwIDI4MCAxMDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xNDUuMTE4IDguODM1NDRWMjAuMjkxMUgxNDcuOTI1VjE1LjY5NUgxNTAuMzEyVjEzLjM1NDFIMTQ3LjkyNVY4LjgzNTQ0IiBmaWxsPSIjMDM0RUEyIi8+CjxwYXRoIGQ9Ik0xMzQuNzMyIDIxLjIyOTVIMTQ3LjkyNVYzMC42MDEySDEzNC43MzJWMjEuMjI5NVpNMTQ1LjIyOSAyMy41MTc0SDEzNy40MjRWMjguMzEzM0gxNDUuMjI5VjIzLjUxNzRaIiBmaWxsPSIjMDM0RUEyIi8+CjxwYXRoIGQ9Ik0xNjcuMjAzIDguODM1NDRWMjAuMjkxMUgxNjQuNDQyVjE1LjY5NUgxNjAuODYzVjEzLjM1NDFIMTY0LjM5M1Y4LjgzNTQ0IiBmaWxsPSIjMDM0RUEyIi8+CjxwYXRoIGQ9Ik0xNjAuMjg2IDMxLjE5NkMxNTYuMjQ3IDMxLjE5NiAxNTIuOTc3IDI4LjgyMjQgMTUyLjk3NyAyNS44ODYxQzE1Mi45NzcgMjIuOTQ5OCAxNTYuMjQ3IDIwLjU4NDUgMTYwLjI4NiAyMC41ODQ1QzE2NC4zMjQgMjAuNTg0NSAxNjcuNjA2IDIyLjk1OCAxNjcuNjA2IDI1Ljg4NjFDMTY3LjYwNiAyOC44MTQzIDE2NC4zMzIgMzEuMTk2IDE2MC4yODYgMzEuMTk2Wk0xNjQuODQxIDI1Ljg5MDJDMTY0Ljg0MSAyNC4yNTg5IDE2Mi43OTUgMjIuOTI5NCAxNjAuMjg2IDIyLjkyOTRDMTU3Ljc3NiAyMi45Mjk0IDE1NS43NDcgMjQuMjYzIDE1NS43NDcgMjUuODkwMkMxNTUuNzQ3IDI3LjUxNzQgMTU3Ljc4NCAyOC44NTkxIDE2MC4yODYgMjguODU5MUMxNjIuNzg3IDI4Ljg1OTEgMTY0Ljg0MSAyNy41MjU2IDE2NC44NDEgMjUuODkwMloiIGZpbGw9IiMwMzRFQTIiLz4KPHBhdGggZD0iTTEzOC40OTQgOS4yNTE0NkMxMzguNDk0IDkuMjUxNDYgMTM4LjEzNiAxNS40NTAzIDE0My4xMzUgMTguMDE1NUwxNDEuNjk1IDIwLjAwOThDMTQxLjY5NSAyMC4wMDk4IDEzOC4wMyAxNy41NzkyIDEzNy4xOTcgMTQuOTI4M0MxMzYuMzY3IDE3LjU3OTIgMTMyLjcwMiAyMC4wMDk4IDEzMi43MDIgMjAuMDA5OEwxMzEuMjU5IDE4LjAxNTVDMTM2LjI2OSAxNS40NTAzIDEzNS45MDMgOS4yNTE0NiAxMzUuOTAzIDkuMjUxNDYiIGZpbGw9IiMwMzRFQTIiLz4KPHBhdGggZD0iTTE1Ni4xMjQgMTQuOTI4M0MxNTUuMjg2IDE3LjU3OTIgMTUxLjkzNSAxOS44MDU5IDE1MS45MzUgMTkuODA1OUwxNTAuNDk1IDE3LjgwMzVDMTU1LjE4OSAxNS40NDYzIDE1NC44MjMgOS4yNTE0NiAxNTQuODIzIDkuMjUxNDZIMTU3LjQxOEMxNTcuNDE4IDkuMjUxNDYgMTU3LjA0OCAxNS40NTAzIDE2MS43NTMgMTcuODAzNUwxNjAuMzA5IDE5LjgwNTlDMTYwLjMwOSAxOS44MDU5IDE1Ni45NSAxNy41NzkyIDE1Ni4xMjQgMTQuOTI4M1oiIGZpbGw9IiMwMzRFQTIiLz4KPHBhdGggZD0iTTIwMy45MDYgMTMuMzUzOVY4LjgzOTM0SDIwMS4wOTZWMjIuOTU4MUgyMDMuOTA2VjE1LjY5NDhIMjA2LjI4NlYxMy4zNTM5TTE5Ny42NzUgMjAuMDA5NUwxOTkuMTE5IDE4LjAxNTNDMTk0LjExMyAxNS40NTAxIDE5NC40NzkgOS4yNTEyNCAxOTQuNDc5IDkuMjUxMjRIMTkxLjg4NEMxOTEuODg0IDkuMjUxMjQgMTkyLjI1IDE1LjQ1MDEgMTg3LjI0MyAxOC4wMTUzTDE4OC42NzkgMjAuMDA5NUMxODguNjc5IDIwLjAwOTUgMTkyLjM0MyAxNy41Nzg5IDE5My4xNzcgMTQuOTI4MUMxOTQuMDA3IDE3LjU3ODkgMTk3LjY3NSAyMC4wMDk1IDE5Ny42NzUgMjAuMDA5NVpNMTkzLjgzMiAyMS4yMjQ4SDE5MS4xMzFWMzAuNjAwNkgyMDMuODk0VjI4LjI3NjFIMTkzLjgzMlYyMS4yMjQ4WiIgZmlsbD0iIzAzNEVBMiIvPgo8cGF0aCBkPSJNMTcxLjUzMSAzMC42MDA5SDE4NC45MzZWMjguNDcySDE3NC4xOTFWMjcuMDQwNkgxODQuOTM2VjIxLjU1OTVIMTc5LjQ3OFYyMC4zMzE5SDE4Ni4zNTZWMTguMTU4M0gxNzAuMDc1VjIwLjMzMTlIMTc2Ljk0VjIxLjU1OTVIMTcxLjUzMVYyMy42ODgzSDE4Mi4yNzZWMjQuOTExOEgxNzEuNTMxTTE3MS41MzEgMTYuOTI2NkgxODQuOTM2VjkuMjUxNDZIMTcxLjUzMVYxNi45MjY2Wk0xODIuMjggMTQuNzk3OEgxNzQuMTkxVjExLjM3NjJIMTgyLjI4VjE0Ljc5NzhaIiBmaWxsPSIjMDM0RUEyIi8+CjxwYXRoIGQ9Ik0yMTkuNTQ0IDIyLjYwMzdDMjE4LjQxMyAyNC4wNTU1IDIxNi44MjcgMjUuMTI0IDIxNC43ODkgMjUuODA1MUMyMTQuNjU1IDI1LjU3MjYgMjE0LjUwOCAyNS4zMzYxIDIxNC4zNDYgMjUuMTAzNkMyMTQuMTc1IDI0Ljg0NjcgMjE0LjAxNiAyNC42MzA2IDIxMy44NzQgMjQuNDQzQzIxNS41NTggMjQuMDU5NiAyMTYuOTM2IDIzLjM1IDIxOC4wMDYgMjIuMzE0MkMyMTkuMTkgMjEuMTY0MSAyMTkuODI0IDE5Ljc2MTIgMjE5LjkwMSAxOC4xMDk1SDIxNC43NDhWMTYuODYxNkgyMjEuMzgyQzIyMS4zODIgMTkuMTMzMiAyMjAuNzcyIDIxLjA0NTggMjE5LjU0NCAyMi42MDM3Wk0yMTcuNjY1IDI2LjM0NzVDMjE3LjcwMSAyNi40MDg3IDIxNy42NzcgMjYuNTI2OSAyMTcuNTkxIDI2LjY5ODJMMjE3LjUyMiAyNi44Mjg3TDIxNy41MDYgMjYuOTU5MlYyOS4yMzA4SDIyNS45OTRWMzAuNDYyNEgyMTYuMTExVjI2LjE4ODRIMjE3LjA2M0MyMTcuNDA0IDI2LjE4ODQgMjE3LjYwNCAyNi4yNDE1IDIxNy42NjUgMjYuMzUxNk0yMjUuNjczIDE2LjIzMzZDMjI1LjcwMSAxNi4zMTEgMjI1LjY4NSAxNi40MjkzIDIyNS42MiAxNi42MDA2TDIyNS41NTkgMTYuNzhMMjI1LjUzIDE2Ljk1NTRWMjcuMzcxMUgyMjQuMTM5VjIxLjkxNDVIMjIxLjE4M1YyMC42ODI5SDIyNC4xMzlWMTYuMDkwOEgyMjUuMTcyQzIyNS40NjEgMTYuMDkwOCAyMjUuNjI0IDE2LjEzOTggMjI1LjY3MyAxNi4yMzM2WiIgZmlsbD0iIzAzNEVBMiIvPgo8cGF0aCBkPSJNMjMyLjY2NSAxNi40NzQyQzIzMi43MTMgMTYuNTI3MiAyMzIuNzAxIDE2LjY0NTQgMjMyLjYzNiAxNi44NDEyQzIzMi41NzkgMTYuOTgzOSAyMzIuNTM5IDE3LjA5NDEgMjMyLjUyMiAxNy4xNzk3QzIzMi40ODYgMTcuMzE4NCAyMzIuNDgyIDE3LjQ2NTIgMjMyLjQ4NiAxNy42MDc5QzIzMi41NTUgMTguNjM1NiAyMzIuOTM3IDE5LjU5ODEgMjMzLjYyOCAyMC41MDM0QzIzNC4yNjcgMjEuMzU5OSAyMzUuMDQgMjEuOTc5NyAyMzUuOTM5IDIyLjM2MzFDMjM1LjcyMyAyMi41MTgxIDIzNS41MzIgMjIuNzA1NyAyMzUuMzQ5IDIyLjkyMThDMjM1LjE3OCAyMy4xMjU3IDIzNS4wNCAyMy4zMjU2IDIzNC45NDYgMjMuNTEzMUMyMzQuMTQxIDIzLjAyMzggMjMzLjQ1NCAyMi40MjQzIDIzMi44NzYgMjEuNzIyOEMyMzIuMzUxIDIxLjA4MjUgMjMxLjk4MSAyMC40MzgyIDIzMS43NzQgMTkuNzg1N0MyMzEuNTE0IDIwLjUzNjEgMjMxLjA3IDIxLjI5MDUgMjMwLjQ0OCAyMi4wNjEzQzIyOS44MjYgMjIuODE5OSAyMjkuMTQ2IDIzLjQzMTYgMjI4LjQxIDIzLjkwMDZDMjI4LjI4NCAyMy43MTcxIDIyOC4xNDIgMjMuNTQ1OCAyMjcuOTc1IDIzLjM4NjdDMjI3Ljg0OSAyMy4yNjAzIDIyNy42NzQgMjMuMTA1MyAyMjcuNDQ2IDIyLjkyNTlDMjI4LjUwNCAyMi40MjQzIDIyOS4zODIgMjEuNTgwMSAyMzAuMDcgMjAuMzk3NEMyMzAuODAyIDE5LjEzNzIgMjMxLjExOSAxNy43OTU1IDIzMS4wMzQgMTYuMzY4MUgyMzEuOTY5QzIzMi4zNTEgMTYuMzY4MSAyMzIuNTc5IDE2LjQwNDggMjMyLjY1NiAxNi40NzgyTTIzOS40OTcgMjQuNjUxVjI4LjIzNTdIMjMxLjU5OVYyOS4zODU4SDI0MC4wMThWMzAuNjMzN0gyMzAuMTkyVjI2Ljk4NzhIMjM4LjEwNlYyNS44ODI2SDIzMC4xNzVWMjQuNjUxSDIzOS40OTdaTTIzOS42NiAxNi4yMzM2QzIzOS42NzYgMTYuMjg2NiAyMzkuNjUyIDE2LjM4ODUgMjM5LjU3NSAxNi41Mzk0TDIzOS41MTggMTYuNjg2MkwyMzkuNTAxIDE2LjgxMjdWMjMuODg0M0gyMzguMTExVjIwLjYwMTNIMjM0LjczNVYxOS4zNjk3SDIzOC4xMTFWMTYuMDkwOEgyMzkuMTg0QzIzOS40NDkgMTYuMDkwOCAyMzkuNjE1IDE2LjEzOTggMjM5LjY2IDE2LjIzMzZaIiBmaWxsPSIjMDM0RUEyIi8+CjxwYXRoIGQ9Ik0yNTUuMDM1IDI1LjcyMzFIMjQ5LjE0NVYzMC44NDEySDI0Ny43NTRWMjUuNzIzMUgyNDEuODY5VjI0LjQ3NTFIMjU1LjAzNU0yNDUuMDAxIDE2LjU4NzlDMjQ1LjQxMiAxNi41ODc5IDI0NS42NTIgMTYuNjQwOSAyNDUuNzE3IDE2Ljc0NjlDMjQ1Ljc1NyAxNi44MTIyIDI0NS43MjEgMTYuOTE4MiAyNDUuNjE5IDE3LjA2OTFMMjQ1LjU2MiAxNy4xNjdMMjQ1LjU0NiAxNy4yNjQ5VjE4LjQzNTNIMjUxLjQzNVYxNi41OTZIMjUyLjMyNkMyNTIuNzA4IDE2LjU5NiAyNTIuOTMyIDE2LjY0OTEgMjUzLjAwMSAxNi43NTUxQzI1My4wMjkgMTYuODIwMyAyNTMuMDAxIDE2LjkzNDUgMjUyLjkxMSAxNy4wOTM2TDI1Mi44NTUgMTcuMTg3NEwyNTIuODM4IDE3LjI4NTNWMjIuOTAwOUgyNDQuMTUxVjE2LjU5NkgyNDQuOTk3TDI0NS4wMDEgMTYuNTg3OVpNMjQ1LjU0MiAyMS42NjEySDI1MS40MzFWMTkuNjYyOEgyNDUuNTQyVjIxLjY2MTJaIiBmaWxsPSIjMDM0RUEyIi8+CjxwYXRoIGQ9Ik0yNjkuMDA0IDI0LjIwNThIMjYzLjExOVYyNy4zMzc5SDI2MS43MjhWMjQuMjA1OEgyNTUuODM5VjIyLjk3NDJIMjY5LjAwOE0yNTkuMjM5IDI2LjQ0NDhDMjU5LjI3NiAyNi41MjIzIDI1OS4yNDMgMjYuNjQ4NyAyNTkuMTQyIDI2LjgyODFMMjU5LjA2OCAyNi45MzgyTDI1OS4wNTIgMjcuMDMyVjI5LjIyNjFIMjY3LjM5OFYzMC40NzRIMjU3LjY1N1YyNi4yNjUzSDI1OC41MzZDMjU4Ljk0NiAyNi4yNjUzIDI1OS4xODIgMjYuMzI2NSAyNTkuMjM5IDI2LjQ0MDdNMjY3LjEwOSAyMS4zMzg5SDI1Ny43ODdWMTYuNDI4N0gyNjcuMTA5VjIxLjMzODlaTTI1OS4xODIgMjAuMDk1SDI2NS43MTRWMTcuNjYwM0gyNTkuMTgyVjIwLjA5NVoiIGZpbGw9IiMwMzRFQTIiLz4KPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik01OS41NDgyIDUuNTI0ODVDODcuNzE3MiAwLjYwMjUyMyAxMTEuNjcyIDMuMDk4MDMgMTEzLjA1NSAxMS4wOTEzQzExMy43OTQgMTUuMzM5IDEwOC4wMTggMjAuMjgzOSA5OC4yMTgyIDI0LjcyNDFDOTguNzg0NCAyNC4zMDg5IDk5LjE2NjggMjMuNjkzNCA5OS4yNDc1IDIyLjgyNDdDOTkuMjc1OSAyMi40NzQxIDk5LjI4NDYgMjIuMzI2OSA5OS4yODQ2IDIyLjEzMTNWMTkuMjg4NUg5NS41Mzg1VjIwLjgzNDRIOTYuNjIwNVYyMi4zNzE1Qzk2LjYyMDUgMjIuNTA2MSA5Ni42MTI0IDIyLjY1MzUgOTYuNTk2MSAyMi43NzU4Qzk2LjU0NzIgMjMuMDU3IDk2LjI3ODcgMjMuNTQwNSA5NS41MTYgMjMuNTQxNUM5NC43NTMxIDIzLjU0MDcgOTQuNDg4NyAyMy4wNTcgOTQuNDM5OCAyMi43NzU4Qzk0LjQyMzYgMjIuNjUzNSA5NC40MTU0IDIyLjUwNjEgOTQuNDE1NCAyMi4zNzE1VjE3LjUzMDdDOTQuNDE1NCAxNy4zNTk2IDk0LjQyNzkgMTcuMTcyMiA5NC40NjAzIDE3LjAzMzZDOTQuNTE3MyAxNi43NzI2IDk0LjcwODkgMTYuMjYyMiA5NS41MTAxIDE2LjI2MjJDOTYuMzExMSAxNi4yNjIzIDk2LjUxODIgMTYuODAxMiA5Ni41NjI5IDE3LjAzMzZDOTYuNTk5IDE3LjE4NjcgOTYuNiAxNy40MzEgOTYuNiAxNy40MzdWMTguMDI4OEg5OS4yNjQxVjE3LjY3MzNDOTkuMjY0NSAxNy42NjEgOTkuMjc1NiAxNy4zMDg2IDk5LjIzOTYgMTYuOTc2Qzk5LjA0NDMgMTQuOTkwMiA5Ny40MDkzIDE0LjM1OCA5NS41MzQ2IDE0LjM1NzlDOTMuNjU5NyAxNC4zNTc5IDkyLjA2MDYgMTQuOTk4MiA5MS44MjQ2IDE2Ljk3NkM5MS44MDQzIDE3LjE1MTMgOTEuNzgwNyAxNy40ODU2IDkxLjc4MDcgMTcuNjczM1YyMi4xMzEzQzkxLjc4NDcgMjIuMzI2OSA5MS43ODQzIDIyLjQ3NDEgOTEuODE2OCAyMi44MjQ3QzkxLjk5NTkgMjQuNzQ5NCA5My42NjM4IDI1LjQzODkgOTUuNTM0NiAyNS40Mzg5Qzk2LjAzMzkgMjUuNDM4OSA5Ni41MTc4IDI1LjM4NyA5Ni45NjMzIDI1LjI3ODhDODguNDQzOCAyOC45NzQ1IDc3LjE1NDIgMzIuMjc5NiA2NC41NzQ2IDM0LjQ3NkMzNi40MTM4IDM5LjM5ODMgMTIuNDUzOCAzNi44OTggMTEuMDYyOSAyOC45MDQ3QzEwLjMxMTcgMjQuNTcyMyAxNi4zMzk1IDE5LjUxNTIgMjYuNDk4NCAxNS4wMDgzQzI1Ljk4NDcgMTUuMzgwOSAyNS42MzEgMTUuOTE5NCAyNS41MTAxIDE2LjY2MjVDMjUuNDMyOSAxNy4xMzU0IDI1LjQyMDkgMTcuNTYzMyAyNS41MzA3IDE4LjA5MzJDMjUuOTk0MyAyMC4yNTg3IDI5Ljc0MzQgMjAuODgzMiAzMC4yODQ2IDIyLjI1MzRMMzAuMjg4NSAyMi4yNDk1QzMwLjM5NDIgMjIuNTA2NCAzMC4zNjE3IDIyLjgzMjggMzAuMzEyOSAyMy4wMzI3QzMwLjIyMzMgMjMuMzgzMiAyOS45ODM2IDIzLjc0MTYgMjkuMjg0NiAyMy43NDE2QzI4LjYyNTggMjMuNzQxNiAyOC4yMjMxIDIzLjM2MjggMjguMjIzIDIyLjc3OTdWMjEuNzU2M0gyNS4zOTJWMjIuNTc1NkMyNS4zODc5IDI0LjkzMjcgMjcuMjQyMyAyNS42NTA3IDI5LjIyNjkgMjUuNjUwOEMzMS4yMTE3IDI1LjY1MDggMzIuNzA5MiAyNC45OTM3IDMyLjk2MTMgMjMuMjMxOUMzMy4wODczIDIyLjMxNDUgMzIuOTkzNSAyMS43MTkgMzIuOTQ0NyAyMS40OTA3QzMyLjUwMTMgMTkuMjc2MyAyOC40OTU3IDE4LjYxNTIgMjguMTk0NyAxNy4zNzU0QzI4LjE0NiAxNy4xNjM1IDI4LjE1NzUgMTYuOTM1IDI4LjE4NTkgMTYuODE2OEMyOC4yNTkyIDE2LjQ3ODUgMjguNDkxMyAxNi4xMDggMjkuMTQ5OCAxNi4xMDc5QzI5Ljc2MzggMTYuMTA3OSAzMC4xMzAyIDE2LjQ4NjcgMzAuMTMwMyAxNy4wNjk4VjE3LjcyMjFIMzIuNzYyMVYxNi45Nzk5QzMyLjc2MTkgMTQuNjc2MyAzMC42OTk5IDE0LjMxMyAyOS4yMDc0IDE0LjMxMjlDMjguNjgxNCAxNC4zMTI5IDI4LjE4MjYgMTQuMzYzNCAyNy43MzA4IDE0LjQ3MTFDMzYuMTgyIDEwLjg3NSA0Ny4yNTA0IDcuNjcwODkgNTkuNTQ4MiA1LjUyNDg1Wk02My41NTAyIDE0LjM3MDZDNjEuNjk1NiAxNC4zNzA2IDYwLjE3NDQgMTQuOTg2MSA1OS44OTc4IDE2LjY5NDhDNTkuODIwNiAxNy4xNjM4IDU5LjgxMjQgMTcuNTc5OCA1OS45MjIzIDE4LjEwNTlDNjAuMzczNyAyMC4yNDY5IDY0LjA5MTQgMjAuODcwOSA2NC42MjgzIDIyLjIyOUw2NC42MjM0IDIyLjIzMjlDNjQuNzI5MSAyMi40ODU2IDY0LjY5MjUgMjIuODA3NiA2NC42NDc4IDIzLjAwMzRDNjQuNTU4NCAyMy4zNTQxIDY0LjMyNjkgMjMuNzA5NCA2My42MjczIDIzLjcwOTRDNjIuOTc2NiAyMy43MDk0IDYyLjU4MjUgMjMuMzI2IDYyLjU4MjQgMjIuNzU5MlYyMS43NDc1SDU5Ljc3NThWMjIuNTU1MUM1OS43NzU4IDI0Ljg5MTkgNjEuNjEwMiAyNS41OTcxIDYzLjU3NDYgMjUuNTk3MUM2NS41MzkgMjUuNTk3MSA2Ny4wMjM4IDI0Ljk1MzEgNjcuMjcxOSAyMy4yMDM2QzY3LjM5NzkgMjIuMjk4MyA2Ny4zMDM3IDIxLjcwNyA2Ny4yNjMxIDIxLjQ4NjhDNjYuODE5OCAxOS4yOTI4IDYyLjg1NTIgMTguNjM2MSA2Mi41NTggMTcuNDA4NkM2Mi41MDUxIDE3LjE5NjYgNjIuNTIwOSAxNi45NzIgNjIuNTQ1MyAxNi44NTc5QzYyLjYyMjYgMTYuNTE1MyA2Mi44NDY2IDE2LjE1MjggNjMuNTAxNCAxNi4xNTI4QzY0LjExMTIgMTYuMTUyOCA2NC40Njg5IDE2LjUyMzQgNjQuNDY5MSAxNy4wOTgxVjE3Ljc0NjVINjcuMDgwNVYxNy4wMDkyQzY3LjA4MDUgMTQuNzI5NiA2NS4wMzQ3IDE0LjM3MDYgNjMuNTUwMiAxNC4zNzA2Wk02OS43ODQ2IDE0LjY0NzlWMjIuMjQxNkM2OS43ODA1IDIyLjQzNzYgNjkuODAwOCAyMi44MzcgNjkuODA5IDIyLjkzODlDNjkuOTkyMSAyNC45MTI1IDcxLjU1NDYgMjUuNTU3MSA3My40OTQ1IDI1LjU1NzFDNzUuNDM0MyAyNS41NTcgNzYuOTg3OCAyNC45MTI0IDc3LjE3OTEgMjIuOTM4OUM3Ny4xODcyIDIyLjgzNyA3Ny4yMDM2IDIyLjQzNzYgNzcuMTk5NiAyMi4yNDE2VjE0LjY0NzlINzQuNTI3N1YyMi40ODE5Qzc0LjUzMTggMjIuNjE2MyA3NC41MjM2IDIyLjc3MTEgNzQuNTAzMyAyMi44ODUyQzc0LjQ1MDUgMjMuMTQyIDc0LjIyMjYgMjMuNjUwMiA3My40OTE2IDIzLjY1MDhDNzIuNzU3NSAyMy42NDk2IDcyLjUzNDggMjMuMTQ1OSA3Mi40Nzc5IDIyLjg4NTJDNzIuNDU3NiAyMi43NzExIDcyLjQ1MzUgMjIuNjE2MyA3Mi40NTM1IDIyLjQ4MTlWMTQuNjQ3OUg2OS43ODQ2Wk0zNi42OTQ3IDE0LjY1MThMMzQuNzMzOCAyNS4yMzg3SDM3LjU4NTNMMzkuMDMzNiAxNS42MzAzSDM5LjA5NDFMNDAuNTAxNCAyNS4yMzg3SDQzLjM0MDJMNDEuMzkyIDE0LjY1MThIMzYuNjk0N1pNNDUuNjc5MSAxNC42NTE4TDQ1LjQ0MjggMjUuMjM4N0g0OC4wOTEyTDQ4LjE1NTcgMTUuNzIwMkg0OC4yMTMzTDQ5Ljk3NzkgMjUuMjM4N0g1Mi42NjI1TDU0LjQyMzIgMTUuNzIwMkg1NC40NzZMNTQuNTQ5MiAyNS4yMzg3SDU3LjE4NDlMNTYuOTU3NCAxNC42NTE4SDUyLjY0OThMNTEuMzQ0MSAyMi43NDI2SDUxLjI5MTRMNDkuOTg1NyAxNC42NTE4SDQ1LjY3OTFaTTgwLjE0MzkgMTQuNjUxOFYyNS4xMjQ1SDgyLjczODdMODIuNTkyMiAxNi41Mjc4SDgyLjY1MzdMODUuMjYwMSAyNS4xMjQ1SDg5LjAxODlWMTQuNjUxOEg4Ni40MDM3TDg2LjU1MDIgMjIuOTU5NEg4Ni40ODg3TDg0LjA2NDggMTQuNjUxOEg4MC4xNDM5WiIgZmlsbD0iIzAzNEVBMiIvPgo8cGF0aCBkPSJNMTQ1LjExOCA2OC44MzU0VjgwLjI5MTFIMTQ3LjkyNVY3NS42OTVIMTUwLjMxMlY3My4zNTQxSDE0Ny45MjVWNjguODM1NCIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTEzNC43MzIgODEuMjI5NUgxNDcuOTI1VjkwLjYwMTJIMTM0LjczMlY4MS4yMjk1Wk0xNDUuMjI5IDgzLjUxNzRIMTM3LjQyNFY4OC4zMTMzSDE0NS4yMjlWODMuNTE3NFoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0xNjcuMjAzIDY4LjgzNTRWODAuMjkxMUgxNjQuNDQyVjc1LjY5NUgxNjAuODYzVjczLjM1NDFIMTY0LjM5M1Y2OC44MzU0IiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBkPSJNMTYwLjI4NiA5MS4xOTZDMTU2LjI0NyA5MS4xOTYgMTUyLjk3NyA4OC44MjI0IDE1Mi45NzcgODUuODg2MUMxNTIuOTc3IDgyLjk0OTggMTU2LjI0NyA4MC41ODQ1IDE2MC4yODYgODAuNTg0NUMxNjQuMzI0IDgwLjU4NDUgMTY3LjYwNiA4Mi45NTggMTY3LjYwNiA4NS44ODYxQzE2Ny42MDYgODguODE0MyAxNjQuMzMyIDkxLjE5NiAxNjAuMjg2IDkxLjE5NlpNMTY0Ljg0MSA4NS44OTAyQzE2NC44NDEgODQuMjU4OSAxNjIuNzk1IDgyLjkyOTQgMTYwLjI4NiA4Mi45Mjk0QzE1Ny43NzYgODIuOTI5NCAxNTUuNzQ3IDg0LjI2MyAxNTUuNzQ3IDg1Ljg5MDJDMTU1Ljc0NyA4Ny41MTc0IDE1Ny43ODQgODguODU5MSAxNjAuMjg2IDg4Ljg1OTFDMTYyLjc4NyA4OC44NTkxIDE2NC44NDEgODcuNTI1NiAxNjQuODQxIDg1Ljg5MDJaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBkPSJNMTM4LjQ5NCA2OS4yNTE1QzEzOC40OTQgNjkuMjUxNSAxMzguMTM2IDc1LjQ1MDMgMTQzLjEzNSA3OC4wMTU1TDE0MS42OTUgODAuMDA5OEMxNDEuNjk1IDgwLjAwOTggMTM4LjAzIDc3LjU3OTIgMTM3LjE5NyA3NC45MjgzQzEzNi4zNjcgNzcuNTc5MiAxMzIuNzAyIDgwLjAwOTggMTMyLjcwMiA4MC4wMDk4TDEzMS4yNTkgNzguMDE1NUMxMzYuMjY5IDc1LjQ1MDMgMTM1LjkwMyA2OS4yNTE1IDEzNS45MDMgNjkuMjUxNSIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTE1Ni4xMjQgNzQuOTI4M0MxNTUuMjg2IDc3LjU3OTIgMTUxLjkzNSA3OS44MDU5IDE1MS45MzUgNzkuODA1OUwxNTAuNDk1IDc3LjgwMzVDMTU1LjE4OSA3NS40NDYzIDE1NC44MjMgNjkuMjUxNSAxNTQuODIzIDY5LjI1MTVIMTU3LjQxOEMxNTcuNDE4IDY5LjI1MTUgMTU3LjA0OCA3NS40NTAzIDE2MS43NTMgNzcuODAzNUwxNjAuMzA5IDc5LjgwNTlDMTYwLjMwOSA3OS44MDU5IDE1Ni45NSA3Ny41NzkyIDE1Ni4xMjQgNzQuOTI4M1oiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0yMDMuOTA2IDczLjM1MzlWNjguODM5M0gyMDEuMDk2VjgyLjk1ODFIMjAzLjkwNlY3NS42OTQ4SDIwNi4yODZWNzMuMzUzOU0xOTcuNjc1IDgwLjAwOTVMMTk5LjExOSA3OC4wMTUzQzE5NC4xMTMgNzUuNDUwMSAxOTQuNDc5IDY5LjI1MTIgMTk0LjQ3OSA2OS4yNTEySDE5MS44ODRDMTkxLjg4NCA2OS4yNTEyIDE5Mi4yNSA3NS40NTAxIDE4Ny4yNDMgNzguMDE1M0wxODguNjc5IDgwLjAwOTVDMTg4LjY3OSA4MC4wMDk1IDE5Mi4zNDMgNzcuNTc4OSAxOTMuMTc3IDc0LjkyODFDMTk0LjAwNyA3Ny41Nzg5IDE5Ny42NzUgODAuMDA5NSAxOTcuNjc1IDgwLjAwOTVaTTE5My44MzIgODEuMjI0OEgxOTEuMTMxVjkwLjYwMDZIMjAzLjg5NFY4OC4yNzYxSDE5My44MzJWODEuMjI0OFoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0xNzEuNTMxIDkwLjYwMDlIMTg0LjkzNlY4OC40NzJIMTc0LjE5MVY4Ny4wNDA2SDE4NC45MzZWODEuNTU5NUgxNzkuNDc4VjgwLjMzMTlIMTg2LjM1NlY3OC4xNTgzSDE3MC4wNzVWODAuMzMxOUgxNzYuOTRWODEuNTU5NUgxNzEuNTMxVjgzLjY4ODNIMTgyLjI3NlY4NC45MTE4SDE3MS41MzFNMTcxLjUzMSA3Ni45MjY2SDE4NC45MzZWNjkuMjUxNUgxNzEuNTMxVjc2LjkyNjZaTTE4Mi4yOCA3NC43OTc4SDE3NC4xOTFWNzEuMzc2MkgxODIuMjhWNzQuNzk3OFoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0yMTkuNTQ0IDgyLjYwMzdDMjE4LjQxMyA4NC4wNTU1IDIxNi44MjcgODUuMTI0IDIxNC43ODkgODUuODA1MUMyMTQuNjU1IDg1LjU3MjYgMjE0LjUwOCA4NS4zMzYxIDIxNC4zNDYgODUuMTAzNkMyMTQuMTc1IDg0Ljg0NjcgMjE0LjAxNiA4NC42MzA2IDIxMy44NzQgODQuNDQzQzIxNS41NTggODQuMDU5NiAyMTYuOTM2IDgzLjM1IDIxOC4wMDYgODIuMzE0MkMyMTkuMTkgODEuMTY0MSAyMTkuODI0IDc5Ljc2MTIgMjE5LjkwMSA3OC4xMDk1SDIxNC43NDhWNzYuODYxNkgyMjEuMzgyQzIyMS4zODIgNzkuMTMzMiAyMjAuNzcyIDgxLjA0NTggMjE5LjU0NCA4Mi42MDM3Wk0yMTcuNjY1IDg2LjM0NzVDMjE3LjcwMSA4Ni40MDg3IDIxNy42NzcgODYuNTI2OSAyMTcuNTkxIDg2LjY5ODJMMjE3LjUyMiA4Ni44Mjg3TDIxNy41MDYgODYuOTU5MlY4OS4yMzA4SDIyNS45OTRWOTAuNDYyNEgyMTYuMTExVjg2LjE4ODRIMjE3LjA2M0MyMTcuNDA0IDg2LjE4ODQgMjE3LjYwNCA4Ni4yNDE1IDIxNy42NjUgODYuMzUxNk0yMjUuNjczIDc2LjIzMzZDMjI1LjcwMSA3Ni4zMTEgMjI1LjY4NSA3Ni40MjkzIDIyNS42MiA3Ni42MDA2TDIyNS41NTkgNzYuNzhMMjI1LjUzIDc2Ljk1NTRWODcuMzcxMUgyMjQuMTM5VjgxLjkxNDVIMjIxLjE4M1Y4MC42ODI5SDIyNC4xMzlWNzYuMDkwOEgyMjUuMTcyQzIyNS40NjEgNzYuMDkwOCAyMjUuNjI0IDc2LjEzOTggMjI1LjY3MyA3Ni4yMzM2WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTIzMi42NjUgNzYuNDc0MkMyMzIuNzEzIDc2LjUyNzIgMjMyLjcwMSA3Ni42NDU0IDIzMi42MzYgNzYuODQxMkMyMzIuNTc5IDc2Ljk4MzkgMjMyLjUzOSA3Ny4wOTQxIDIzMi41MjIgNzcuMTc5N0MyMzIuNDg2IDc3LjMxODQgMjMyLjQ4MiA3Ny40NjUyIDIzMi40ODYgNzcuNjA3OUMyMzIuNTU1IDc4LjYzNTYgMjMyLjkzNyA3OS41OTgxIDIzMy42MjggODAuNTAzNEMyMzQuMjY3IDgxLjM1OTkgMjM1LjA0IDgxLjk3OTcgMjM1LjkzOSA4Mi4zNjMxQzIzNS43MjMgODIuNTE4MSAyMzUuNTMyIDgyLjcwNTcgMjM1LjM0OSA4Mi45MjE4QzIzNS4xNzggODMuMTI1NyAyMzUuMDQgODMuMzI1NiAyMzQuOTQ2IDgzLjUxMzFDMjM0LjE0MSA4My4wMjM4IDIzMy40NTQgODIuNDI0MyAyMzIuODc2IDgxLjcyMjhDMjMyLjM1MSA4MS4wODI1IDIzMS45ODEgODAuNDM4MiAyMzEuNzc0IDc5Ljc4NTdDMjMxLjUxNCA4MC41MzYxIDIzMS4wNyA4MS4yOTA1IDIzMC40NDggODIuMDYxM0MyMjkuODI2IDgyLjgxOTkgMjI5LjE0NiA4My40MzE2IDIyOC40MSA4My45MDA2QzIyOC4yODQgODMuNzE3MSAyMjguMTQyIDgzLjU0NTggMjI3Ljk3NSA4My4zODY3QzIyNy44NDkgODMuMjYwMyAyMjcuNjc0IDgzLjEwNTMgMjI3LjQ0NiA4Mi45MjU5QzIyOC41MDQgODIuNDI0MyAyMjkuMzgyIDgxLjU4MDEgMjMwLjA3IDgwLjM5NzRDMjMwLjgwMiA3OS4xMzcyIDIzMS4xMTkgNzcuNzk1NSAyMzEuMDM0IDc2LjM2ODFIMjMxLjk2OUMyMzIuMzUxIDc2LjM2ODEgMjMyLjU3OSA3Ni40MDQ4IDIzMi42NTYgNzYuNDc4Mk0yMzkuNDk3IDg0LjY1MVY4OC4yMzU3SDIzMS41OTlWODkuMzg1OEgyNDAuMDE4VjkwLjYzMzdIMjMwLjE5MlY4Ni45ODc4SDIzOC4xMDZWODUuODgyNkgyMzAuMTc1Vjg0LjY1MUgyMzkuNDk3Wk0yMzkuNjYgNzYuMjMzNkMyMzkuNjc2IDc2LjI4NjYgMjM5LjY1MiA3Ni4zODg1IDIzOS41NzUgNzYuNTM5NEwyMzkuNTE4IDc2LjY4NjJMMjM5LjUwMSA3Ni44MTI3VjgzLjg4NDNIMjM4LjExMVY4MC42MDEzSDIzNC43MzVWNzkuMzY5N0gyMzguMTExVjc2LjA5MDhIMjM5LjE4NEMyMzkuNDQ5IDc2LjA5MDggMjM5LjYxNSA3Ni4xMzk4IDIzOS42NiA3Ni4yMzM2WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTI1NS4wMzUgODUuNzIzMUgyNDkuMTQ1VjkwLjg0MTJIMjQ3Ljc1NFY4NS43MjMxSDI0MS44NjlWODQuNDc1MUgyNTUuMDM1TTI0NS4wMDEgNzYuNTg3OUMyNDUuNDEyIDc2LjU4NzkgMjQ1LjY1MiA3Ni42NDA5IDI0NS43MTcgNzYuNzQ2OUMyNDUuNzU3IDc2LjgxMjIgMjQ1LjcyMSA3Ni45MTgyIDI0NS42MTkgNzcuMDY5MUwyNDUuNTYyIDc3LjE2N0wyNDUuNTQ2IDc3LjI2NDlWNzguNDM1M0gyNTEuNDM1Vjc2LjU5NkgyNTIuMzI2QzI1Mi43MDggNzYuNTk2IDI1Mi45MzIgNzYuNjQ5MSAyNTMuMDAxIDc2Ljc1NTFDMjUzLjAyOSA3Ni44MjAzIDI1My4wMDEgNzYuOTM0NSAyNTIuOTExIDc3LjA5MzZMMjUyLjg1NSA3Ny4xODc0TDI1Mi44MzggNzcuMjg1M1Y4Mi45MDA5SDI0NC4xNTFWNzYuNTk2SDI0NC45OTdMMjQ1LjAwMSA3Ni41ODc5Wk0yNDUuNTQyIDgxLjY2MTJIMjUxLjQzMVY3OS42NjI4SDI0NS41NDJWODEuNjYxMloiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0yNjkuMDA0IDg0LjIwNThIMjYzLjExOVY4Ny4zMzc5SDI2MS43MjhWODQuMjA1OEgyNTUuODM5VjgyLjk3NDJIMjY5LjAwOE0yNTkuMjM5IDg2LjQ0NDhDMjU5LjI3NiA4Ni41MjIzIDI1OS4yNDMgODYuNjQ4NyAyNTkuMTQyIDg2LjgyODFMMjU5LjA2OCA4Ni45MzgyTDI1OS4wNTIgODcuMDMyVjg5LjIyNjFIMjY3LjM5OFY5MC40NzRIMjU3LjY1N1Y4Ni4yNjUzSDI1OC41MzZDMjU4Ljk0NiA4Ni4yNjUzIDI1OS4xODIgODYuMzI2NSAyNTkuMjM5IDg2LjQ0MDdNMjY3LjEwOSA4MS4zMzg5SDI1Ny43ODdWNzYuNDI4N0gyNjcuMTA5VjgxLjMzODlaTTI1OS4xODIgODAuMDk1SDI2NS43MTRWNzcuNjYwM0gyNTkuMTgyVjgwLjA5NVoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGZpbGwtcnVsZT0iZXZlbm9kZCIgY2xpcC1ydWxlPSJldmVub2RkIiBkPSJNNTkuNTQ4MiA2NS41MjQ5Qzg3LjcxNzIgNjAuNjAyNSAxMTEuNjcyIDYzLjA5OCAxMTMuMDU1IDcxLjA5MTNDMTEzLjc5NCA3NS4zMzkgMTA4LjAxOCA4MC4yODM5IDk4LjIxODIgODQuNzI0MUM5OC43ODQ0IDg0LjMwODkgOTkuMTY2OCA4My42OTM0IDk5LjI0NzUgODIuODI0N0M5OS4yNzU5IDgyLjQ3NDEgOTkuMjg0NiA4Mi4zMjY5IDk5LjI4NDYgODIuMTMxM1Y3OS4yODg1SDk1LjUzODVWODAuODM0NEg5Ni42MjA1VjgyLjM3MTVDOTYuNjIwNSA4Mi41MDYxIDk2LjYxMjQgODIuNjUzNSA5Ni41OTYxIDgyLjc3NThDOTYuNTQ3MiA4My4wNTcgOTYuMjc4NyA4My41NDA1IDk1LjUxNiA4My41NDE1Qzk0Ljc1MzEgODMuNTQwNyA5NC40ODg3IDgzLjA1NyA5NC40Mzk4IDgyLjc3NThDOTQuNDIzNiA4Mi42NTM1IDk0LjQxNTQgODIuNTA2MSA5NC40MTU0IDgyLjM3MTVWNzcuNTMwN0M5NC40MTU0IDc3LjM1OTYgOTQuNDI3OSA3Ny4xNzIyIDk0LjQ2MDMgNzcuMDMzNkM5NC41MTczIDc2Ljc3MjYgOTQuNzA4OSA3Ni4yNjIyIDk1LjUxMDEgNzYuMjYyMkM5Ni4zMTExIDc2LjI2MjMgOTYuNTE4MiA3Ni44MDEyIDk2LjU2MjkgNzcuMDMzNkM5Ni41OTkgNzcuMTg2NyA5Ni42IDc3LjQzMSA5Ni42IDc3LjQzN1Y3OC4wMjg4SDk5LjI2NDFWNzcuNjczM0M5OS4yNjQ1IDc3LjY2MSA5OS4yNzU2IDc3LjMwODYgOTkuMjM5NiA3Ni45NzZDOTkuMDQ0MyA3NC45OTAyIDk3LjQwOTMgNzQuMzU4IDk1LjUzNDYgNzQuMzU3OUM5My42NTk3IDc0LjM1NzkgOTIuMDYwNiA3NC45OTgyIDkxLjgyNDYgNzYuOTc2QzkxLjgwNDMgNzcuMTUxMyA5MS43ODA3IDc3LjQ4NTYgOTEuNzgwNyA3Ny42NzMzVjgyLjEzMTNDOTEuNzg0NyA4Mi4zMjY5IDkxLjc4NDMgODIuNDc0MSA5MS44MTY4IDgyLjgyNDdDOTEuOTk1OSA4NC43NDk0IDkzLjY2MzggODUuNDM4OSA5NS41MzQ2IDg1LjQzODlDOTYuMDMzOSA4NS40Mzg5IDk2LjUxNzggODUuMzg3IDk2Ljk2MzMgODUuMjc4OEM4OC40NDM4IDg4Ljk3NDUgNzcuMTU0MiA5Mi4yNzk2IDY0LjU3NDYgOTQuNDc2QzM2LjQxMzggOTkuMzk4MyAxMi40NTM4IDk2Ljg5OCAxMS4wNjI5IDg4LjkwNDdDMTAuMzExNyA4NC41NzIzIDE2LjMzOTUgNzkuNTE1MiAyNi40OTg0IDc1LjAwODNDMjUuOTg0NyA3NS4zODA5IDI1LjYzMSA3NS45MTk0IDI1LjUxMDEgNzYuNjYyNUMyNS40MzI5IDc3LjEzNTQgMjUuNDIwOSA3Ny41NjMzIDI1LjUzMDcgNzguMDkzMkMyNS45OTQzIDgwLjI1ODcgMjkuNzQzNCA4MC44ODMyIDMwLjI4NDYgODIuMjUzNEwzMC4yODg1IDgyLjI0OTVDMzAuMzk0MiA4Mi41MDY0IDMwLjM2MTcgODIuODMyOCAzMC4zMTI5IDgzLjAzMjdDMzAuMjIzMyA4My4zODMyIDI5Ljk4MzYgODMuNzQxNiAyOS4yODQ2IDgzLjc0MTZDMjguNjI1OCA4My43NDE2IDI4LjIyMzEgODMuMzYyOCAyOC4yMjMgODIuNzc5N1Y4MS43NTYzSDI1LjM5MlY4Mi41NzU2QzI1LjM4NzkgODQuOTMyNyAyNy4yNDIzIDg1LjY1MDcgMjkuMjI2OSA4NS42NTA4QzMxLjIxMTcgODUuNjUwOCAzMi43MDkyIDg0Ljk5MzcgMzIuOTYxMyA4My4yMzE5QzMzLjA4NzMgODIuMzE0NSAzMi45OTM1IDgxLjcxOSAzMi45NDQ3IDgxLjQ5MDdDMzIuNTAxMyA3OS4yNzYzIDI4LjQ5NTcgNzguNjE1MiAyOC4xOTQ3IDc3LjM3NTRDMjguMTQ2IDc3LjE2MzUgMjguMTU3NSA3Ni45MzUgMjguMTg1OSA3Ni44MTY4QzI4LjI1OTIgNzYuNDc4NSAyOC40OTEzIDc2LjEwOCAyOS4xNDk4IDc2LjEwNzlDMjkuNzYzOCA3Ni4xMDc5IDMwLjEzMDIgNzYuNDg2NyAzMC4xMzAzIDc3LjA2OThWNzcuNzIyMUgzMi43NjIxVjc2Ljk3OTlDMzIuNzYxOSA3NC42NzYzIDMwLjY5OTkgNzQuMzEzIDI5LjIwNzQgNzQuMzEyOUMyOC42ODE0IDc0LjMxMjkgMjguMTgyNiA3NC4zNjM0IDI3LjczMDggNzQuNDcxMUMzNi4xODIgNzAuODc1IDQ3LjI1MDQgNjcuNjcwOSA1OS41NDgyIDY1LjUyNDlaTTYzLjU1MDIgNzQuMzcwNkM2MS42OTU2IDc0LjM3MDYgNjAuMTc0NCA3NC45ODYxIDU5Ljg5NzggNzYuNjk0OEM1OS44MjA2IDc3LjE2MzggNTkuODEyNCA3Ny41Nzk4IDU5LjkyMjMgNzguMTA1OUM2MC4zNzM3IDgwLjI0NjkgNjQuMDkxNCA4MC44NzA5IDY0LjYyODMgODIuMjI5TDY0LjYyMzQgODIuMjMyOUM2NC43MjkxIDgyLjQ4NTYgNjQuNjkyNSA4Mi44MDc2IDY0LjY0NzggODMuMDAzNEM2NC41NTg0IDgzLjM1NDEgNjQuMzI2OSA4My43MDk0IDYzLjYyNzMgODMuNzA5NEM2Mi45NzY2IDgzLjcwOTQgNjIuNTgyNSA4My4zMjYgNjIuNTgyNCA4Mi43NTkyVjgxLjc0NzVINTkuNzc1OFY4Mi41NTUxQzU5Ljc3NTggODQuODkxOSA2MS42MTAyIDg1LjU5NzEgNjMuNTc0NiA4NS41OTcxQzY1LjUzOSA4NS41OTcxIDY3LjAyMzggODQuOTUzMSA2Ny4yNzE5IDgzLjIwMzZDNjcuMzk3OSA4Mi4yOTgzIDY3LjMwMzcgODEuNzA3IDY3LjI2MzEgODEuNDg2OEM2Ni44MTk4IDc5LjI5MjggNjIuODU1MiA3OC42MzYxIDYyLjU1OCA3Ny40MDg2QzYyLjUwNTEgNzcuMTk2NiA2Mi41MjA5IDc2Ljk3MiA2Mi41NDUzIDc2Ljg1NzlDNjIuNjIyNiA3Ni41MTUzIDYyLjg0NjYgNzYuMTUyOCA2My41MDE0IDc2LjE1MjhDNjQuMTExMiA3Ni4xNTI4IDY0LjQ2ODkgNzYuNTIzNCA2NC40NjkxIDc3LjA5ODFWNzcuNzQ2NUg2Ny4wODA1Vjc3LjAwOTJDNjcuMDgwNSA3NC43Mjk2IDY1LjAzNDcgNzQuMzcwNiA2My41NTAyIDc0LjM3MDZaTTY5Ljc4NDYgNzQuNjQ3OVY4Mi4yNDE2QzY5Ljc4MDUgODIuNDM3NiA2OS44MDA4IDgyLjgzNyA2OS44MDkgODIuOTM4OUM2OS45OTIxIDg0LjkxMjUgNzEuNTU0NiA4NS41NTcxIDczLjQ5NDUgODUuNTU3MUM3NS40MzQzIDg1LjU1NyA3Ni45ODc4IDg0LjkxMjQgNzcuMTc5MSA4Mi45Mzg5Qzc3LjE4NzIgODIuODM3IDc3LjIwMzYgODIuNDM3NiA3Ny4xOTk2IDgyLjI0MTZWNzQuNjQ3OUg3NC41Mjc3VjgyLjQ4MTlDNzQuNTMxOCA4Mi42MTYzIDc0LjUyMzYgODIuNzcxMSA3NC41MDMzIDgyLjg4NTJDNzQuNDUwNSA4My4xNDIgNzQuMjIyNiA4My42NTAyIDczLjQ5MTYgODMuNjUwOEM3Mi43NTc1IDgzLjY0OTYgNzIuNTM0OCA4My4xNDU5IDcyLjQ3NzkgODIuODg1MkM3Mi40NTc2IDgyLjc3MTEgNzIuNDUzNSA4Mi42MTYzIDcyLjQ1MzUgODIuNDgxOVY3NC42NDc5SDY5Ljc4NDZaTTM2LjY5NDcgNzQuNjUxOEwzNC43MzM4IDg1LjIzODdIMzcuNTg1M0wzOS4wMzM2IDc1LjYzMDNIMzkuMDk0MUw0MC41MDE0IDg1LjIzODdINDMuMzQwMkw0MS4zOTIgNzQuNjUxOEgzNi42OTQ3Wk00NS42NzkxIDc0LjY1MThMNDUuNDQyOCA4NS4yMzg3SDQ4LjA5MTJMNDguMTU1NyA3NS43MjAySDQ4LjIxMzNMNDkuOTc3OSA4NS4yMzg3SDUyLjY2MjVMNTQuNDIzMiA3NS43MjAySDU0LjQ3Nkw1NC41NDkyIDg1LjIzODdINTcuMTg0OUw1Ni45NTc0IDc0LjY1MThINTIuNjQ5OEw1MS4zNDQxIDgyLjc0MjZINTEuMjkxNEw0OS45ODU3IDc0LjY1MThINDUuNjc5MVpNODAuMTQzOSA3NC42NTE4Vjg1LjEyNDVIODIuNzM4N0w4Mi41OTIyIDc2LjUyNzhIODIuNjUzN0w4NS4yNjAxIDg1LjEyNDVIODkuMDE4OVY3NC42NTE4SDg2LjQwMzdMODYuNTUwMiA4Mi45NTk0SDg2LjQ4ODdMODQuMDY0OCA3NC42NTE4SDgwLjE0MzlaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K';
+const $=id=>document.getElementById(id);
+const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+let refs=loadRefs(), inputs=loadInputs(), logo=null;
+
+/* 입력값 자동 저장. 작성일은 열 때마다 오늘로 시작한다 */
+function loadInputs(){
+ const d=defaultInputs();
+ try{
+  const saved=JSON.parse(localStorage.getItem('scrubber-inputs-v1'));
+  if(saved){
+   for(const k in d) if(k!=='date'&&k!=='comps'&&k in saved) d[k]=saved[k];
+   if(Array.isArray(saved.comps)) d.comps=saved.comps.filter(c=>c&&refs[c.name]);
+  }
+ }catch(e){}
+ return d;
+}
+function saveInputs(){ try{localStorage.setItem('scrubber-inputs-v1',JSON.stringify(inputs));}catch(e){} }
+let toastTimer;
+function toast(message,undo){
+ const box=$('toast');box.textContent='';box.append(el('span',message));
+ if(undo){const b=el('button','되돌리기');b.onclick=()=>{box.hidden=true;undo();};box.append(b);}
+ box.hidden=false;clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>{box.hidden=true;},undo?7000:3000);
+}
+
+function showLogo(url,custom){
+ $('logoPreview').hidden=!url;
+ $('logoRemove').hidden=!custom;
+ if(url) $('logoPreview').src=url; else $('logoPreview').removeAttribute('src');
+ $('logoStatus').textContent=!url?'로고를 읽지 못해 회사명 글자를 넣습니다.':custom?'직접 선택한 로고를 넣습니다.':'삼성물산 건설부문 CI를 넣습니다. 다른 파일을 선택하면 바뀝니다.';
+}
+/* SVG는 오피스 문서에 넣기 위해 PNG로 바꾼다 */
+function setLogo(url,custom){
+ const match=/^data:image\/(png|jpeg|svg\+xml);base64,/.exec(url||'');
+ if(!match){if(custom) setLogo(DEFAULT_CI,false);return;}
+ const img=new Image();
+ img.onload=()=>{
+  let data=url,ext=match[1],w=img.naturalWidth,h=img.naturalHeight;
+  if(ext==='svg+xml'){
+   const c=document.createElement('canvas');
+   c.width=w*=4;c.height=h*=4;
+   c.getContext('2d').drawImage(img,0,0,w,h);
+   data=c.toDataURL('image/png');ext='png';
+  }
+  logo={ext,bytes:Uint8Array.from(atob(data.split(',')[1]),x=>x.charCodeAt(0)),w,h};
+  showLogo(url,custom);
+ };
+ img.onerror=()=>{if(custom) setLogo(DEFAULT_CI,false); else {logo=null;showLogo('',false);}};
+ img.src=url;
+}
+$('logoFile').onchange=()=>{
+ const file=$('logoFile').files[0];
+ if(!file) return;
+ const reader=new FileReader();
+ reader.onload=()=>{setLogo(reader.result,true);try{localStorage.setItem(LOGO_KEY,reader.result);}catch(e){}};
+ reader.readAsDataURL(file);
+};
+$('logoRemove').onclick=()=>{$('logoFile').value='';try{localStorage.removeItem(LOGO_KEY);}catch(e){}setLogo(DEFAULT_CI,false);};
+let savedLogo=null;
+try{savedLogo=localStorage.getItem(LOGO_KEY);}catch(e){}
+if(savedLogo) setLogo(savedLogo,true); else setLogo(DEFAULT_CI,false);
+
+function loadRefs(){
+ const d=defaultRefs();
+ try{
+  const saved=JSON.parse(localStorage.getItem(KEY));
+  if(saved) for(const k in saved) d[k]={...(d[k]||blankRef()),...saved[k]};
+ }catch(e){}
+ return d;
+}
+function saveRefs(){ try{localStorage.setItem(KEY,JSON.stringify(refs));}catch(e){} }
+
+function control(type,value,onchange){
+ let c;
+ if(type==='country'){
+  c=el('select');Object.entries(COUNTRIES).forEach(([k,x])=>c.add(new Option(x.label,k)));c.value=value;
+ }else if(type==='group'){
+  c=el('select');SYSTEMS.forEach(k=>c.add(new Option(k,k)));c.value=value;
+ }else{
+  c=el('input');
+  c.type=type==='num'?'number':type==='check'?'checkbox':type==='date'?'date':'text';
+  if(type==='num') c.step='any';
+  if(type==='check') c.checked=value; else c.value=value;
+ }
+ c.addEventListener('input',()=>onchange(type==='check'?c.checked:c.value));
+ return c;
+}
+
+function renderComps(){
+ const box=$('comps');box.textContent='';
+ inputs.comps.forEach((c,i)=>{
+  const row=el('div');row.className='comp';
+  const sel=el('select');sel.setAttribute('aria-label','물질 '+(i+1));
+  SYSTEMS.forEach(g=>{
+   const og=el('optgroup');og.label=g+'계';
+   Object.keys(refs).filter(k=>refs[k].group===g).forEach(k=>og.append(new Option(k,k)));
+   sel.append(og);
+  });
+  sel.value=c.name;
+  sel.onchange=()=>{c.name=sel.value;c.conc=refs[c.name].conc;renderComps();render();};
+  const conc=control('num',c.unknown?refs[c.name].conc:c.conc,v=>{c.conc=v;render();});
+  conc.disabled=c.unknown;conc.title='입구 농도 ppm';conc.placeholder='ppm';conc.setAttribute('aria-label','농도 ppm '+(i+1));
+  const lab=el('label');
+  lab.append(control('check',c.unknown,v=>{c.unknown=v;renderComps();render();}),'모름');
+  const del=el('button','삭제');del.onclick=()=>{const [gone]=inputs.comps.splice(i,1);renderComps();render();toast(`${gone.name} 삭제됨`,()=>{inputs.comps.splice(i,0,gone);renderComps();render();});};
+  row.append(sel,conc,lab,del);box.append(row);
+ });
+}
+
+function renderInputs(){
+ $('inputs').textContent='';
+ INPUTS.forEach(([title,fields])=>{
+  $('inputs').append(el('h3',title));
+  fields.forEach(([k,label,unit,type])=>{
+   const l=el('label');
+   const c=control(type,inputs[k],v=>{inputs[k]=v;render();});
+   c.id='in-'+k;
+   l.append(el('span',label+(unit?` (${unit})`:'')),c);
+   $('inputs').append(l);
+  });
+ });
+}
+
+function renderRefs(){
+ const t=$('refs');t.textContent='';
+ const top=t.insertRow();
+ ['물질',...REF_FIELDS.map(f=>f[1]),''].forEach(n=>top.append(el('th',n)));
+ const base=defaultRefs();
+ Object.keys(refs).forEach(n=>{
+  const row=t.insertRow();row.insertCell().textContent=n;
+  REF_FIELDS.forEach(([k,label,type])=>{
+   const c=control(type,refs[n][k],v=>{
+    refs[n][k]=v;
+    if(k!=='checked'&&k!=='source'&&refs[n].checked){refs[n].checked=false;renderRefs();}
+    saveRefs();if(k==='group')renderComps();render();
+   });
+   c.setAttribute('aria-label',n+' '+label);
+   if(k==='material'||k==='source') c.className='wide';
+   row.insertCell().append(c);
+  });
+  const last=row.insertCell();
+  if(!base[n]){
+   const del=el('button','삭제');
+   del.onclick=()=>{delete refs[n];inputs.comps=inputs.comps.filter(c=>c.name!==n);saveRefs();renderRefs();renderComps();render();};
+   last.append(del);
+  }
+ });
+}
+
+const fmt=(x,n=2)=>(Math.abs(x)<1e-6?0:+x).toLocaleString('ko-KR',{maximumFractionDigits:n});
+
+/* 해당 계열 물질이 없으면 그 배기량 입력란을 숨긴다 (입력값은 유지) */
+function toggleAirflow(){
+ for(const [id,g] of [['in-qAcid','산'],['in-capAcid','산'],['in-qAlk','알칼리'],['in-capAlk','알칼리']])
+  $(id).closest('label').hidden=!inputs.comps.some(c=>refs[c.name]&&refs[c.name].group===g);
+}
+
+/* ---- 형상: 하나의 3D 모델에서 3D·평면도·입면도를 만든다.
+   본체·수조 치수는 계산 결과, 덕트·스택 지름은 가정 유속, 팬·펌프·맨홀 크기는 개략 ---- */
+const view3d={yaw:35,pitch:20,sys:0,cut:false,zoom:1,px:0,py:0,part:''};
+let lastShape=null;
+function svgEl(tag,attrs={},text){
+ const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,v);
+ if(text!==undefined) e.textContent=text;
+ return e;
+}
+const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],
+ dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+ unit:a=>{const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l];},
+ mid:pts=>V.mul(pts.reduce(V.add,[0,0,0]),1/pts.length),lerp:(a,b,t)=>V.add(a,V.mul(V.sub(b,a),t))};
+const COL={frp:'#c9d6c4',frpDark:'#aebfae',duct:'#b9c6d1',steel:'#6f7d89',fan:'#3f78a8',motor:'#2f5573',pump:'#d9822b',pipe:'#4f8f5b',water:'#4a9ad4',pack:'#e6a23c',demi:'#7ba86a',spray:'#4aa3df',rail:'#e0b000'};
+
+function buildScene(s,inp,opt){
+ const faces=[],lines=[];
+ let part='본체';
+ const a=TRANSPORT.allow, sump=TRANSPORT.sump, L=s.L, W=s.W, H=s.H, cut=!!opt.cut;
+ /* 면: 큰 면은 잘게 나눠야 앞뒤 순서가 맞는다 */
+ const quad=(p,color,o={})=>{
+  const n0=V.unit(V.cross(V.sub(p[1],p[0]),V.sub(p[3],p[0])));
+  const n=o.from&&V.dot(n0,V.sub(V.mid(p),o.from))<0?V.mul(n0,-1):n0;
+  const len=(i,j)=>Math.hypot(...V.sub(p[i],p[j]));
+  const nu=Math.max(1,Math.ceil(Math.max(len(0,1),len(3,2))/.45)), nv=Math.max(1,Math.ceil(Math.max(len(0,3),len(1,2))/.45));
+  const at=(u,v)=>V.lerp(V.lerp(p[0],p[1],u),V.lerp(p[3],p[2],u),v);
+  for(let i=0;i<nu;i++) for(let j=0;j<nv;j++)
+   faces.push({pts:[at(i/nu,j/nv),at((i+1)/nu,j/nv),at((i+1)/nu,(j+1)/nv),at(i/nu,(j+1)/nv)],n,color,alpha:o.alpha??1,two:o.two,bias:o.bias||0,part});
+ };
+ const line=(p,q,color='#2b3844',w=1,bias=-.04,n)=>{
+  const k=Math.max(1,Math.ceil(Math.hypot(...V.sub(q,p))/.45));
+  for(let i=0;i<k;i++) lines.push({pts:[V.lerp(p,q,i/k),V.lerp(p,q,(i+1)/k)],color,w,bias,n,part});
+ };
+ const box=(x,y,z,dx,dy,dz,color,o={})=>{
+  const p=(i,j,k)=>[x+i*dx,y+j*dy,z+k*dz], c=p(.5,.5,.5);
+  const F={bottom:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],top:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]],front:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],
+   back:[[0,1,0],[1,1,0],[1,1,1],[0,1,1]],left:[[0,0,0],[0,1,0],[0,1,1],[0,0,1]],right:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]};
+  for(const [name,f] of Object.entries(F)){
+   if(o.skip&&o.skip.includes(name)) continue;
+   const pts=f.map(v=>p(...v));
+   quad(pts,color,{...o,from:c});
+   if(o.edges!==false){const n=V.unit(V.sub(V.mid(pts),c));pts.forEach((v,i)=>line(v,pts[(i+1)%4],'#2b3844',.8,-.04,o.two?undefined:n));}
+  }
+ };
+ const basis=d=>{const u=V.unit(V.cross(d,Math.abs(d[2])>.9?[1,0,0]:[0,0,1]));return [u,V.unit(V.cross(d,u))];};
+ const ring=(c,d,r,N=20)=>{const [u,v]=basis(d);return Array.from({length:N},(_,i)=>{const t=i/N*2*Math.PI;return V.add(c,V.add(V.mul(u,r*Math.cos(t)),V.mul(v,r*Math.sin(t))));});};
+ const loft=(A,B,color,o={})=>{
+  const ca=V.mid(A),cb=V.mid(B);
+  A.forEach((p,i)=>{const j=(i+1)%A.length;quad([p,A[j],B[j],B[i]],color,{...o,from:V.mid([ca,cb])});});
+ };
+ const disc=(pts,color,n,o={})=>{faces.push({pts,n,color,alpha:1,bias:o.bias||0,part});if(o.edges!==false) pts.forEach((p,i)=>line(p,pts[(i+1)%pts.length],'#2b3844',.7,(o.bias||0)-.02,n));};
+ const cyl=(p0,p1,r,color,o={})=>{
+  const d=V.unit(V.sub(p1,p0)),N=o.N||(r<.12?8:20),A=ring(p0,d,r,N),B=ring(p1,d,r,N);
+  loft(A,B,color,o);
+  disc(A,color,V.mul(d,-1),{edges:r>=.1,bias:o.bias});disc(B,color,d,{edges:r>=.1,bias:o.bias});
+ };
+ const flange=(c,d,r)=>cyl(V.sub(c,V.mul(d,.03)),V.add(c,V.mul(d,.03)),r*1.12,COL.steel,{edges:false});
+
+ const y0=a, y1=a+W, yc=a+W/2, zs=a, zb=a+sump, zt=zb+H, zc=zb+H/2, x0=a, x1=a+L;
+ const D=ceil1(Math.sqrt(4*s.qd/60/+inp.ductV/Math.PI)), Ds=ceil1(Math.sqrt(4*s.qd/60/+inp.stackV/Math.PI));
+ const rd=Math.min(D/2,Math.min(W,H)/2), trans=Math.max(.6,(Math.max(W,H)-D)*.8);
+
+ /* 받침대 */
+ for(const y of [y0+.05,y1-.2]) box(x0,y,0,L,.15,a,COL.steel);
+ /* 순환수조와 본체 */
+ part='순환수조';
+ const hide=cut?['front']:[];
+ box(x0,y0,zs,L,W,sump,COL.frpDark,{skip:hide,two:cut});
+ part='본체';
+ box(x0,y0,zb,L,W,H,COL.frp,{skip:cut?['front','bottom']:['bottom'],two:cut});
+ /* 플랜지·보강 리브 (외형 치수선까지) */
+ const ribs=[x0]; let xx=x0;
+ for(const len of [+inp.lenIn,+inp.lenSpray,s.bed,+inp.lenDemi,+inp.lenOut]){xx+=len;if(len>0) ribs.push(xx);}
+ ribs.forEach(x=>{
+  const t=.07, rx=Math.min(Math.max(x-t/2,x0-t/2),x1-t/2);
+  if(!cut) box(rx,y0-a,zs,t,a,H+sump+a,COL.frpDark);
+  box(rx,y1,zs,t,a,H+sump+a,COL.frpDark);
+  if(!cut) box(rx,y0,zt,t,W,a,COL.frpDark);
+ });
+
+ /* 입구·출구 전이관과 덕트 */
+ part='입구 덕트';
+ const square=(x,N)=>ring([x,yc,zc],[1,0,0],1,N).map(p=>{const dy=p[1]-yc,dz=p[2]-zc,k=Math.min((W/2)/Math.abs(dy||1e-9),(H/2)/Math.abs(dz||1e-9));return [x,yc+dy*k,zc+dz*k];});
+ const xi=x0-trans, xo=x1+trans;
+ loft(ring([xi,yc,zc],[1,0,0],rd,32),square(x0,32),COL.duct);
+ cyl([xi-1.1,yc,zc],[xi,yc,zc],rd,COL.duct);
+ flange([xi,yc,zc],[1,0,0],rd);flange([xi-1.1,yc,zc],[1,0,0],rd);
+ part='출구 덕트';
+ loft(square(x1,32),ring([xo,yc,zc],[1,0,0],rd,32),COL.duct);
+ flange([xo,yc,zc],[1,0,0],rd);
+
+ /* 원심 배기팬과 모터 */
+ part='배기팬·모터';
+ const R=Math.min(Math.max(D*.95,.55),zc-.25), tf=Math.max(D*.8,.45), xf=xo+.6;
+ cyl([xo,yc,zc],[xf,yc,zc],rd*.9,COL.duct);
+ cyl([xf,yc,zc],[xf+tf,yc,zc],R,COL.fan,{N:28});
+ cyl([xf+tf,yc,zc],[xf+tf+.06,yc,zc],R*.3,COL.steel);
+ const kwf=s.fanMotor||90, rm=.14+Math.min(kwf,200)/600, lm=rm*2.6, xm=xf+tf+.3;
+ cyl([xf+tf,yc,zc],[xm,yc,zc],.06,COL.steel);
+ cyl([xm,yc,zc],[xm+lm,yc,zc],rm,COL.motor);
+ for(let i=1;i<5;i++) cyl([xm+lm*i/5,yc,zc],[xm+lm*i/5+.03,yc,zc],rm*1.1,COL.motor,{edges:false});
+ box(xf,yc-R*.7,0,tf,R*1.4,Math.max(.1,zc-R*.95),COL.steel);
+ box(xm,yc-rm,0,lm,rm*2,Math.max(.1,zc-rm*.9),COL.steel);
+
+ /* 팬 토출 덕트 → 스택 */
+ part='스택';
+ const yd=yc+Math.max(0,R-rd*.8), zd=zc+R+.55, xd=xf+tf/2;
+ const xs=xm+lm+.5+Ds/2, top=opt.stackTop||+inp.stackH;
+ box(xd-tf/2+.02,yd-rd*.8,zc,tf-.04,rd*1.6,zd-zc,COL.duct);
+ cyl([xd,yd,zd],[xs,yd,zd],rd*.85,COL.duct);
+ flange([xs-Ds/2-.15,yd,zd],[1,0,0],rd*.85);
+ cyl([xs,yd,0],[xs,yd,.12],Ds/2+.22,COL.steel);
+ for(let z=.12;z<top-.01;z+=1) cyl([xs,yd,z],[xs,yd,Math.min(top,z+1)],Ds/2,COL.duct,{edges:false});
+ for(let z=.12;z<top;z+=2.5) flange([xs,yd,z],[0,0,1],Ds/2);
+ cyl([xs,yd,top-.12],[xs,yd,top],Ds/2*1.1,COL.steel);
+ /* 측정공 점검대와 사다리 (사다리는 스택 앞쪽) */
+ const zp=top-Math.min(2.6,top*.3), rp=Ds/2+.65;
+ if(zp>2.5){
+  cyl([xs,yd,zp-.07],[xs,yd,zp],rp,'#aab6c0',{edges:false});
+  const post=ring([xs,yd,zp],[0,0,1],rp,16),rail=post.map(p=>V.add(p,[0,0,1.05]));
+  post.forEach((p,i)=>{line(p,rail[i],COL.rail,1.6);line(rail[i],rail[(i+1)%16],COL.rail,2);});
+  cyl([xs+Ds/2,yd,zp+.8],[xs+Ds/2+.18,yd,zp+.8],.06,COL.steel);
+  const yl=yd-rp-.03;
+  for(const dx of [-.2,.2]) line([xs+dx,yl,.1],[xs+dx,yl,zp+1.05],COL.rail,1.8,-.3);
+  for(let z=.35;z<zp;z+=.3) line([xs-.2,yl,z],[xs+.2,yl,z],COL.rail,1.2,-.3);
+ }
+
+ /* 순환펌프 1+1 과 배관 (앞쪽) */
+ part='순환펌프 1+1';
+ const rp2=Math.min(.11,Math.max(.05,Math.sqrt(4*s.pumpLpm/60000/2/Math.PI)/2));
+ const kwp=s.pumpMotor||30, pr=.13+Math.min(kwp,75)/600, yp=y0-.75, zp2=a+pr+.08, zh=zb+.28;
+ const gap=Math.max(.85,pr*5), px=[x0+.45,x0+.45+gap];
+ px.forEach(x=>{
+  box(x-.15,yp-pr,0,pr*4+.3,pr*2,a+.08,COL.steel);
+  cyl([x,yp-pr*.6,zp2],[x,yp+pr*.6,zp2],pr,COL.pump);
+  cyl([x+pr,yp,zp2],[x+pr*3.6,yp,zp2],pr*.72,COL.motor);
+  cyl([x,yp,zp2],[x,y0,zp2],rp2,COL.pipe);
+  cyl([x,yp,zp2+pr*.6],[x,yp,zh],rp2,COL.pipe);
+  cyl([x,yp,zp2+pr+.12],[x,yp,zp2+pr+.22],rp2*1.8,COL.pump);
+ });
+ const xr=x0+ +inp.lenIn+ +inp.lenSpray/2, xbm=x0+ +inp.lenIn+ +inp.lenSpray+s.bed/2;
+ cyl([Math.min(px[0],xr),yp,zh],[Math.max(px[1],xr),yp,zh],rp2,COL.pipe);
+ cyl([xr,yp,zh],[xr,yp,zt+.25],rp2,COL.pipe);
+ cyl([xr,yp,zt+.25],[xr,yc,zt+.25],rp2,COL.pipe);
+ cyl([xr,yc,zt+.25],[xbm,yc,zt+.25],rp2,COL.pipe);
+ for(const x of [xr,xbm]) cyl([x,yc,zt],[x,yc,zt+.25],rp2,COL.pipe);
+
+ /* 보급수·배수 노즐, 액면계 */
+ part='순환수조';
+ cyl([x1-.35,y0-.25,a+.55],[x1-.35,y0,a+.55],.05,COL.water);
+ cyl([x1-.15,y0-.3,a+.12],[x1-.15,y0,a+.12],.06,COL.steel);
+ line([x1-.65,y0-.06,a+.1],[x1-.65,y0-.06,zb-.05],COL.water,3,-.3);
+
+ if(cut){
+  /* 내부: 순환수, 분무 노즐, 충전물, 데미스터 */
+  part='순환수조';
+  box(x0+.02,y0+.02,zs+.01,L-.04,W-.04,sump*.65,COL.water,{alpha:.55,edges:false});
+  const xa=x0+ +inp.lenIn, xb=xa+ +inp.lenSpray, xc=xb+s.bed, xe=xc+ +inp.lenDemi, yf=y0+.06;
+  const cone=(tip,end,spread)=>disc([tip,V.add(end,spread),V.sub(end,spread)],COL.spray,[0,-1,0],{edges:false,bias:-.5});
+  part='분무부';
+  if(+inp.lenSpray>0){
+   const xn=xa+inp.lenSpray*.3;
+   line([xn,yf,zb+.15],[xn,yf,zt-.1],COL.pipe,4,-.5);
+   for(let z=zb+.35;z<zt-.15;z+=.4) cone([xn,yf,z],[Math.min(xn+.35,xb),yf,z],[0,0,.14]);
+  }
+  part='충전층';
+  box(xb,y0+.05,zb+.08,s.bed,W-.1,H-.35,COL.pack,{alpha:.3,two:true});
+  let seed=7;const rnd=()=>(seed=(seed*48271)%2147483647)/2147483647;
+  for(let x=xb+.1;x<xc-.08;x+=.17) for(let z=zb+.17;z<zt-.35;z+=.17){
+   const c=[x+(rnd()-.5)*.07,y0+.02,z+(rnd()-.5)*.07],p=ring(c,[0,1,0],.065,7);
+   p.forEach((q,i)=>lines.push({pts:[q,p[(i+1)%7]],color:'#8a5a00',w:1,bias:-.5,part}));
+  }
+  part='분무부';
+  line([xb,yf,zt-.12],[xc,yf,zt-.12],COL.pipe,4,-.55);
+  for(let x=xb+.25;x<xc-.05;x+=.45) cone([x,yf,zt-.14],[x,yf,zt-.3],[.13,0,0]);
+  part='데미스터';
+  if(+inp.lenDemi>0){
+   for(let k=1;k<=4;k++){
+    const x=xc+ +inp.lenDemi*k/5; let z=zb+.1,side=1;
+    while(z<zt-.1){const z2=Math.min(zt-.1,z+.18);line([x-.05*side,yf,z],[x+.05*side,yf,z2],'#3d6b30',2.2,-.55);z=z2;side=-side;}
+   }
+  }
+ }else{
+  /* 맨홀(점검구) */
+  part='본체';
+  const rh=Math.min(.3,H*.22);
+  for(const x of [x0+ +inp.lenIn+ +inp.lenSpray+s.bed/2+.3,x1-inp.lenOut/2]){
+   disc(ring([x,y0-.02,zc],[0,1,0],rh,20),COL.frpDark,[0,-1,0],{bias:-.55});
+   disc(ring([x,y0-.04,zc],[0,1,0],rh*.78,20),'#8fb6cc',[0,-1,0],{bias:-.6});
+   ring([x,y0-.05,zc],[0,1,0],rh*.89,8).forEach(p=>lines.push({pts:[p,V.add(p,[.025,0,0])],color:'#2b3844',w:3,bias:-.65,n:[0,-1,0],part}));
+  }
+ }
+ const tags=[
+  ['입구 덕트',[xi-.55,yc,zc+rd]],['분무부',[xr,yc,zt+.3]],['충전층',[xbm,yc,zt]],['데미스터',[x0+L-inp.lenOut-inp.lenDemi/2,yc,zt]],
+  ['순환펌프 1+1',[px[1],yp,zp2]],['순환수조',[x1-inp.lenOut,y0,a+sump*.45]],['배기팬·모터',[xf+tf/2,yc,zc+R]],['스택',[xs,yd,Math.min(top-.3,zt+2)]]
+ ];
+ const min=[xi-1.15,Math.min(yp-pr,yd-rp-.05),0], max=[xs+rp,Math.max(y1+a,yd+rp),top];
+ return {faces,lines,tags,min,max,D,Ds,top,x0,x1,xi,xo,xs,yd,y0,y1,yp,zb,zt,zc,totalL:xs+Ds/2-(xi-1.1),stackX:xs};
+}
+
+/* 평행 투영: 화면 u(오른쪽), v(아래), d(멀수록 큼) */
+function projector(yaw,pitch){
+ const y=yaw*Math.PI/180,p=pitch*Math.PI/180;
+ const cy=Math.cos(y),sy=Math.sin(y),cp=Math.cos(p),sp=Math.sin(p);
+ const f=[sy*cp,cy*cp,-sp];
+ const proj=([X,Y,Z])=>{const d=X*sy+Y*cy;return [X*cy-Y*sy,-(Z*cp+d*sp),d*cp-Z*sp];};
+ return {proj,f};
+}
+const shade=(hex,k)=>'#'+[1,3,5].map(i=>Math.round(Math.min(255,parseInt(hex.slice(i,i+2),16)*k)).toString(16).padStart(2,'0')).join('');
+const LIGHT=V.unit([-.35,-.75,.55]);
+function paint(svg,sc,yaw,pitch,k){
+ const {proj,f}=projector(yaw,pitch), items=[];
+ for(const s of sc.faces){
+  const facing=V.dot(s.n,f);
+  if(!s.two&&s.alpha===1&&facing>-1e-6) continue;
+  const n=facing>0?V.mul(s.n,-1):s.n, pts=s.pts.map(proj);
+  items.push({d:pts.reduce((t,p)=>t+p[2],0)/pts.length+s.bias,pts,fill:shade(s.color,.68+.42*Math.max(0,V.dot(n,LIGHT))),alpha:s.alpha,part:s.part});
+ }
+ for(const l of sc.lines){
+  if(l.n&&V.dot(l.n,f)>-1e-6) continue;
+  const pts=l.pts.map(proj);
+  items.push({d:(pts[0][2]+pts[1][2])/2+l.bias,pts,line:l.color,w:l.w,part:l.part});
+ }
+ items.sort((a,b)=>b.d-a.d);
+ const at=p=>`${(p[0]*k).toFixed(1)},${(p[1]*k).toFixed(1)}`;
+ for(const i of items){
+  if(i.line) svg.append(svgEl('polyline',{points:i.pts.map(at).join(' '),fill:'none',stroke:i.line,'stroke-width':i.w,'stroke-linecap':'round','data-part':i.part}));
+  else svg.append(svgEl('polygon',{points:i.pts.map(at).join(' '),fill:i.fill,...(i.alpha<1?{'fill-opacity':i.alpha}:{stroke:i.fill,'stroke-width':.7,'stroke-linejoin':'round'}),'data-part':i.part}));
+ }
+ return p=>{const q=proj(p);return [q[0]*k,q[1]*k];};
+}
+const corners=(a,b)=>[0,1,2,3,4,5,6,7].map(i=>[i&1?b[0]:a[0],i&2?b[1]:a[1],i&4?b[2]:a[2]]);
+function frame(sc,yaw,pitch){
+ const {proj}=projector(yaw,pitch),q=corners(sc.min,sc.max).map(proj);
+ return {u0:Math.min(...q.map(p=>p[0])),u1:Math.max(...q.map(p=>p[0])),v0:Math.min(...q.map(p=>p[1])),v1:Math.max(...q.map(p=>p[1]))};
+}
+const TITLES={iso:'3D 모델',side:'입면도 (측면 단면)',top:'평면도',front:'입면도 (입구 정면)'};
+/* 한 장의 도면. report=true 면 보고서용(글자 크게, 풍선 번호 없음) */
+function sheet(s,inp,kind,opt={}){
+ const rep=!!opt.report;
+ const [yaw,pitch,cut]={iso:[opt.yaw??35,opt.pitch??20,!!opt.cut],side:[0,0,true],top:[0,90,false],front:[90,0,false]}[kind];
+ /* 2D 입면은 긴 스택을 파단선으로 줄여 본체가 크게 보이게 한다 */
+ const full=+inp.stackH, roof=TRANSPORT.allow+TRANSPORT.sump+s.H, broken=(kind==='side'||kind==='front'||(rep&&kind==='iso'))&&full>roof+3.4;
+ const sc=buildScene(s,inp,{cut,stackTop:broken?roof+3.2:full});
+ const b=frame(sc,yaw,pitch), span=Math.max(b.u1-b.u0,(b.v1-b.v0)*1.4);
+ const k=(rep?760:900)/span, fs=rep?25:12;
+ const pad=kind==='iso'?{l:20,r:20,t:rep?10:34,b:rep?10:20}:{l:fs*3.6,r:fs*4,t:fs*(rep?.8:5.2),b:fs*5.4};
+ const W=(b.u1-b.u0)*k+pad.l+pad.r, H=(b.v1-b.v0)*k+pad.t+pad.b;
+ const svg=svgEl('svg',{xmlns:'http://www.w3.org/2000/svg',viewBox:`${b.u0*k-pad.l} ${b.v0*k-pad.t} ${W} ${H}`,width:Math.round(W),height:Math.round(H),role:'img','aria-label':TITLES[kind],'font-family':'Malgun Gothic, sans-serif',style:'max-width:100%;height:auto'});
+ const P=paint(svg,sc,yaw,pitch,k);
+ const add=(tag,at,text)=>{const e=svgEl(tag,at,text);svg.append(e);return e;};
+ const text=(x,y,t,o={})=>add('text',{x,y,'font-size':fs,fill:'#1c2630','text-anchor':'middle',stroke:'#fff','stroke-width':3,'paint-order':'stroke',...o},t);
+ const stroke={stroke:'#17415f','stroke-width':rep?1.6:1};
+ const bottom=b.v1*k, left=b.u0*k;
+ const dimH=(p,q,row,t)=>{
+  const xa=P(p)[0],xb=P(q)[0],y=bottom+fs*(1.3+row*2.1),l=Math.min(xa,xb),r=Math.max(xa,xb);
+  for(const [x1,y1,x2,y2] of [[l,y,r,y],[l,y-6,l,y+6],[r,y-6,r,y+6]]) add('line',{x1,y1,x2,y2,...stroke});
+  text((l+r)/2,y-4,t,{fill:'#17415f'});
+ };
+ const dimV=(z1,z2,x,y,t,xpos)=>{
+  const ya=P([x,y,z1])[1],yb=P([x,y,z2])[1];
+  for(const [x1,y1,x2,y2] of [[xpos,ya,xpos,yb],[xpos-6,ya,xpos+6,ya],[xpos-6,yb,xpos+6,yb]]) add('line',{x1,y1,x2,y2,...stroke});
+  const m=(ya+yb)/2;text(xpos-6,m,t,{fill:'#17415f',transform:`rotate(-90 ${xpos-6} ${m})`});
+ };
+ const f=v=>`${fmt(v,1)} m`, a=TRANSPORT.allow, OHz=a+TRANSPORT.sump+s.H+a;
+ if(kind==='side'){
+  add('line',{x1:left,y1:P([0,0,0])[1],x2:b.u1*k,y2:P([0,0,0])[1],stroke:'#1c2630','stroke-width':2});
+  dimH([sc.x0-a,0,0],[sc.x1+a,0,0],0,`본체 외형 ${f(s.OL)}`);
+  dimH([sc.xi-1.1,0,0],[sc.xs+sc.Ds/2,0,0],1,`전체 약 ${f(sc.totalL)}`);
+  dimV(0,OHz,sc.x0,0,`외형 ${f(s.OH)}`,left-fs*.6);
+  dimV(0,sc.top,sc.xs,0,`스택 ${f(full)}`,b.u1*k+fs*2.4);
+ }else if(kind==='top'){
+  dimH([sc.x0-a,0,0],[sc.x1+a,0,0],0,`본체 외형 ${f(s.OL)}`);
+  dimH([sc.xi-1.1,0,0],[sc.xs+sc.Ds/2,0,0],1,`전체 약 ${f(sc.totalL)}`);
+  const ya=P([0,sc.y0-a,0])[1],yb=P([0,sc.y1+a,0])[1],xpos=left-fs*.6;
+  for(const [x1,y1,x2,y2] of [[xpos,ya,xpos,yb],[xpos-6,ya,xpos+6,ya],[xpos-6,yb,xpos+6,yb]]) add('line',{x1,y1,x2,y2,...stroke});
+  const m=(ya+yb)/2;text(xpos-6,m,`폭 ${f(s.OW)}`,{fill:'#17415f',transform:`rotate(-90 ${xpos-6} ${m})`});
+ }else if(kind==='front'){
+  add('line',{x1:left,y1:P([0,0,0])[1],x2:b.u1*k,y2:P([0,0,0])[1],stroke:'#1c2630','stroke-width':2});
+  dimH([0,sc.y0-a,0],[0,sc.y1+a,0],0,`외형 폭 ${f(s.OW)}`);
+  dimV(0,OHz,0,sc.y1+a,f(s.OH),left-fs*.6);
+ }
+ if(broken){
+  const c=P([sc.xs,sc.yd,sc.top-.75]),w=sc.Ds/2*k*1.7;
+  if(kind==='side') for(const d of [0,9]) add('polyline',{points:`${c[0]-w},${c[1]+d+5} ${c[0]-w/3},${c[1]+d-5} ${c[0]+w/3},${c[1]+d+5} ${c[0]+w},${c[1]+d-5}`,fill:'none',stroke:d?'#1c2630':'#fff','stroke-width':d?1.5:7});
+ }
+ if(!rep&&(kind==='side'||kind==='iso')){
+  /* 풍선 번호: 왼쪽부터 겹치지 않게 두 줄로 */
+  const marks=sc.tags.map(([name,p],i)=>({n:i+1,p:P(p)})).sort((m,n)=>m.p[0]-n.p[0]);
+  const used=[-1e9,-1e9];
+  marks.forEach(m=>{
+   let row=used[0]<=used[1]?0:1;
+   const x=Math.max(m.p[0],used[row]+28);used[row]=x;
+   const y=kind==='iso'?m.p[1]-55-row*28:b.v0*k-fs*3.4+row*26;
+   add('line',{x1:x,y1:y,x2:m.p[0],y2:m.p[1],stroke:'#a3201b','stroke-width':1});
+   add('circle',{cx:m.p[0],cy:m.p[1],r:2.5,fill:'#a3201b'});
+   add('circle',{cx:x,cy:y,r:11,fill:'#fff',stroke:'#a3201b','stroke-width':1.5});
+   add('text',{x,y:y+4,'font-size':12,'text-anchor':'middle',fill:'#a3201b','font-weight':700},m.n);
+  });
+ }
+ if(kind==='side'){
+  const g=P([sc.xi-.55,0,sc.zc]);text(g[0],g[1]+fs*.35,'가스 →',{fill:'#a3201b','font-weight':700});
+ }
+ if(kind==='iso'){
+  const g=P([sc.xi-1.3,(sc.y0+sc.y1)/2,sc.zc]);text(g[0]+fs*1.5,g[1]+fs*2,'가스 입구',{fill:'#a3201b','font-weight':700});
+ }
+ return {svg,sc,W,H};
+}
+/* 보고서용 PNG */
+function toPng(svg,W,H){
+ return new Promise((ok,fail)=>{
+  const img=new Image();
+  img.onload=()=>{
+   const c=document.createElement('canvas'),z=2;c.width=Math.round(W*z);c.height=Math.round(H*z);
+   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+   ok({bytes:Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]),x=>x.charCodeAt(0)),w:c.width,h:c.height});
+  };
+  img.onerror=()=>fail(new Error('도면 변환 실패'));
+  svg.removeAttribute('style');
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+ });
+}
+async function reportDrawings(inp,r){
+ const out=[];
+ for(const s of r.systems){
+  const d={sys:s.name,units:s.units};
+  for(const kind of ['iso','side','top']){const x=sheet(s,inp,kind,{report:true});d[kind]=await toPng(x.svg,x.W,x.H);}
+  out.push(d);
+ }
+ return out;
+}
+const INSIDE=['분무부','충전층','데미스터'];
+function partInfo(name,s,sc,inp){
+ const kw=m=>m===undefined?'목록 초과':m+' kW', n=v=>fmt(v,1);
+ return {
+  '본체':`외형 ${n(s.OW)} × ${n(s.OH)} × ${n(s.OL)} m`,
+  '순환수조':`수조 높이 ${n(TRANSPORT.sump)} m`,
+  '입구 덕트':`지름 ${n(sc.D)} m · 유속 ${inp.ductV} m/s (가정)`,
+  '출구 덕트':`지름 ${n(sc.D)} m`,
+  '분무부':`길이 ${n(+inp.lenSpray)} m`,
+  '충전층':`길이 ${n(s.bed)} m · 통과 유속 ${fmt(s.vReal)} m/s`,
+  '데미스터':`길이 ${n(+inp.lenDemi)} m`,
+  '순환펌프 1+1':`${fmt(s.pumpLpm,0)} L/min · ${kw(s.pumpMotor)} (가동 1, 예비 1)`,
+  '배기팬·모터':`${fmt(s.qd,0)} m³/min · ${kw(s.fanMotor)}`,
+  '스택':`지름 ${n(sc.Ds)} m · 높이 ${inp.stackH} m (가정)`
+ }[name]||'';
+}
+function drawShape(r){
+ const box=$('shape');
+ if(!r||r.errors.length) return; /* 입력 오류 중에는 직전 형상을 남긴다 */
+ lastShape=r;
+ const y=window.scrollY;
+ box.textContent='';
+ $('shapeSection').hidden=false;
+ view3d.sys=Math.min(view3d.sys,r.systems.length-1);
+ const s=r.systems[view3d.sys], inp={...inputs};
+ const bar=el('p');bar.className='bar';
+ r.systems.forEach((x,i)=>{const b=el('button',`${x.name}계 (${x.units}기)`);if(i===view3d.sys)b.className='primary';b.onclick=()=>{view3d.sys=i;drawShape(r);};bar.append(b);});
+ const info=el('p',`1기 본체 외형 폭 ${fmt(s.OW,1)} × 높이 ${fmt(s.OH,1)} × 길이 ${fmt(s.OL,1)} m, 같은 설비 ${s.units}기.`+(s.over.length?` 운송 제한 초과: ${s.over.join('·')}.`:''));
+ if(s.over.length) info.className='error';
+ const viewer=el('div');viewer.id='viewer';
+ const stage=el('div');stage.id='model3d';stage.tabIndex=0;stage.setAttribute('aria-label','3D 모델. 방향키 회전, + - 확대 축소, 0 처음 보기');
+ const tip=el('div');tip.id='tip';tip.hidden=true;
+ const tools=el('p');tools.className='bar';
+ const legend=el('p');legend.className='bar';
+ const probe=sheet(s,inp,'side');
+ let sc=probe.sc;
+ const highlight=name=>stage.querySelectorAll('[data-part]').forEach(n=>{n.style.opacity=!name||n.dataset.part===name?'':'.12';});
+ const redraw=()=>{
+  const x=sheet(s,inp,'iso',{yaw:view3d.yaw,pitch:view3d.pitch,cut:view3d.cut});
+  sc=x.sc;
+  const [vx,vy,vw,vh]=x.svg.getAttribute('viewBox').split(' ').map(Number), z=view3d.zoom;
+  x.svg.setAttribute('viewBox',`${vx+vw*(1-1/z)/2-view3d.px*vw/z} ${vy+vh*(1-1/z)/2-view3d.py*vh/z} ${vw/z} ${vh/z}`);
+  x.svg.setAttribute('style','display:block;width:100%;height:560px');x.svg.removeAttribute('width');x.svg.removeAttribute('height');
+  stage.textContent='';stage.append(x.svg);
+  highlight(view3d.part);
+ };
+ const button=(text,go,title)=>{const b=el('button',text);b.onclick=go;if(title){b.title=title;b.setAttribute('aria-label',title);}tools.append(b);return b;};
+ const home=(yaw,pitch)=>{Object.assign(view3d,{yaw,pitch,zoom:1,px:0,py:0});redraw();};
+ for(const [name,yaw,pitch] of [['기본',35,20],['반대편',-35,20],['정면',90,0],['측면',0,0],['위',0,90]]) button(name,()=>home(yaw,pitch));
+ const zoom=k=>{view3d.zoom=Math.max(.6,Math.min(6,view3d.zoom*k));redraw();};
+ button('＋',()=>zoom(1.3),'확대');button('－',()=>zoom(1/1.3),'축소');
+ const cut=button('',()=>{view3d.cut=!view3d.cut;view3d.part='';sync();redraw();});
+ button('전체 화면',()=>{if(document.fullscreenElement) document.exitFullscreen();else viewer.requestFullscreen().catch(()=>toast('전체 화면을 열 수 없습니다.'));});
+ button('이미지 저장',async()=>{
+  const x=sheet(s,inp,'iso',{yaw:view3d.yaw,pitch:view3d.pitch,cut:view3d.cut});
+  try{
+   const png=await toPng(x.svg,x.W,x.H), a=el('a');
+   a.href=URL.createObjectURL(new Blob([png.bytes],{type:'image/png'}));a.download=`스크러버_${s.name}계_3D.png`;a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('3D 이미지를 내려받았습니다.');
+  }catch(e){toast(e.message);}
+ });
+ const chips=['본체',...probe.sc.tags.map(t=>t[0])].map((name,i)=>{
+  const b=el('button',(i?i+' ':'')+name);b.className='chip';
+  b.onclick=()=>{
+   view3d.part=view3d.part===name?'':name;
+   if(view3d.part&&INSIDE.includes(name)) view3d.cut=true;
+   sync();redraw();
+  };
+  legend.append(b);return [name,b];
+ });
+ const detail=el('span');detail.className='sub';legend.append(detail);
+ function sync(){
+  cut.textContent=view3d.cut?'외형 보기':'내부 보기 (단면)';
+  chips.forEach(([name,b])=>{b.classList.toggle('on',name===view3d.part);b.setAttribute('aria-pressed',name===view3d.part);});
+  detail.textContent=view3d.part?`${view3d.part}: ${partInfo(view3d.part,s,sc,inp)}`:'부품을 누르면 그 부분만 강조합니다.';
+ }
+ let last=null,busy=false,moved=0;
+ const later=()=>{if(!busy){busy=true;setTimeout(()=>{busy=false;redraw();},30);}};
+ const turn=(dx,dy)=>{view3d.yaw+=dx;view3d.pitch=Math.max(0,Math.min(90,view3d.pitch+dy));later();};
+ stage.onpointerdown=e=>{last=[e.clientX,e.clientY];moved=0;stage.setPointerCapture(e.pointerId);tip.hidden=true;};
+ stage.onpointermove=e=>{
+  if(last){
+   const dx=e.clientX-last[0],dy=e.clientY-last[1];last=[e.clientX,e.clientY];moved+=Math.abs(dx)+Math.abs(dy);
+   if(e.shiftKey){view3d.px+=dx/stage.clientWidth;view3d.py+=dy/stage.clientHeight;later();}
+   else turn(dx*.5,dy*.4);
+   return;
+  }
+  const name=e.target.dataset&&e.target.dataset.part;
+  tip.hidden=!name;
+  if(!view3d.part) highlight(name);
+  if(name){
+   const b=viewer.getBoundingClientRect();
+   tip.textContent=`${name} — ${partInfo(name,s,sc,inp)}`;
+   tip.style.left=Math.min(e.clientX-b.left+14,b.width-270)+'px';tip.style.top=(e.clientY-b.top+14)+'px';
+  }
+ };
+ stage.onpointerleave=()=>{tip.hidden=true;highlight(view3d.part);};
+ stage.onpointerup=stage.onpointercancel=()=>{last=null;};
+ stage.ondblclick=()=>home(35,20);
+ /* 페이지 스크롤을 가로채지 않도록 Ctrl 을 누른 휠만 확대한다 */
+ stage.addEventListener('wheel',e=>{if(e.ctrlKey||document.fullscreenElement){e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15);}},{passive:false});
+ stage.onkeydown=e=>{
+  const d={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,8],ArrowDown:[0,-8]}[e.key];
+  if(d){e.preventDefault();turn(...d);}
+  else if(e.key==='+'||e.key==='=') zoom(1.3); else if(e.key==='-') zoom(1/1.3); else if(e.key==='0') home(35,20);
+ };
+ const hint=el('p','끌기: 회전 · Shift+끌기: 이동 · Ctrl+휠: 확대 · 두 번 클릭: 처음 보기 · 부품에 마우스를 올리면 사양이 보입니다.');hint.className='sub';
+ const dims=el('p',`덕트 지름 ${fmt(probe.sc.D,1)} m(유속 ${inp.ductV} m/s), 스택 지름 ${fmt(probe.sc.Ds,1)} m(유속 ${inp.stackV} m/s), 스택 높이 ${inp.stackH} m는 설계 조건의 가정값입니다. 팬·펌프·맨홀·배관 크기와 위치는 개략이며 제작도가 아닙니다.`);dims.className='sub';
+ const views=el('div');views.className='views';
+ for(const [kind,x] of [['side',probe],['top',sheet(s,inp,'top')],['front',sheet(s,inp,'front')]]){
+  const d=el('div');d.append(el('h3',TITLES[kind]),x.svg);views.append(d);
+ }
+ viewer.append(tools,stage,legend,tip);
+ box.append(bar,info,el('h3','3D 모델'),viewer,hint,views,dims);
+ sync();redraw();
+ window.scrollTo(0,y);
+}
+
+function render(){
+ toggleAirflow();
+ const r=compute(inputs,refs);
+ saveInputs();markInvalid(r.errors);
+ const box=$('result'),list=$('warnings');
+ ['excel','ppt','word'].forEach(id=>$(id).disabled=r.errors.length>0);
+ box.querySelectorAll('.error').forEach(x=>x.remove());
+ box.classList.toggle('stale',r.errors.length>0);
+ if(r.errors.length){
+  r.errors.slice().reverse().forEach(e=>{const p=el('p',e);p.className='error';box.prepend(p);});
+  drawSummary(r);
+  return;
+ }
+ const before=cellMap(box);
+ box.textContent='';list.textContent='';
+ drawShape(r);
+ const a=r.air;
+ const table=(heads,rows)=>{
+  const t=el('table'),h=t.insertRow();
+  heads.forEach((n,i)=>{const th=el('th',n);if(i)th.className='num';h.append(th);});
+  rows.forEach(([label,...vals])=>{
+   const row=t.insertRow();row.insertCell().textContent=label;
+   vals.forEach(v=>{const c=row.insertCell();c.textContent=v;c.className='num';});
+  });
+  box.append(t);
+ };
+ box.append(el('h3','습공기 (자동 계산)'));
+ table(['항목','값'],[
+  ['입구 절대습도',`${fmt(a.w1*1000)} g/kg · ${fmt(a.ah)} g/m³`],
+  ['단열포화 온도',`${fmt(a.ts,1)} ℃`],
+  ['출구 가스 온도 / 절대습도',`${fmt(a.tOut,1)} ℃ · ${fmt(a.wOut*1000)} g/kg`]
+ ]);
+ const S=r.systems, row=(label,fn)=>[label,...S.map(fn)];
+ const kw=m=>m===undefined?'목록 초과':m+' kW';
+ box.append(el('h3','설비 용량·수량 (계산값은 1기 기준)'));
+ table(['항목',...S.map(s=>s.name+'계')],[
+  row('전체 배기 풍량',s=>`${fmt(s.total)} m³/min`),
+  row('설비 1대 용량 (설계 풍량)',s=>`${fmt(s.qd)} m³/min`),
+  row('필요 설비 대수',s=>`${s.units}기`),
+  row('1기 운전 풍량 (부하율 반영)',s=>`${fmt(s.qOp)} m³/min`),
+  row('확장 대응 풍량 (1기)',s=>`${fmt(s.spare)} m³/min (${fmt(s.sparePct,1)}%)`),
+  row('외형 폭×높이×길이 (1기)',s=>`${fmt(s.OW,1)} × ${fmt(s.OH,1)} × ${fmt(s.OL,1)} m`),
+  row('내부 통로 폭×높이',s=>`${fmt(s.W,1)} × ${fmt(s.H,1)} m`),
+  row('운송 시 높이 / 판정',s=>`${fmt(s.tHeight,1)} m · ${s.over.length?s.over.join('·')+' 초과':'적합'}`),
+  row('충전층 길이 / 통과 유속',s=>`${fmt(s.bed)} m · ${fmt(s.vReal)} m/s`),
+  row('스프레이 펌프 (1대)',s=>`${fmt(s.pumpLpm,0)} L/min · ${kw(s.pumpMotor)}`),
+  row('펌프 구성',()=>'1+1 (가동 1 + 예비 1)'),
+  row('액 분사 밀도',s=>`${fmt(s.wet,1)} m³/m²·h`),
+  row('배기팬 (1기당 1대)',s=>`${fmt(s.qd,0)} m³/min · ${kw(s.fanMotor)}`),
+  row('팬 정압 / 대수',s=>`${fmt(s.dp,0)} mmAq · 1대`)
+ ]);
+ box.append(el('h3','용수·폐수·약품 (1기 기준, 운전 풍량)'));
+ table(['항목',...S.map(s=>s.name+'계')],[
+  row('증발량',s=>`${fmt(s.evap,3)} m³/h`),
+  row('폐수 발생량',s=>`${fmt(s.blow,3)} m³/h · ${fmt(s.blowDay)} m³/일`),
+  row('용수 사용량',s=>`${fmt(s.water,3)} m³/h · ${fmt(s.waterDay)} m³/일`),
+  row(`약품 (${CHEM_PCT}% 용액)`,s=>`${s.agent} ${fmt(s.agentKg)} kg/h · ${fmt(s.agentKg*inputs.hours,1)} kg/일`),
+  row('전체 폐수 (대수 합계)',s=>`${fmt(s.allBlowDay)} m³/일`),
+  row('전체 용수 (대수 합계)',s=>`${fmt(s.allWaterDay)} m³/일`),
+  row('전체 약품 (대수 합계)',s=>`${fmt(s.allAgent)} kg/h`)
+ ]);
+ const j=judge(inputs,r);
+ box.append(el('h3',`배출기준 판정: ${j.country.label}`));
+ table(['항목','예상 출구','기준','판정'],j.rows.map(x=>[x.label,`${fmt(x.outlet)} ppm`,
+  !x.limit?'-':`${fmt(x.ppm)} ppm${x.limit.mg?` (${x.limit.v} mg/Nm³)`:''}${x.limit.eff?` 또는 효율 ${x.limit.eff}%↑`:''}`,x.verdict]));
+ const marks=box.lastChild.rows;
+ j.rows.forEach((x,i)=>{marks[i+1].lastChild.className='num '+(x.verdict==='초과'?'bad':x.limit?'ok':'unknown');});
+ if(j.country.source){const a=el('a','기준 원문 열기');a.href=j.country.source;a.target='_blank';a.rel='noopener';box.append(a);}
+ box.append(el('h3','물질별'));
+ table(['물질','입구 ppm','제거효율','출구 ppm'],r.comps.map(c=>[c.name,fmt(c.conc),c.ref.eff+'%',fmt(c.outlet)]));
+ warningsFor(inputs,r).forEach(w=>list.append(el('li',w)));
+ if(before.size) cellMap(box).forEach((cell,key)=>{const old=before.get(key);if(old&&old.textContent!==cell.textContent) cell.classList.add('changed');});
+ drawSummary(r,j);
+}
+/* 표 제목 + 행 이름 + 열 번호로 칸을 식별한다 */
+function cellMap(box){
+ const map=new Map();
+ box.querySelectorAll('table').forEach((t,n)=>[...t.rows].forEach(row=>[...row.cells].forEach((c,i)=>{if(i) map.set(`${n}|${row.cells[0].textContent}|${i}`,c);})));
+ return map;
+}
+function markInvalid(errors){
+ INPUTS.forEach(g=>g[1].forEach(([k,label])=>{
+  const c=$('in-'+k);if(!c) return;
+  const message=errors.find(e=>e.startsWith(label))||((errors.badKeys||[]).includes(k)?errors.join(' '):'');
+  c.classList.toggle('invalid',!!message);c.setAttribute('aria-invalid',!!message);c.title=message||'';
+ }));
+}
+const jump=id=>$(id).scrollIntoView({behavior:'smooth',block:'start'});
+function drawSummary(r,j){
+ const bar=$('summary');bar.textContent='';
+ const chip=(text,cls,go)=>{const b=el('button',text);b.className='chip '+(cls||'');b.onclick=go;bar.append(b);};
+ if(r.errors.length) chip(`입력 확인 필요 ${r.errors.length}건`,'bad',()=>{const c=document.querySelector('.invalid');if(c){c.scrollIntoView({behavior:'smooth',block:'center'});c.focus({preventScroll:true});}else jump('result');});
+ else{
+  r.systems.forEach((s,i)=>{
+   chip(`${s.name}계 ${s.units}기 · ${fmt(s.OW,1)}×${fmt(s.OH,1)}×${fmt(s.OL,1)} m · 팬 ${s.fanMotor===undefined?'목록 초과':s.fanMotor+' kW'}`,'',()=>{view3d.sys=i;drawShape(lastShape);jump('shapeSection');});
+   if(s.over.length) chip(`${s.name}계 운송 ${s.over.join('·')} 초과`,'bad',()=>jump('result'));
+  });
+  const over=j.rows.filter(x=>x.verdict==='초과').length, none=j.rows.filter(x=>x.verdict==='기준 미확인').length;
+  chip(over?`배출기준 초과 ${over}건`:none?`배출기준 미확인 ${none}건`:'배출기준 적합',over?'bad':none?'':'ok',()=>jump('result'));
+ }
+ const nav=el('span');nav.className='nav';
+ for(const [name,id] of [['입력','comps'],['결과','result'],['확인 필요','warnings'],['형상','shapeSection']]){const b=el('button',name);b.className='chip';b.onclick=()=>jump(id);nav.append(b);}
+ bar.append(nav);
+}
+
+$('toggleRefs').onclick=()=>{$('refPanel').hidden=!$('refPanel').hidden;};
+$('reset').onclick=()=>{
+ const before=inputs, again=x=>{inputs=x;renderInputs();renderComps();render();};
+ again(defaultInputs());toast('입력값을 기본값으로 되돌렸습니다.',()=>again(before));
+};
+$('addComp').onclick=()=>{
+ const free=Object.keys(refs).find(k=>!inputs.comps.some(c=>c.name===k));
+ if(free){inputs.comps.push({name:free,conc:refs[free].conc,unknown:false});renderComps();render();}
+};
+$('addRef').onclick=()=>{
+ const name=$('newName').value.trim();
+ if(!name||Object.prototype.hasOwnProperty.call(refs,name)||name in {}) return;
+ refs[name]=blankRef();$('newName').value='';saveRefs();renderRefs();renderComps();render();
+};
+$('resetRefs').onclick=()=>{
+ if(!confirm('직접 입력한 기준값과 등록한 물질이 모두 지워집니다. 되돌릴까요?')) return;
+ refs=defaultRefs();inputs.comps=inputs.comps.filter(c=>refs[c.name]);saveRefs();renderRefs();renderComps();render();
+};
+function download(bytes,type,name){
+ const a=el('a');
+ a.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.'+type}));
+ a.download=name;
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+for(const [id,build,type,kind,ext] of [
+ ['excel',buildXlsx,'spreadsheetml.sheet','계산서','xlsx'],
+ ['ppt',buildPptx,'presentationml.presentation','보고장표','pptx'],
+ ['word',buildDocx,'wordprocessingml.document','보고서','docx']
+]) $(id).onclick=async()=>{
+  const r=compute(inputs,refs), button=$(id), label=button.textContent;
+  button.disabled=true;button.textContent='만드는 중…';
+  await new Promise(ok=>setTimeout(ok,30));
+  try{
+   const drawings=id==='excel'?undefined:await reportDrawings(inputs,r);
+   download(build({...inputs,logo,drawings},r),type,`스크러버_${kind}_${String(inputs.project).replace(/[\\/:*?"<>|]/g,'_')||'무제'}.${ext}`);
+   toast(`${kind} 파일을 내려받았습니다.`);
+  }catch(e){alert('파일을 만들지 못했습니다: '+e.message);}
+  finally{button.disabled=false;button.textContent=label;}
+ };
+renderInputs();renderComps();renderRefs();render();
+</script>
+</body>
+</html>
