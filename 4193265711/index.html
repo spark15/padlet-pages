@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>정산내역서 및 신규단가 List 검토기</title>
+<style>
+:root{--navy:#14275c;--blue:#2f6bde;--line:#e1e6f0;--muted:#66718c;--bad:#c6392c;--hold:#a86b00;--ok:#1c7c4a}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f8;color:#172038;font:15px/1.65 "Malgun Gothic",system-ui,sans-serif}
+header{background:linear-gradient(120deg,#0f1f4d,#2a55b5);color:#fff;padding:32px 20px 62px}
+header div{max-width:1000px;margin:auto}
+h1{font-size:27px;margin:0 0 6px;letter-spacing:-.5px}
+header p{margin:0;opacity:.85;font-size:14px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.flow span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 13px;font-size:12.5px}
+main{max-width:1000px;margin:-38px auto 40px;padding:0 16px}
+section{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 6px 20px rgba(20,39,92,.07)}
+h2{font-size:17px;margin:0 0 14px;color:var(--navy);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h2 b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-size:13px}
+h2 small{font-weight:400}
+.notice{background:#fff8ec;border-color:#f2dfb4;color:#6d4b00;font-size:13.5px;padding:14px 20px}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:12px}
+.files label{margin:0;border:2px dashed #c3cde3;border-radius:12px;padding:16px;background:#f8faff;font-weight:700;color:var(--navy)}
+.files input{width:100%;max-width:none;margin-top:8px;border:0;background:transparent;padding:0;font-weight:400}
+label{display:inline-block;margin:0 14px 8px 0;font-size:13px;color:#4a5570}
+input,select{display:block;font:inherit;padding:7px 9px;border:1px solid #ccd5e8;border-radius:8px;margin-top:2px;max-width:280px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+input[type=number]{width:100px}
+button{font:inherit;font-weight:700;padding:10px 18px;border-radius:10px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;margin:0 8px 8px 0}
+button:hover{filter:brightness(.95)}
+button.main{background:var(--navy);color:#fff}
+#run{font-size:16px;padding:13px 44px;margin-top:14px}
+details summary{cursor:pointer;color:var(--blue);font-size:13px;margin-top:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:#f1f4fb;color:var(--navy);white-space:nowrap}
+td input{width:100%;min-width:80px}
+.bad td{background:#fdeceb}.bad td:first-child{box-shadow:inset 4px 0 var(--bad)}
+.hold td{background:#fff6d6}.hold td:first-child{box-shadow:inset 4px 0 #e0a100}
+#counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.count{border-radius:12px;padding:14px 16px;background:#f1f4fb;font-size:13px;color:var(--muted)}
+.count strong{display:block;font-size:30px;line-height:1.2;color:var(--navy)}
+.count.ok{background:#e9f6ef}.count.ok strong{color:var(--ok)}
+.count.ng{background:#fdeceb}.count.ng strong{color:var(--bad)}
+.count.wait{background:#fff6d6}.count.wait strong{color:var(--hold)}
+#error{color:#b3261e;font-weight:700;white-space:pre-wrap}
+small{color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding-bottom:24px}
+</style>
+</head>
+<body>
+<header><div>
+<h1>정산내역서 및 신규단가 List 검토기</h1>
+<p>전기자재의 품명 · 규격 · 단위 · 공률을 마스터파일과 비교하는 1차 검토 도구</p>
+<p class="flow"><span>① 파일 넣기</span><span>② 자동 비교</span><span>③ 정상 / 이상 / 확인필요</span><span>④ 사람이 최종 확인</span></p>
+</div></header>
+<main>
+<section class="notice">파일은 이 브라우저 안에서만 처리되며 어디에도 전송되지 않습니다. 결과는 1차 검토이므로 반드시 사람이 다시 확인하세요. <b>.xlsx 파일만</b> 읽을 수 있습니다.<br><b>품셈 비교와 비표준 신설 검토는 아직 지원하지 않습니다.</b> 마스터에 없는 품목은 확인필요로 표시합니다.</section>
+
+<section>
+<h2><b>1</b> 파일 넣기</h2>
+<div class="files"><label>① 마스터파일 <input type="file" id="fileMaster" accept=".xlsx"></label>
+<label>② 정산내역서 또는 신규단가 List <input type="file" id="fileSubmit" accept=".xlsx"></label></div>
+<div><button id="sample">가짜 데이터로 시험 (300건 중 50건)</button><button id="sampleDown">가짜 양식 2개 내려받기 (300건)</button></div>
+</section>
+
+<section id="mapBox" hidden>
+<h2><b>2</b> 열 확인 <small>자동으로 찾습니다. 따로 입력할 것은 없습니다</small></h2>
+<div id="mapSummary"></div>
+<details id="mapDetail"><summary>자동으로 찾은 값이 틀릴 때만 눌러서 바꾸기</summary>
+<div id="mapMaster"></div>
+<div id="mapSubmit"></div>
+</details>
+</section>
+
+<section>
+<h2><b>3</b> 적용 기준</h2>
+<div class="scroll"><table><tr><th>품명에 들어간 말 (쉼표로 구분)</th><th>철거율 (%)</th><th>재사용철거율 (%)</th><th>근거</th></tr>
+<tr><td><input id="k1" value="전선관" size="34"></td><td><input type="number" id="d1" step="any" value="30"></td><td><input type="number" id="r1" step="any" value="40"></td><td><small>품셈 5-1</small></td></tr>
+<tr><td><input id="k2" value="전등,등기구,박스,전선" size="34"></td><td><input type="number" id="d2" step="any" value="30"></td><td><input type="number" id="r2" step="any" value="50"></td><td><small>등기구는 품셈 5-24~26, 박스·전선 재사용은 사용자 확인</small></td></tr>
+<tr><td><input id="k3" value="케이블,케이블덕트" size="34"></td><td><input type="number" id="d3" step="any" value="50"></td><td><input type="number" id="r3" step="any" value="90"></td><td><small>품셈 5-11·5-13, 케이블덕트는 사용자 확인</small></td></tr>
+<tr><td><input id="k4" value="케이블트레이,트레이,금속덕트,분전반" size="34"></td><td><input type="number" id="d4" step="any" value="50"></td><td><input type="number" id="r4" step="any" value="80"></td><td><small>품셈 5-7·5-8·5-18</small></td></tr>
+<tr><td><input id="k5" value="부스덕트,버스덕트,모선덕트" size="34"></td><td><input type="number" id="d5" step="any" value="30"></td><td><input type="number" id="r5" step="any" value=""></td><td><small>품셈 5-16, 재사용 비율 못 찾음</small></td></tr></table></div>
+<small>표에 없는 품목의 철거·재사용철거는 확인필요로 표시합니다. 공률은 소수점 4자리(5자리에서 반올림)로 비교합니다.</small><br>
+<small>비율은 2026 전기 품셈에서 읽은 값입니다. 사용 전에 원문 조항을 확인하세요. 빈칸인 비율은 확인필요로 표시합니다.</small><br>
+<small>할증은 마스터파일 비고란의 값을 읽어 곱합니다. (예: 0-1 8자포설 10%, 0-2 노출 20%)</small>
+<div><button class="main" id="run">검토 시작</button></div>
+<div id="error"></div>
+</section>
+
+<section id="result" hidden>
+<h2><b>4</b> 검토 결과</h2>
+<p id="randNote"></p>
+<div id="counts"></div>
+<p><button class="main" id="dlMarked">AI검토 열이 추가된 정산내역서</button><button class="main" id="dlDetail">상세내용 파일 (이상·확인필요 + 수정내역)</button></p>
+<div class="scroll"><table id="preview"></table></div>
+</section>
+</main>
+<footer>파일은 브라우저 안에서만 처리됩니다 · 결과는 1차 검토이며 최종 판정은 담당자가 합니다</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+/* ---------- zip ---------- */
+const CRC = Array.from({length:256},(_, n)=>{for(let k=0;k<8;k++) n = n&1 ? 0xEDB88320^(n>>>1) : n>>>1; return n>>>0;});
+function crc32(b){let c=0xFFFFFFFF; for(const x of b) c=CRC[(c^x)&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0;}
+
+async function unzip(buf){
+  const b = new Uint8Array(buf), v = new DataView(buf);
+  let e = b.length-22;
+  while(e>=0 && v.getUint32(e,true)!==0x06054b50) e--;
+  if(e<0) throw new Error("xlsx 파일이 아닙니다. (암호·문서보안(DRM)이 걸린 파일은 읽을 수 없습니다)");
+  let p = v.getUint32(e+16,true); const n = v.getUint16(e+10,true), files = new Map();
+  for(let i=0;i<n;i++){
+    const method=v.getUint16(p+10,true), size=v.getUint32(p+20,true), nl=v.getUint16(p+28,true), xl=v.getUint16(p+30,true), cl=v.getUint16(p+32,true), off=v.getUint32(p+42,true);
+    const name=dec.decode(b.subarray(p+46,p+46+nl));
+    const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true);
+    let data=b.slice(start,start+size);
+    if(method===8) data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    else if(method!==0) throw new Error("지원하지 않는 압축 방식입니다.");
+    files.set(name,data); p+=46+nl+xl+cl;
+  }
+  return files;
+}
+function zip(files){
+  const parts=[], central=[]; let off=0, csize=0;
+  const head=(len,sig)=>{const a=new Uint8Array(len), v=new DataView(a.buffer); v.setUint32(0,sig,true); return [a,v];};
+  for(const [name,data] of files){
+    const nm=enc.encode(name), crc=crc32(data);
+    const [h,hv]=head(30,0x04034b50);
+    hv.setUint16(4,20,true); hv.setUint16(6,0x800,true); hv.setUint16(12,0x21,true); hv.setUint32(14,crc,true); hv.setUint32(18,data.length,true); hv.setUint32(22,data.length,true); hv.setUint16(26,nm.length,true);
+    const [c,cv]=head(46,0x02014b50);
+    cv.setUint16(4,20,true); cv.setUint16(6,20,true); cv.setUint16(8,0x800,true); cv.setUint16(14,0x21,true); cv.setUint32(16,crc,true); cv.setUint32(20,data.length,true); cv.setUint32(24,data.length,true); cv.setUint16(28,nm.length,true); cv.setUint32(42,off,true);
+    parts.push(h,nm,data); central.push(c,nm); off+=30+nm.length+data.length; csize+=46+nm.length;
+  }
+  const [z,zv]=head(22,0x06054b50);
+  zv.setUint16(8,files.size,true); zv.setUint16(10,files.size,true); zv.setUint32(12,csize,true); zv.setUint32(16,off,true);
+  return new Blob([...parts,...central,z],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
+/* ---------- xlsx 읽기 ---------- */
+const xml = bytes => new DOMParser().parseFromString(dec.decode(bytes),"application/xml");
+const all = (node,name) => Array.from(node.getElementsByTagNameNS("*",name));
+const colNum = ref => [...ref.match(/^[A-Z]+/)[0]].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0);
+const colName = n => { let s=""; while(n>0){ s=String.fromCharCode(65+(n-1)%26)+s; n=Math.floor((n-1)/26);} return s; };
+const textOf = node => all(node,"t").filter(t=>t.parentNode.localName!=="rPh").map(t=>t.textContent).join("");
+
+async function readBook(buf){
+  const files = await unzip(buf);
+  const rels = new Map(all(xml(files.get("xl/_rels/workbook.xml.rels")),"Relationship").map(r=>[r.getAttribute("Id"),r.getAttribute("Target")]));
+  const shared = files.has("xl/sharedStrings.xml") ? all(xml(files.get("xl/sharedStrings.xml")),"si").map(textOf) : [];
+  const sheets = all(xml(files.get("xl/workbook.xml")),"sheet").map(s=>{
+    const target = rels.get(s.getAttribute("r:id"));
+    const path = target.startsWith("/") ? target.slice(1) : "xl/"+target;
+    return {name:s.getAttribute("name"), path};
+  }).filter(s=>s.path.includes("worksheets/"));
+  for(const s of sheets){
+    s.rows = new Map();
+    let rowNo = 0;
+    for(const row of all(xml(files.get(s.path)),"row")){
+      rowNo = Number(row.getAttribute("r")) || rowNo+1;
+      const cells = []; let col = 0;
+      for(const c of all(row,"c")){
+        col = c.getAttribute("r") ? colNum(c.getAttribute("r")) : col+1;
+        const type = c.getAttribute("t"), v = all(c,"v")[0];
+        let value = "";
+        if(type==="inlineStr") value = textOf(c);
+        else if(v) value = type==="s" ? shared[Number(v.textContent)] : v.textContent;
+        if(value!=="") cells[col] = String(value);
+      }
+      if(cells.length) s.rows.set(rowNo,cells);
+    }
+  }
+  return {files, sheets};
+}
+
+/* ---------- 열 찾기 ---------- */
+const clean = s => String(s??"").normalize("NFKC").replace(/\s+/g,"").toUpperCase();
+const FIELDS = {
+  master:[["name","품명",/품명|명칭/],["spec","규격",/규격/],["unit","단위",/단위/],["rate","원공률(할증 전)",/원공률|공률|품$/],["note","비고(할증)",/비고/]],
+  submit:[["name","품명",/품명|명칭/],["spec","규격",/규격/],["unit","단위",/단위/],["rate","제출 공률",/공률|품$/]]
+};
+const OPTIONAL = [];
+const state = {master:null, submit:null};
+
+function guess(sheet, kind){
+  let header = 1, best = 0;
+  for(const [r,cells] of sheet.rows){
+    if(r>40) continue;
+    const score = FIELDS[kind].filter(f=>cells.some(x=>x && f[2].test(clean(x)))).length;
+    if(score>best){best=score; header=r;}
+  }
+  const cells = sheet.rows.get(header)||[], map = {};
+  for(const [key,,re] of FIELDS[kind]){
+    const hit = cells.findIndex(x=>x && re.test(clean(x)));
+    map[key] = hit>0 ? hit : 0;
+  }
+  return {header, map, score:best};
+}
+function setBook(kind, book, fileName){
+  const found = book.sheets.map(s=>guess(s,kind));
+  const index = found.reduce((b,g,i)=>g.score>found[b].score?i:b,0);
+  state[kind] = {book, fileName, sheet:index, ...found[index]};
+  drawMap(kind);
+  $("result").hidden = true;
+}
+function el(tag, props={}, ...kids){ const e=Object.assign(document.createElement(tag),props); e.append(...kids); return e; }
+function drawMap(kind){
+  const s = state[kind], sheet = s.book.sheets[s.sheet], box = $(kind==="master"?"mapMaster":"mapSubmit");
+  $("mapBox").hidden = false;
+  box.replaceChildren(el("p",{}, el("b",{textContent:(kind==="master"?"마스터파일: ":"정산내역서: ")+s.fileName})));
+  const sel = el("select",{}, ...s.book.sheets.map((x,i)=>el("option",{value:i,textContent:x.name})));
+  sel.value = s.sheet;
+  sel.onchange = () => { s.sheet=Number(sel.value); Object.assign(s,guess(s.book.sheets[s.sheet],kind)); drawMap(kind); };
+  const hr = el("input",{type:"number",min:1,value:s.header});
+  hr.onchange = () => { s.header=Number(hr.value)||1; drawMap(kind); };
+  box.append(el("label",{textContent:"시트"},sel), el("label",{textContent:"제목 행 번호"},hr));
+  // 제목이 여러 줄인 양식을 위해 제목 행과 위아래 행의 글자를 함께 보여준다
+  const max = Math.max(1,...[...sheet.rows.values()].map(c=>c.length-1));
+  const label = i => [s.header-1,s.header,s.header+1].map(r=>(sheet.rows.get(r)||[])[i]).filter(Boolean).join(" / ").slice(0,30);
+  for(const [key,title] of FIELDS[kind]){
+    const c = el("select",{}, el("option",{value:0,textContent:"(없음)"}));
+    for(let i=1;i<=max;i++) c.append(el("option",{value:i,textContent:colName(i)+"열 "+label(i)}));
+    c.value = s.map[key];
+    c.onchange = () => { s.map[key]=Number(c.value); summarize(); };
+    box.append(el("label",{textContent:title},c));
+  }
+  summarize();
+}
+
+/* 자동으로 찾은 열을 한 줄씩 보여주고, 못 찾은 열이 있으면 상세를 펼친다 */
+function summarize(){
+  const lines = [], lost = [];
+  for(const [kind,label] of [["master","마스터파일"],["submit","내역서·List"]]){
+    const s = state[kind]; if(!s) continue;
+    lines.push(el("div",{textContent:`${label} (${s.book.sheets[s.sheet].name} 시트): `+FIELDS[kind].map(([k,t])=>`${t.replace(/\(.*\)/,"")} ${s.map[k]?colName(s.map[k])+"열":"못 찾음"}`).join(", ")}));
+    for(const [k,t] of FIELDS[kind]) if(!s.map[k]) lost.push(`${label}의 ${t}`);
+  }
+  if(lost.length){ lines.push(el("b",{textContent:"못 찾은 열을 아래에서 골라 주세요: "+lost.join(", ")})); $("mapDetail").open = true; }
+  $("mapSummary").replaceChildren(...lines);
+}
+
+/* ---------- 검토 ---------- */
+const num = s => { const t=String(s??"").replace(/[,\s]/g,""); return t==="" ? NaN : Number(t); };
+/* 소수점 5자리에서 반올림 */
+const round4 = x => Math.round((x+1e-10)*10000)/10000;
+const fmt = x => String(round4(x));
+/* 품명에 들어간 말 중 가장 긴 것으로 품목군을 정한다. 비율이 다른 말이 같은 길이로 겹치면 정하지 않는다 */
+function ratesFor(name, opt){
+  const n = baseName(name);
+  const hits = opt.groups.flatMap(g=>g.keys.filter(k=>n.includes(k)).map(k=>({len:k.length, g})));
+  const best = Math.max(0,...hits.map(h=>h.len));
+  const top = hits.filter(h=>h.len===best).map(h=>h.g);
+  return top.length && top.every(g=>Object.is(g.demo,top[0].demo) && Object.is(g.reuse,top[0].reuse)) ? top[0] : null;
+}
+const TAG = /[(（]\s*(재\s*사\s*용\s*철\s*거|재\s*사\s*용\s*설\s*치|철\s*거|신\s*설)\s*[)）]/g;
+function workType(name){
+  const n = clean(name);
+  if(n.includes("(재사용철거)")) return "재사용철거";
+  if(n.includes("(재사용설치)")) return "재사용설치";
+  if(n.includes("(철거)")) return "철거";
+  return "신설";
+}
+const stripTag = name => String(name).replace(TAG,"").trim();
+const baseName = name => clean(stripTag(name));
+/* 비고란의 할증 읽기. 읽을 수 없으면 null */
+function surcharges(note){
+  const t = String(note??"").normalize("NFKC").trim();
+  if(!t) return null;
+  if(clean(t)==="할증없음") return [];
+  const out = [];
+  for(const part of t.split(",")){
+    const m = part.trim().match(/^(?:\d+-\d+\.?\s*)?([^%]*?[가-힣][^%]*?)\s+(\d+(?:\.\d+)?)\s*%(?:\s*(?:할증|가산))?(?:\s*적용)?$/);
+    if(!m || /감|율|적용/.test(m[1])) return null;
+    out.push({label:m[1].trim(), rate:Number(m[2])/100});
+  }
+  return out;
+}
+/* 한글 한 글자만 다른 품명 (예: 케이불 / 케이블). 영문·숫자 차이는 다른 품목일 수 있어 제외 */
+function oneHangulOff(a,b){
+  if(a.length!==b.length) return false;
+  const d = [...a].map((c,i)=>i).filter(i=>a[i]!==b[i]);
+  return d.length===1 && /[가-힣]/.test(a[d[0]]) && /[가-힣]/.test(b[d[0]]);
+}
+
+function records(kind){
+  const s = state[kind], sheet = s.book.sheets[s.sheet], out = [];
+  for(const [r,cells] of sheet.rows){
+    if(r<=s.header) continue;
+    const get = k => s.map[k] ? (cells[s.map[k]]??"").trim() : "";
+    const rec = {row:r, name:get("name"), spec:get("spec"), unit:get("unit"), rate:get("rate"), note:get("note")};
+    if(!rec.name || /^\[?(소계|합계|총계|계)\]?$/.test(clean(rec.name))) continue;
+    if(!rec.spec && !rec.unit && !rec.rate) continue;
+    out.push(rec);
+  }
+  return out;
+}
+
+function judge(row, master, opt){
+  const type = workType(row.name), res = {...row, type, status:"정상", notes:[], fixes:[], expected:"", formula:"", basis:""};
+  const issue = (status,note) => { res.notes.push(note); if(status==="이상"||res.status==="정상") res.status=status; };
+  const fix = (field,label,after,why) => res.fixes.push({field,label,before:row[field],after,why});
+
+  let hits = master.filter(m=>baseName(m.name)===baseName(row.name) && clean(m.spec)===clean(row.spec));
+  if(!hits.length){
+    const near = master.filter(m=>clean(m.spec)===clean(row.spec) && oneHangulOff(baseName(row.name),baseName(m.name)));
+    if(new Set(near.map(m=>baseName(m.name))).size===1){
+      hits = near;
+      const tag = (String(row.name).match(TAG)||[]).join("");
+      fix("name","품명",stripTag(near[0].name)+tag,"품명 오타");
+      issue("이상","품명 오타");
+    } else {
+      const specs = [...new Set(master.filter(m=>baseName(m.name)===baseName(row.name)).map(m=>m.spec))].slice(0,8);
+      issue("확인필요","마스터에 원품목 없음"+(specs.length?" (마스터 규격: "+specs.join(", ")+")":""));
+      return res;
+    }
+  }
+  if(new Set(hits.map(m=>[clean(m.unit),num(m.rate),clean(m.note)].join("|"))).size>1){
+    issue("확인필요","마스터에 같은 품명·규격이 서로 다른 값으로 여러 번 있음"); return res;
+  }
+  const m = hits[0];
+  res.basis = `${m.name} / ${m.spec} / ${m.unit} / ${m.rate} / ${m.note||"(비고 없음)"}`;
+
+  /* 입력 오류 수정: 원본은 그대로 두고 사본에만 반영 */
+  if(clean(m.unit)!==clean(row.unit)){
+    if(row.unit){ fix("unit","단위",m.unit,"단위 오류"); issue("이상",`단위 오류 (${m.unit})`); }
+    else issue("이상",`단위 빈칸 (마스터 ${m.unit})`);
+  } else if(row.unit!==m.unit) fix("unit","단위",m.unit,"대소문자·띄어쓰기");
+  if(clean(m.spec)===clean(row.spec) && row.spec!==m.spec) fix("spec","규격",m.spec,"대소문자·띄어쓰기");
+  if(!res.fixes.some(f=>f.field==="name") && stripTag(row.name)!==stripTag(m.name))
+    fix("name","품명",stripTag(m.name)+(String(row.name).match(TAG)||[]).join(""),"대소문자·띄어쓰기");
+
+  const base = num(m.rate), sub = num(row.rate), list = surcharges(m.note);
+  if(!isFinite(base)){ issue("확인필요","마스터 원공률이 비었거나 숫자가 아님"); return res; }
+  if(!isFinite(sub)){ issue("확인필요","제출 공률이 비었거나 숫자가 아님"); return res; }
+  if(Math.abs(sub-Number(sub.toFixed(4)))>1e-9) fix("rate","공률",fmt(sub),"소수점 5자리에서 반올림");
+  if(type!=="철거" && list===null){ issue("확인필요",m.note?`비고를 읽을 수 없음: ${m.note}`:"마스터 비고가 비어 있음"); return res; }
+
+  const group = ratesFor(m.name, opt);
+  if((type==="철거"||type==="재사용철거") && !group){ issue("확인필요","비율표에 없는 품목: 철거율을 알 수 없음"); return res; }
+  if((type==="철거" && !isFinite(group.demo)) || (type==="재사용철거" && !isFinite(group.reuse))){ issue("확인필요",`비율표에 ${type}율이 비어 있음`); return res; }
+  const h = type==="철거" ? [] : list;           // 철거는 할증 전 원공률 기준
+  const factor = h.reduce((a,x)=>a*(1+x.rate),1);
+  const rate = type==="철거" ? group.demo : type==="재사용철거" ? group.reuse : 1;
+  const expected = round4(base*factor*rate);
+  const near = v => Math.abs(round4(sub)-round4(v))<1e-9;
+  const steps = [`원공률 ${fmt(base)}`, ...h.map(x=>`${x.label} ${fmt(1+x.rate)}`)];
+  if(type!=="신설") steps.push(type==="재사용설치" ? "재사용설치 100%" : `${type}율 ${fmt(rate*100)}%`);
+  res.expected = fmt(expected);
+  res.formula = steps.join(" × ")+" = "+fmt(expected);
+  if(near(expected)) return res;
+
+  const causes = [];
+  const test = (v,why) => { if(near(v) && !causes.includes(why)) causes.push(why); };
+  const all_ = list || [];
+  if(type==="철거") test(base*all_.reduce((a,x)=>a*(1+x.rate),1)*rate,"철거에 할증 적용");
+  else {
+    if(h.length>1) test(base*(1+h.reduce((a,x)=>a+x.rate,0))*rate,"할증을 더해서 적용 (곱해야 함)");
+    h.forEach((x,i)=>test(base*h.reduce((a,y,j)=>j===i?a:a*(1+y.rate),1)*rate,`${x.label} 할증 누락`));
+    if(!h.length && sub>expected) causes.push("할증 대상이 아닌데 더 큰 값");
+  }
+  issue("이상",`공률 오류: 제출 ${fmt(sub)}, 검토 ${fmt(expected)}`+(causes.length?` (추정 원인: ${causes.join(", ")})`:""));
+  return res;
+}
+
+function review(){
+  if(!state.master || !state.submit) throw new Error("마스터파일과 정산내역서를 모두 넣어 주세요.");
+  for(const kind of ["master","submit"])
+    for(const [key,title] of FIELDS[kind])
+      if(!OPTIONAL.includes(key) && !state[kind].map[key]) throw new Error((kind==="master"?"마스터파일":"정산내역서")+`의 '${title}' 열을 골라 주세요.`);
+  const groups = [1,2,3,4,5].map(i=>({keys:$("k"+i).value.split(",").map(clean).filter(Boolean), demo:num($("d"+i).value)/100, reuse:num($("r"+i).value)/100}));
+  const opt = {groups};
+  const master = records("master"), rows = records("submit");
+  if(!master.length || !rows.length) throw new Error("읽은 품목이 없습니다. 시트와 제목 행 번호를 확인해 주세요.");
+  return rows.map(r=>judge(r,master,opt));
+}
+const fixText = f => `${f.label} ${f.before} → ${f.after} 으로 수정하였음${f.field==="rate"?" (소수점 5자리에서 반올림)":""}`;
+const message = r => [r.status==="정상" ? "정상" : `${r.status}: ${r.notes.join(" / ")}`, ...r.fixes.map(fixText)].join(" / ");
+
+/* ---------- xlsx 쓰기 ---------- */
+const xesc = s => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+function newBook(sheets){
+  const head = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`;
+  const cell = (v,ref,s) => typeof v==="number" && isFinite(v) ? `<c r="${ref}" s="${s}"><v>${v}</v></c>` : `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`;
+  const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="${c}"/></patternFill></fill>`;
+  const xf = f => `<xf numFmtId="0" fontId="${f===2?1:0}" fillId="${f}" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>`;
+  const each = fn => sheets.map((x,i)=>fn(x,i+1)).join("");
+  const files = {
+    "[Content_Types].xml":`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${each((x,n)=>`<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    "_rels/.rels":`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml":`<workbook xmlns="${NS}" xmlns:r="${R}"><sheets>${each((x,n)=>`<sheet name="${x.name}" sheetId="${n}" r:id="rId${n}"/>`)}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels":`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${each((x,n)=>`<Relationship Id="rId${n}" Type="${R}/worksheet" Target="worksheets/sheet${n}.xml"/>`)}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
+    "xl/styles.xml":`<styleSheet xmlns="${NS}"><fonts count="2"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("FFDDE3F0")}${fill("FFFFE3E0")}${fill("FFFFF3C4")}</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4">${[0,2,3,4].map(xf).join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+  };
+  sheets.forEach(({rows,widths,styleOf=()=>0},k)=>{
+    const data = rows.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>cell(v,colName(j+1)+(i+1),i===0?1:styleOf(i))).join("")}</row>`).join("");
+    files[`xl/worksheets/sheet${k+1}.xml`] = `<worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${data}</sheetData></worksheet>`;
+  });
+  return zip(new Map(Object.entries(files).map(([k,v])=>[k,enc.encode(head+v)])));
+}
+
+/* 원본 서식을 그대로 두고 맨 오른쪽에 'AI검토' 열만 추가한다 */
+function markedBook(results){
+  const s = state.submit, sheet = s.book.sheets[s.sheet], files = new Map(s.book.files);
+  const doc = xml(files.get(sheet.path)), root = doc.documentElement;
+  const make = (d,name) => d.createElementNS(NS,(d.documentElement.prefix?d.documentElement.prefix+":":"")+name);
+  const col = Math.max(...[...sheet.rows.values()].map(c=>c.length-1))+1;
+
+  const styles = xml(files.get("xl/styles.xml"));
+  const fills = all(styles,"fills")[0], xfs = all(styles,"cellXfs")[0];
+  const addXf = color => {
+    let fillId = 0;
+    if(color){
+      const f=make(styles,"fill"), p=make(styles,"patternFill"), g=make(styles,"fgColor");
+      p.setAttribute("patternType","solid"); g.setAttribute("rgb",color); p.append(g); f.append(p);
+      fillId = all(fills,"fill").length; fills.append(f); fills.setAttribute("count",fillId+1);
+    }
+    const x=make(styles,"xf"), a=make(styles,"alignment");
+    for(const [k,v] of Object.entries({numFmtId:0,fontId:0,fillId,borderId:0,xfId:0,applyFill:1,applyAlignment:1})) x.setAttribute(k,v);
+    a.setAttribute("vertical","center"); a.setAttribute("wrapText","1"); x.append(a);
+    const id = all(xfs,"xf").length; xfs.append(x); xfs.setAttribute("count",id+1);
+    return id;
+  };
+  const style = {head:addXf("FFDDE3F0"), "이상":addXf("FFFFE3E0"), "확인필요":addXf("FFFFF3C4"), "정상":addXf()};
+
+  const data = all(root,"sheetData")[0];
+  const rowMap = new Map(all(data,"row").map((r,i)=>[Number(r.getAttribute("r"))||i+1,r]));
+  const put = (rowNo,text,styleId) => {
+    let row = rowMap.get(rowNo);
+    if(!row){
+      row = make(doc,"row"); row.setAttribute("r",rowNo);
+      const next = [...rowMap.keys()].filter(k=>k>rowNo).sort((a,b)=>a-b)[0];
+      data.insertBefore(row, next?rowMap.get(next):null); rowMap.set(rowNo,row);
+    }
+    row.removeAttribute("spans");
+    const ref = colName(col)+rowNo, cells = all(row,"c");
+    cells.filter(c=>c.getAttribute("r")===ref).forEach(c=>c.remove());
+    const c=make(doc,"c"), is=make(doc,"is"), t=make(doc,"t");
+    c.setAttribute("r",ref); c.setAttribute("t","inlineStr"); c.setAttribute("s",styleId);
+    t.textContent=text; is.append(t); c.append(is);
+    row.insertBefore(c, cells.find(x=>x.parentNode && x.getAttribute("r") && colNum(x.getAttribute("r"))>col)||null);
+  };
+  put(s.header,"AI검토",style.head);
+  /* 수정한 값은 사본의 해당 칸에 반영 (셀 서식은 유지) */
+  for(const r of results) for(const f of r.fixes){
+    const row = rowMap.get(r.row), ref = colName(s.map[f.field])+r.row;
+    const c = row && all(row,"c").find(x=>x.getAttribute("r")===ref);
+    if(!c) continue;
+    if(f.field==="rate"){ const v=make(doc,"v"); v.textContent=f.after; c.replaceChildren(v); c.removeAttribute("t"); continue; }
+    const is=make(doc,"is"), t=make(doc,"t");
+    t.textContent=f.after; is.append(t); c.replaceChildren(is); c.setAttribute("t","inlineStr");
+  }
+  for(const r of results) put(r.row,message(r),style[r.status]);
+
+  // 새 열의 너비 지정 (기존 열 설정이 겹치면 나눈다)
+  let cols = all(root,"cols")[0];
+  if(!cols){ cols=make(doc,"cols"); root.insertBefore(cols,data); }
+  for(const c of all(cols,"col")){
+    const min=Number(c.getAttribute("min")), max=Number(c.getAttribute("max"));
+    if(col<min||col>max) continue;
+    if(max>col){ const after=c.cloneNode(); after.setAttribute("min",col+1); cols.insertBefore(after,c.nextSibling); }
+    if(min<col) c.setAttribute("max",col-1); else c.remove();
+  }
+  const w=make(doc,"col");
+  for(const [k,v] of Object.entries({min:col,max:col,width:60,customWidth:1})) w.setAttribute(k,v);
+  cols.insertBefore(w, all(cols,"col").find(c=>Number(c.getAttribute("min"))>col)||null);
+  const dim = all(root,"dimension")[0]; if(dim) dim.remove();
+
+  const ser = d => { const t=new XMLSerializer().serializeToString(d); return enc.encode(t.startsWith("<?xml")?t:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+t); };
+  files.set(sheet.path,ser(doc)); files.set("xl/styles.xml",ser(styles));
+  return zip(files);
+}
+
+function detailBook(results){
+  const list = results.filter(r=>r.status!=="정상");
+  const n = v => isFinite(num(v)) ? num(v) : v;
+  const rows = [["원본 행번호","판정","품명","규격","단위","구분","제출 공률","검토 공률","계산식","마스터 근거","품셈 근거","틀린 내용 / 확인할 내용","2차 점검 결과"],
+    ...list.map(r=>[r.row,r.status,r.name,r.spec,r.unit,r.type,n(r.rate),n(r.expected),r.formula,r.basis,"미지원",r.notes.join("\n"),""])];
+  const fixes = [["원본 행번호","항목","수정 전","수정 후","사유"],
+    ...results.flatMap(r=>r.fixes.map(f=>[r.row,f.label,f.before,f.after,f.why]))];
+  return newBook([
+    {name:"상세내용", rows, widths:[11,10,32,12,7,12,11,11,40,44,10,50,20], styleOf:i=>list[i-1].status==="이상"?2:3},
+    {name:"수정내역", rows:fixes, widths:[11,10,32,32,20]}]);
+}
+
+/* ---------- 가짜 데이터 (지어낸 값이며 실제 품셈이 아님) ---------- */
+function sampleBooks(){
+  const master = newBook([{name:"마스터", widths:[30,14,8,10,36], rows:[["품명", "규격", "단위", "원공률", "비고"], ["0.6/1KV 케이블", "16SQ", "m", 0.02, "할증 없음"], ["0.6/1KV 케이블", "95SQ", "m", 0.05, "0-1 8자포설 10%"], ["0.6/1KV 케이블", "120SQ", "m", 0.06, "0-1 8자포설 15%"], ["0.6/1KV 케이블", "185SQ", "m", 0.07, "0-2 노출 20%"], ["0.6/1KV 케이블", "240SQ", "m", 0.08, "0-1 8자포설 10%"], ["0.6/1KV 케이블", "300SQ", "m", 0.09, "0-1 8자포설 15%, 0-2 노출 20%"], ["0.6/1KV 케이블", "400SQ", "m", 0.1, "0-1 8자포설 10%, 0-2 노출 20%"], ["강제전선관", "16C", "m", 0.08, "할증 없음"], ["강제전선관", "22C", "m", 0.11, "0-2 노출 20%"], ["합성수지전선관", "16C", "m", 0.05, "0-3 천장 10%"], ["합성수지전선관", "28C", "m", 0.07, "0-2 노출 20%, 0-3 천장 10%"], ["부스덕트", "800A", "m", 0.4, "할증 없음"], ["부스덕트", "1600A", "m", 0.6, "0-2 노출 20%"], ["아우트렛박스", "4각 54mm", "EA", 0.12, "할증 없음"], ["풀박스", "200*200*100", "EA", 0.2, "0-2 노출 20%"], ["HFIX 전선", "2.5SQ", "m", 0.01, "할증 없음"], ["HFIX 전선", "4SQ", "m", 0.012, "0-3 천장 10%"], ["HFIX 전선", "6SQ", "m", 0.015, "0-2 노출 20%"], ["접지동봉", "14x1000", "EA", 0.25, "할증 없음"], ["접지용 GV전선", "16SQ", "m", 0.02, "할증 없음"], ["LED 등기구", "매입 40W", "EA", 0.3, "0-3 천장 10%"], ["LED 등기구", "직부 20W", "EA", 0.18, "할증 없음"], ["케이블트레이", "W300", "m", 0.25, "할증 없음"], ["케이블트레이", "W600", "m", 0.35, "0-2 노출 20%"], ["분전반", "10회로", "면", 2.4, "할증 없음"]]}]);
+  return {master};
+}
+
+/* ---------- 화면 ---------- */
+let last = null;
+const fail = e => { $("error").textContent = e.message || String(e); $("result").hidden = true; };
+function save(blob,name){ const a=el("a",{href:URL.createObjectURL(blob),download:name}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),10000); }
+async function load(kind,buf,name){ setBook(kind, await readBook(buf), name); $("error").textContent=""; }
+for(const [id,kind] of [["fileMaster","master"],["fileSubmit","submit"]])
+  $(id).onchange = async e => {
+    const f=e.target.files[0]; if(!f) return;
+    try{ await load(kind, await f.arrayBuffer(), f.name); }
+    catch(err){ state[kind]=null; $(kind==="master"?"mapMaster":"mapSubmit").replaceChildren(); fail(err); }
+  };
+/* ---------- 랜덤 가짜 데이터: 가짜 마스터로 300건 묶음을 만들고 오류를 섞는다 ---------- */
+function randomRows(master, opt, count, rand){
+  const pick = a => a[Math.floor(rand()*a.length)];
+  const rows = [], planted = [];
+  for(let no=1; no<=count; no++){
+    const m = pick(master), type = pick(["신설","신설","철거","재사용철거","재사용설치"]);
+    let name = m.name + (type==="신설" ? "" : `(${type})`), spec = m.spec, unit = m.unit, expect = "정상";
+    const g = ratesFor(m.name, opt);
+    const factor = (surcharges(m.note)||[]).reduce((a,x)=>a*(1+x.rate),1);
+    const ratio = type==="철거" ? g?.demo : type==="재사용철거" ? g?.reuse : 1;
+    let rate = round4(num(m.rate) * (type==="철거" ? 1 : factor) * (isFinite(ratio) ? ratio : 0.5));
+    const dice = rand();
+    if(!isFinite(ratio)) expect = "확인필요";
+    else if(dice<0.07){ unit = clean(unit)==="EA" ? "m" : "EA"; expect = "이상"; }
+    else if(dice<0.20){ rate = round4(rate*pick([1.2,1.5])+0.001); expect = "이상"; }
+    else if(dice<0.24){ name = name.replace(/[가-힣](?=[^가-힣]*(\(|$))/,"펵"); if(name.includes("펵")) expect = "이상"; }
+    else if(dice<0.29){ name = "미등록 " + name; expect = "확인필요"; }
+    else if(dice<0.33){ spec = spec.toLowerCase(); }
+    else if(dice<0.37){ rate = Number((rate+0.00002).toFixed(5)); }
+    rows.push([no,name,spec,unit,rate]); planted.push(expect);
+  }
+  return {rows, planted};
+}
+/* 300건 묶음: 씨앗값을 고정해 언제나 같은 300건이 만들어진다 */
+function seeded(a){ return () => { a=(a+0x6D2B79F5)>>>0; let t=Math.imul(a^(a>>>15),1|a); t^=t+Math.imul(t^(t>>>7),61|t); return ((t^(t>>>14))>>>0)/4294967296; }; }
+const BASE_RATES = {groups:[["전선관",.3,.4],["전등,등기구,박스,전선",.3,.5],["케이블,케이블덕트",.5,.9],["케이블트레이,트레이,금속덕트,분전반",.5,.8],["부스덕트,버스덕트,모선덕트",.3,NaN]]
+  .map(([keys,demo,reuse])=>({keys:keys.split(","), demo, reuse}))};
+let pool = null;
+async function loadPool(){
+  await load("master", await sampleBooks().master.arrayBuffer(), "가짜_마스터.xlsx");
+  if(!pool) pool = randomRows(records("master"), BASE_RATES, 300, seeded(20261223));
+  return pool;
+}
+const submitBook = rows => newBook([{name:"업체제출", widths:[6,32,14,8,10], rows:[["No","품명","규격","단위","공률"], ...rows]}]);
+$("sample").onclick = async () => {
+  try{
+    const {rows, planted} = await loadPool();
+    const idx = rows.map((_,i)=>i);
+    for(let i=0;i<50;i++){ const j=i+Math.floor(Math.random()*(idx.length-i)); [idx[i],idx[j]]=[idx[j],idx[i]]; }
+    const chosen = idx.slice(0,50).sort((a,b)=>a-b);
+    await load("submit", await submitBook(chosen.map(i=>rows[i])).arrayBuffer(), "가짜_정산내역서.xlsx");
+    $("run").click();
+    if($("result").hidden) return;
+    const same = last.results.filter((r,k)=>r.status===planted[chosen[k]]).length;
+    $("randNote").textContent = `가짜 데이터 300건 중 50건을 무작위로 뽑았습니다. 섞어 넣은 정답과 판정 일치: ${same} / 50건`;
+  }catch(e){ fail(e); }
+};
+$("sampleDown").onclick = async () => { try{ const {rows}=await loadPool(); save(sampleBooks().master,"가짜_마스터.xlsx"); save(submitBook(rows),"가짜_정산내역서_300건.xlsx"); }catch(e){ fail(e); } };
+$("run").onclick = () => {
+  try{
+    $("randNote").textContent="";
+    const results = review(); $("error").textContent="";
+    last = {results, base:state.submit.fileName.replace(/\.xlsx$/i,"")};
+    const card = (label,value,cls="") => el("div",{className:"count "+cls}, el("strong",{textContent:value}), label);
+    const count = k => results.filter(r=>r.status===k).length;
+    $("counts").replaceChildren(card("전체 검토",results.length), card("정상",count("정상"),"ok"), card("이상",count("이상"),"ng"), card("확인필요",count("확인필요"),"wait"), card("자동 수정",results.reduce((a,r)=>a+r.fixes.length,0)));
+    const tr = (tag,vals,cls="") => el("tr",{className:cls}, ...vals.map(v=>el(tag,{textContent:v})));
+    const list = results.filter(r=>r.status!=="정상"||r.fixes.length);
+    $("preview").replaceChildren(tr("th",["행","품명","규격","판정과 내용"]),
+      ...list.slice(0,200).map(r=>tr("td",[r.row,r.name,r.spec,message(r)], r.status==="이상"?"bad":r.status==="확인필요"?"hold":"")));
+    $("result").hidden=false;
+    $("result").scrollIntoView({block:"start"});
+  }catch(e){ fail(e); }
+};
+// 기준이나 열을 바꾸면 이전 결과를 내려받지 못하게 숨긴다
+document.addEventListener("change", e => { if(!e.target.matches("input[type=file]")) $("result").hidden=true; });
+$("dlMarked").onclick = () => { try{ save(markedBook(last.results), last.base+"_AI검토.xlsx"); }catch(e){ $("error").textContent=e.message; } };
+$("dlDetail").onclick = () => save(detailBook(last.results), "(ai검토)"+last.base+"_상세내용.xlsx");
+</script>
+</body>
+</html>
