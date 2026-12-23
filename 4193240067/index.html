@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>기초말뚝 공법 검토 Agent</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--fg:#1f2328;--mut:#666f7a;--line:#dcd9d0;--acc:#1d5fa8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+main{max-width:1080px;margin:auto;padding:20px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 8px}
+.mut{color:var(--mut);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:14px}
+.ctl{display:flex;gap:22px;flex-wrap:wrap;align-items:center}input[type=number]{width:90px}
+svg{width:100%;height:auto;display:block}.bh{cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+#ed td:last-child{white-space:nowrap}.big{font-size:24px;font-weight:700;color:var(--acc)}.no{color:#b3261e}.ok{color:#1b7a3d}.wait{color:#a45c00}
+button[aria-pressed=true]{background:var(--acc);color:#fff;border:1px solid var(--acc);border-radius:4px}
+.hero{grid-column:1/-1;background:#0a1221;border-radius:12px;overflow:hidden}.hero canvas{display:block;width:100%}
+.heroBar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:8px}.heroBar button{font:inherit;font-size:13px;padding:6px 12px;border-radius:16px;border:1px solid #33486b;background:#14213a;color:#dbe6f7}.heroBar button[aria-pressed=true]{background:#3b8cf0;border-color:#3b8cf0;color:#fff}
+.heroNote{color:#7f93b3;font-size:12px;text-align:center;padding:0 8px 10px}
+.tabs{display:flex;gap:8px;margin-top:12px}.tabs button{font:inherit;padding:8px 18px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}.tabs button[aria-selected=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}.dash .card{margin:0}.dash ul,.dash ol{padding-left:20px;margin:6px 0}@media(max-width:760px){.dash{grid-template-columns:minmax(0,1fr)}main{padding:12px}}
+.nums{display:flex;gap:10px}.nums div{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;font-size:13px}.nums b{display:block;font-size:24px}
+#draft td:first-child,#draft td:nth-child(4),#draft td:nth-child(5){white-space:nowrap}#draft td,#draft th{padding:6px 4px;word-break:keep-all}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:14px;padding:2px 10px;margin:0 6px 6px 0;font-size:13px}.chip.hold{color:#a45c00;border-color:#a45c00}
+</style></head><body><main>
+<h1>기초말뚝 공법 검토 Agent</h1>
+<div class="mut">시연용 가상 데이터입니다. 판정 규칙은 일반 기준 초안이며 실제 설계에는 토질·구조 기술자의 검토가 필요합니다.</div>
+<div role="tablist" class="tabs"><button role="tab" id="t1" aria-selected="true">검토 결과</button><button role="tab" id="t2" aria-selected="false">3D 시연</button></div>
+<div id="dash" class="dash">
+<section class="hero" aria-label="판정 과정 애니메이션">
+<canvas id="hero" role="img" aria-label="시추공별 판정 결과: BH-1 SIP 매입 추천, BH-2 SDA 매입 추천, BH-3 PRD 추천"></canvas>
+<div class="heroBar"><button data-scene="all">전체</button><button data-scene="BH-1">BH-1</button><button data-scene="BH-2">BH-2</button><button data-scene="BH-3">BH-3</button><button id="heroPlay">❚❚ 멈춤</button></div>
+<div class="heroNote">판정 결과를 보여 주는 개념도 · 가상 데이터 · 지반 해석이 아닙니다</div>
+</section>
+<section class="card" id="summary"><h2>요약</h2><p><b>지층 조건별 기초말뚝 공법 검토 초안 작성</b></p><p>AI가 주상도와 현장 조건으로 적용 불가 공법·추천안·근거를 정리하고, 담당 기술자가 원본과 대조해 확정합니다.</p>
+<div class="nums"><div><b>2</b>입력 파일</div><div><b>4</b>시추공</div><div><b class="wait">2</b>미확인</div></div><p><span class="chip ">BH-1 SIP 매입</span><span class="chip ">BH-2 SDA 매입</span><span class="chip ">BH-3 PRD</span><span class="chip hold">BH-4 판정 보류</span></p></section>
+<section class="card" id="inputs"><h2>입력 파일 <span class="mut">가상 데이터</span></h2><table><tr><th>파일명</th><th>섹션</th><th>역할</th></tr>
+<tr><td>시추주상도_가상.csv</td><td>시추공·심도·지층명·N값·기사</td><td>지층 분류, 지지층 확인</td></tr>
+<tr><td>현장조건_가상.csv</td><td>지하수위·도심지·기둥하중·기둥수·장비대수·착공일</td><td>제외 규칙, 본수·일정 산정</td></tr></table></section>
+<section class="card" id="draft"><h2>초안 <span class="mut">요약 5줄</span></h2><ol><li>시추공 4건 중 3건은 검토 가능, 1건(BH-4)은 판정 보류입니다.</li><li>추천은 BH-1 SIP 매입(2027-02-04 완료 예정), BH-2 SDA 매입(02-17), BH-3 PRD(02-13)입니다.</li><li>직항타는 검토 가능한 3건 모두 도심지 소음·진동(R1)으로 제외됩니다.</li><li>BH-4는 GL-12~16m 모래층 N값과 지지층 확인을 위한 추가 조사 자료가 필요합니다.</li><li>확정 전 지층 분류 원본 대조, 지지력 계산, 시험시공이 필요하고, BH-3은 대안(현장타설, 비용지수 111)과 차이가 작아 견적 확인이 필요합니다.</li></ol>
+<div style="overflow-x:auto"><table><tr><th>시추공</th><th>추천</th><th>대안 (비용지수)</th><th>길이</th><th>작업일·완료</th></tr><tr><td>BH-1</td><td class="ok">SIP 매입</td><td>SDA 매입 (137)</td><td>14m</td><td>29일<br>02/04 완료</td></tr><tr><td>BH-2</td><td class="ok">SDA 매입</td><td>PRD (215)</td><td>16m</td><td>37일<br>02/17 완료</td></tr><tr><td>BH-3</td><td class="ok">PRD</td><td>현장타설(RCD·올케이싱) (111)</td><td>13m</td><td>34일<br>02/13 완료</td></tr><tr><td>BH-4</td><td class="wait">판정 보류</td><td>—</td><td>—</td><td>—</td></tr></table></div>
+<p class="mut">비용지수는 추천안을 100으로 한 상대값입니다. 일정은 2027-01-01 착공, 주 6일, 이동 15분 가정입니다.<br>고정 순서: 요약 → 시추공별 판정 → 지층 분류·근거 → 공법별 사유 → 미확인 → 서명란</p></section>
+<section class="card" id="gate"><h2>사람 확인 <span class="mut">Human Gate</span></h2><p><b class="wait">미확인</b></p><ul><li>BH-4: 모래층(GL-12~16m) N값 누락</li><li>BH-4: 지지층(N 50 이상 풍화암, 두께 3m 이상) 미확인</li></ul>
+<p><b>확정 전 확인</b></p><ul><li>BH-1: PRD 적용 시 해머 소음 대책</li><li>BH-2: 말뚝 길이 15m 초과: 이음 검토</li><li>BH-2: PRD 적용 시 해머 소음 대책</li><li>BH-3: PRD 적용 시 해머 소음 대책</li><li>BH-3: 전석층 현장타설은 RCD 배출 곤란: 올케이싱 검토</li><li>BH-3: 대안 현장타설(RCD·올케이싱)과 비용지수 차이가 작음(100 대 111): 하중·견적에 따라 추천이 바뀔 수 있음</li><li>지층 분류를 주상도 원본과 대조</li><li>지지력 계산, 시험시공, 기준값(가정) 확인</li></ul>
+<table><tr><th>구분</th><th>성명</th><th>서명</th><th>일자</th></tr><tr><td>주상도 원본 대조</td><td></td><td></td><td></td></tr><tr><td>토질·기초 검토</td><td></td><td></td><td></td></tr><tr><td>설계 팀장 승인</td><td></td><td></td><td></td></tr></table>
+<p><b>자동 발송 없음.</b> 공법 확정과 승인은 사람이 합니다.</p></section>
+</div>
+<div id="demo" style="display:none">
+<div class="mut" style="margin-top:10px">조건을 바꿔 보는 시연 화면입니다. 여기서 바꾼 값은 검토 결과 탭에 반영되지 않습니다.</div>
+<div class="card ctl">
+<label><input type="checkbox" id="urban" checked> 도심지 (소음·진동 제한)</label>
+<label>기둥 하중 <input type="number" id="load" value="5000" step="500" min="0"> kN</label>
+<label>선택 시추공 지하수위 GL- <input type="number" id="gwl" step="0.5" min="0"> m</label>
+</div>
+<div class="card"><h2>지층 직접 구성 <span class="mut">위에서부터 지표면 순서입니다. 바꾸면 "직접 구성" 시추공에 바로 반영됩니다</span></h2>
+<div style="overflow-x:auto"><table id="ed"></table></div>
+<div class="ctl" style="margin-top:8px"><button id="addL">+ 지층 추가</button><label>기존 시추공에서 가져오기 <select id="copy"><option value="">선택</option><option value="0">BH-1</option><option value="1">BH-2</option><option value="2">BH-3</option></select></label><label>지하수위 GL- <input type="number" id="cgwl" step="0.5" min="0" value="4"> m</label><b id="cres"></b></div></div>
+<div class="card"><h2>지층 단면과 추천 공법 <span class="mut">시추공을 누르면 근거가 보입니다</span></h2><div class="ctl" style="margin-bottom:6px"><button id="b3" aria-pressed="true">3D</button><button id="b2" aria-pressed="false">2D</button>
+<span id="rot" class="ctl"><label>회전 <input type="range" id="yaw" min="-180" max="180" value="35"></label><label>기울기 <input type="range" id="pit" min="5" max="60" value="22"></label><span class="mut">그림을 끌어서 돌릴 수도 있습니다</span></span></div>
+<div id="box3" style="overflow-x:auto"><canvas id="c3" width="976" height="600" style="width:100%;min-width:760px;height:auto;touch-action:pan-y;cursor:grab" role="img" aria-label="시추공별 3D 지층과 말뚝"></canvas></div>
+<div id="leg" class="mut ctl"></div>
+<svg id="sec" viewBox="0 0 976 520" style="display:none" role="img" aria-label="지층 단면도"></svg></div>
+<div class="card"><h2>공법 비교 시뮬레이션 <span class="mut" id="simName"></span></h2>
+<div class="ctl"><button id="play">▶ 재생</button><label>속도 <select id="spd"><option value="1">1배</option><option value="2" selected>2배</option><option value="4">4배</option></select></label><b id="clock" style="min-width:150px"></b><label style="flex:1;display:flex;gap:8px">진행 <input type="range" id="tl" min="0" max="1000" value="0" style="flex:1"></label></div>
+<div class="ctl" style="margin:6px 0"><button id="v3" aria-pressed="true">3D</button><button id="v2" aria-pressed="false">2D</button><span class="mut">3D 그림을 끌면 돌아갑니다</span></div>
+<div style="overflow-x:auto"><canvas id="s3c" width="1216" height="600" style="width:100%;min-width:760px;height:auto;touch-action:pan-y;cursor:grab" role="img" aria-label="공법별 3D 시공 과정"></canvas></div>
+<div id="simBox" style="overflow-x:auto;display:none"><svg id="sim" viewBox="0 0 1000 450" style="min-width:760px" role="img" aria-label="공법별 시공 과정 비교"></svg></div>
+<div class="mut">시공 순서와 문제 상황을 설명하는 개념도입니다. 지반 해석이 아니며 시간은 말뚝 1본당 가정값입니다.</div></div>
+<div class="grid"><div class="card" id="res"></div><div class="card" id="lay"></div></div>
+<div class="card"><h2>공법별 특성</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px"><div style="border:1px solid var(--line);border-top:4px solid #7b8794;border-radius:8px;padding:10px;font-size:13px"><b style="color:#7b8794;font-size:15px">직항타</b><p>기성 PHC말뚝을 해머로 때려 지지층까지 박습니다.</p><p><b class="ok">장점</b><br>빠르고 경제적. 타격 관입량으로 지지력을 확인하기 쉬움</p><p><b class="no">단점</b><br>소음·진동이 큼. 말뚝 머리 파손 가능. 전석층 관입 곤란</p><p><b>적합 조건</b><br>민원 우려가 없고 장애층이 없는 지반</p></div><div style="border:1px solid var(--line);border-top:4px solid #1d5fa8;border-radius:8px;padding:10px;font-size:13px"><b style="color:#1d5fa8;font-size:15px">SIP 매입</b><p>오거로 먼저 구멍을 뚫고 시멘트풀을 넣은 뒤 PHC말뚝을 삽입해 가볍게 타격합니다.</p><p><b class="ok">장점</b><br>저소음·저진동. 매입말뚝 중 비교적 경제적</p><p><b class="no">단점</b><br>공벽이 무너지는 지반에 불리. 시멘트풀 품질 관리와 재하시험 확인 필요</p><p><b>적합 조건</b><br>도심지, 공벽이 유지되는 점토·풍화토</p></div><div style="border:1px solid var(--line);border-top:4px solid #0f8b7e;border-radius:8px;padding:10px;font-size:13px"><b style="color:#0f8b7e;font-size:15px">SDA 매입</b><p>안쪽 오거와 바깥 케이싱으로 동시에 뚫고, 말뚝을 넣은 뒤 케이싱을 뽑습니다.</p><p><b class="ok">장점</b><br>케이싱이 공벽을 지켜 붕괴성 지반에 대응. 저소음·저진동</p><p><b class="no">단점</b><br>SIP보다 장비가 크고 비용·시간이 늘어남. 큰 전석에는 한계</p><p><b>적합 조건</b><br>지하수가 높은 모래·매립층</p></div><div style="border:1px solid var(--line);border-top:4px solid #8a4fb5;border-radius:8px;padding:10px;font-size:13px"><b style="color:#8a4fb5;font-size:15px">PRD</b><p>에어해머와 케이싱으로 뚫고 강관말뚝을 넣은 뒤 그라우팅합니다.</p><p><b class="ok">장점</b><br>전석·암반 천공 가능. 수직도 확보에 유리</p><p><b class="no">단점</b><br>비용이 높음. 해머 소음·분진. 지하수가 많으면 효율 저하</p><p><b>적합 조건</b><br>전석층, 암반 근입이 필요한 지반</p></div><div style="border:1px solid var(--line);border-top:4px solid #b3541e;border-radius:8px;padding:10px;font-size:13px"><b style="color:#b3541e;font-size:15px">현장타설(RCD·올케이싱)</b><p>큰 구멍을 굴착하고 철근망을 넣은 뒤 콘크리트를 타설합니다. 올케이싱은 전 구간 케이싱, RCD는 물을 역순환해 굴착토를 배출합니다.</p><p><b class="ok">장점</b><br>대구경으로 큰 하중 지지. 말뚝 본수를 줄일 수 있음</p><p><b class="no">단점</b><br>비용이 크고 넓은 작업장이 필요. 슬라임 제거와 콘크리트 품질 관리가 중요</p><p><b>적합 조건</b><br>고층·교량 등 대하중, 암반 근입</p></div></div></div>
+<div class="card"><h2>공법별 공정 일정 <span class="mut" id="schName"></span></h2>
+<div class="ctl"><label>착공일 <input type="date" id="start" value="2027-01-01"></label><label>기둥 수 <input type="number" id="cols" value="40" min="1"></label><label>항타·천공 장비 <input type="number" id="rigs" value="1" min="1"> 대</label><label>다음 공 이동·거치 <input type="number" id="move" value="15" min="0" step="5"> 분</label><label>근무 <select id="week"><option value="6" selected>주 6일 (일·공휴일 휴무)</option><option value="5">주 5일 (토·일·공휴일 휴무)</option><option value="7">휴무 없음</option></select></label></div>
+<div class="mut">장비 1대가 한 공을 시공하고 다음 공으로 이동하는 것을 반복합니다. 하루 8시간 기준이며, 끝나지 않은 공은 다음 작업일에 이어서 하는 것으로 계산합니다.</div>
+<div class="ctl" style="margin-top:8px"><label style="flex:1;display:flex;gap:8px">날짜를 옮겨 보기 <input type="range" id="day" min="0" max="1" value="0" style="flex:1"></label><b id="dayT" style="min-width:150px"></b></div>
+<div style="overflow-x:auto"><svg id="gantt" viewBox="0 0 1000 270" style="min-width:760px" role="img" aria-label="공법별 공정 일정표"></svg></div>
+<div style="overflow-x:auto"><table id="schT"></table></div>
+<div class="mut">착공일이 휴무일이면 다음 작업일에 시작합니다. 공휴일은 2027년 월력요항 기준이며 2028년 이후와 임시공휴일은 반영하지 않았습니다. 이동·거치 시간과 시공시간은 가정값이고, 장비 반입·조립, 우천·동절기, 양생, 재하시험 기간은 넣지 않았습니다.</div></div>
+<div class="card"><h2>상대 비용·공기 비교 <span class="mut" id="ecoName"></span></h2>
+<div class="mut">비용지수는 추천 공법을 100으로 한 상대값이며 금액이 아닙니다. 모든 계수는 시연용 가정값이고 본당 지지력은 지층·길이에 따라 달라지지 않습니다. 파란 칸은 바꿔 볼 수 있습니다. 1일 8시간 기준입니다.</div>
+<div style="overflow-x:auto"><table id="eco"></table></div>
+<div class="mut">1본 시공시간은 가정값입니다. 지층·말뚝 길이·직경에 따라 크게 달라집니다.</div></div>
+<div class="card"><h2>판정 기준 <span class="mut">수치는 시연용 가정값</span></h2><table>
+<tr><th style="width:110px">구분</th><th>내용</th></tr>
+<tr><td>지지층</td><td>N 50 이상 풍화암이 3m 이상 이어지는 첫 구간</td></tr>
+<tr><td class="wait">판정 보류</td><td>N값·지하수위·기둥 하중 누락, 지지층 없음, 지지층 아래에 N 30 미만 층</td></tr>
+<tr><td>R1</td><td>도심지(소음·진동 제한): 직항타 제외</td></tr>
+<tr><td>R2</td><td>전석층이 이어져 1m 이상: 직항타, SIP, SDA 제외</td></tr>
+<tr><td>R3</td><td>지하수위 아래의 N 30 미만 모래·매립층 또는 N 4 이하 점토층이 이어져 2m 이상: SIP 제외</td></tr>
+<tr><td>R4</td><td>기둥 하중 10,000kN 초과: 현장타설만 적용</td></tr>
+<tr><td>추천</td><td>남은 공법 중 비용지수가 가장 낮은 것</td></tr></table></div>
+<div class="card"><h2>공법별 판정</h2><table id="tb"></table></div>
+</div>
+</main>
+<script>
+/* 지층: [이름, 두께m, N값(null=누락), 종류] 종류: fill, clay, sand, boulder, weathered, rock */
+const BH=[
+{id:'BH-1',gwl:8,L:[['매립층',3,8,'fill'],['실트질 점토',4,6,'clay'],['풍화토',6,25,'weathered'],['풍화암',5,50,'rock']]},
+{id:'BH-2',gwl:2.5,L:[['매립층',3,7,'fill'],['퇴적 모래',7,12,'sand'],['풍화토',5,30,'weathered'],['풍화암',5,50,'rock']]},
+{id:'BH-3',gwl:5,L:[['매립층',4,10,'fill'],['전석 섞인 자갈',5,40,'boulder'],['풍화토',3,32,'weathered'],['풍화암',5,50,'rock']]},
+{id:'BH-4',gwl:3,L:[['매립층',3,5,'fill'],['연약 점토',9,3,'clay'],['퇴적 모래',4,null,'sand'],['풍화토',4,28,'weathered']]},
+{id:'직접 구성',gwl:4,L:[['매립층',3,8,'fill'],['퇴적 모래',4,15,'sand'],['풍화토',5,30,'weathered'],['풍화암',5,50,'rock']]}];
+const TYPES=[['매립층',8,'fill'],['실트질 점토',6,'clay'],['연약 점토',3,'clay'],['퇴적 모래',15,'sand'],['전석 섞인 자갈',40,'boulder'],['풍화토',30,'weathered'],['풍화암',50,'rock']];
+const M=['직항타','SIP 매입','SDA 매입','PRD','현장타설(RCD·올케이싱)'];
+const COL=['#7b8794','#1d5fa8','#0f8b7e','#8a4fb5','#b3541e'];
+const FILL={fill:'#cbb894',clay:'#a9bcae',sand:'#ecd98f',boulder:'#b9a38c',weathered:'#d79f72',rock:'#8d8f93'};
+/* 가정값: [본당 허용지지력 kN, m당 비용계수(SIP=1), 1본 시공시간 h, 장비 1대 반입계수] */
+const P=[[1400,0.75,0.5,125],[1200,1,0.9,187.5],[1200,1.375,1.2,250],[1800,5,2,375],[6000,16.25,8,625]];
+const num=(id,d)=>{const e=typeof document!=='undefined'&&document.getElementById(id);const v=e?parseFloat(e.value):d;return v>0?v:d};
+function est(i,sup,load){const [cap,unit,hr,mob]=P[i],cols=Math.max(1,Math.round(num('cols',40))),rigs=Math.max(1,Math.round(num('rigs',1))),per=Math.ceil(load/cap),n=per*cols,L=sup+1;
+ return{per,n,L,cost:n*L*unit+mob*rigs,days:Math.ceil(n*(hr*60+(typeof moveMin==='function'?moveMin():15))/(480*rigs)-1e-9)}}
+function judge(b,urban,load){const r=rules(b,urban,load);
+ if(!r.hold){r.ok.sort((x,y)=>est(x,r.sup,load).cost-est(y,r.sup,load).cost);r.pick=r.ok[0];r.alt=r.ok[1];if(urban&&r.ok.includes(3))r.flags.push('도심지 PRD 적용 시 해머 소음 대책');
+  if(boulderZone(b,r.sup)&&r.ok.includes(4))r.flags.push('전석층 현장타설은 RCD 배출 곤란: 올케이싱 검토');
+  if(r.alt!==undefined){const x=Math.round(est(r.alt,r.sup,load).cost/est(r.pick,r.sup,load).cost*100);if(x<=120)r.flags.push('대안 '+M[r.alt]+'과 비용지수 차이가 작음(100 대 '+x+'): 하중·견적에 따라 추천이 바뀔 수 있음')}}
+ return r}
+const MINT=3; /* 가정값: 지지층 최소 두께 m */
+function support(b){const L=b.L,hard=l=>l[3]==='rock'&&l[2]>=50;let d=0,i=0;
+ while(i<L.length){if(!hard(L[i])){d+=L[i][1];i++;continue}
+  let t=0,j=i;while(j<L.length&&hard(L[j])){t+=L[j][1];j++}
+  if(t>=MINT)return{sup:d,weak:L.slice(j).filter(l=>l[2]!==null&&l[2]<30)};
+  d+=t;i=j}
+ return{sup:null,weak:[]}}
+/* 이어진 층의 두께를 합산해 문제 구간의 시작·끝 심도를 찾는다 */
+function zone(b,sup,part,min){let top=0,start=null,len=0;
+ for(const l of b.L){if(top>=sup+1)break;const s=part(l,top);
+  if(s){if(start===null)start=s[0];len+=s[1]-s[0]}else{if(len>=min)break;start=null;len=0}
+  top+=l[1]}
+ return len>=min?[start,start+len]:null}
+const boulderZone=(b,sup)=>zone(b,sup,(l,top)=>l[3]==='boulder'?[top,top+l[1]]:null,1);
+const collapseZone=(b,sup)=>zone(b,sup,([n,t,N,k],top)=>{const w=Math.max(top,b.gwl);
+ return((k==='sand'||k==='fill')&&N<30||k==='clay'&&N<=4)&&top+t>w?[w,top+t]:null},2);
+function rules(b,urban,load){
+ const {sup,weak}=support(b),miss=[];
+ for(const [n,t,N] of b.L)if(N===null)miss.push(n+' N값 누락');
+ if(sup===null)miss.push('지지층(N 50 이상 풍화암, 두께 '+MINT+'m 이상) 미확인');
+ if(weak.length)miss.push('지지층 아래 연약층('+weak.map(l=>l[0]).join(', ')+') 존재');
+ if(!Number.isFinite(b.gwl))miss.push('지하수위 누락');
+ if(!(load>0))miss.push('기둥 하중 누락');
+ if(miss.length)return{hold:miss,sup,flags:[],out:{}};
+ const out={},flags=[],ex=(i,w)=>(out[i]=out[i]||[]).push(w);
+ const bz=boulderZone(b,sup),cz=collapseZone(b,sup);
+ if(bz){const w='R2 전석층(GL-'+bz[0]+'m, 합산 '+(bz[1]-bz[0])+'m): ';ex(0,w+'타입 중 말뚝 손상·관입 불가 우려');ex(1,w+'일반 오거 천공 곤란');ex(2,w+'전석 구간 천공 곤란')}
+ if(cz)ex(1,'R3 GL-'+cz[0]+'~'+cz[1]+'m: 지하수 아래 느슨하거나 연약한 층, 공벽 붕괴 우려');
+ let top=0;
+ for(const [n,t,N,k] of b.L){
+  if(top<sup){if(k==='rock'&&N>=50)flags.push('지지층 위 얇은 암층: 천공·관입 검토')}
+  top+=t}
+ const soft=zone(b,sup,([n,t,N,k],top)=>k==='clay'&&N<=4&&top<sup?[top,top+t]:null,5);
+ if(soft)flags.push('연약 점토 '+(soft[1]-soft[0])+'m: 부주면마찰력 검토');
+ if(sup+1>15)flags.push('말뚝 길이 15m 초과: 이음 검토');
+ if(urban)ex(0,'R1 도심지 소음·진동 제한');
+ if(load>10000){[0,1,2,3].forEach(i=>ex(i,'R4 기둥 하중 10,000kN 초과'))}
+ if(sup<5)flags.push('지지층이 얕음: 직접기초 검토');
+ const ok=M.map((_,i)=>i).filter(i=>!out[i]);
+ return{sup,out,flags,ok,pick:ok[0],alt:ok[1]}}
+let sel=0;
+const level=v=>Math.max(0,parseFloat(v)); /* 빈칸은 NaN(누락), 음수는 0 */
+function editor(){
+ const L=BH[4].L;
+ $('ed').innerHTML='<tr><th>심도(m)</th><th>지층 종류</th><th>두께(m)</th><th>N값 (비우면 누락)</th><th>순서·삭제</th></tr>'+(()=>{let d=0;return L.map(([n,t,N],i)=>{const f=d;d+=t;
+  return`<tr><td class="dp">${f}~${d}</td><td><select data-i="${i}" data-f="type" aria-label="${i+1}번 지층 종류">${TYPES.map(y=>`<option${y[0]===n?' selected':''}>${y[0]}</option>`).join('')}</select></td><td><input type="number" data-i="${i}" data-f="t" value="${t}" min="0.5" max="30" step="0.5" aria-label="${i+1}번 두께"></td><td><input type="number" data-i="${i}" data-f="N" value="${N===null?'':N}" min="0" aria-label="${i+1}번 N값"></td><td><button data-i="${i}" data-f="up" aria-label="${i+1}번 위로" ${i?'':'disabled'}>▲</button> <button data-i="${i}" data-f="down" aria-label="${i+1}번 아래로" ${i<L.length-1?'':'disabled'}>▼</button> <button data-i="${i}" data-f="del" aria-label="${i+1}번 삭제" ${L.length>1?'':'disabled'}>✕</button></td></tr>`}).join('')})()}
+function custom(){sel=4;$('gwl').value=$('cgwl').value=Number.isFinite(BH[4].gwl)?BH[4].gwl:'';stopSim();T=0;$('tl').value=0;draw()}const $=i=>document.getElementById(i);
+function txt(x,y,s,a){return `<text x="${x}" y="${y}" ${a||''}>${s}</text>`}
+/* 공정 일정: 날짜는 UTC 자정의 밀리초로 다룬다 */
+const DAY=864e5,HOL=new Set('01-01 02-06 02-07 02-08 02-09 03-01 05-01 05-03 05-05 05-13 06-06 07-17 07-19 08-15 08-16 09-14 09-15 09-16 10-03 10-04 10-09 10-11 12-25 12-27'.split(' ').map(x=>'2027-'+x));
+const iso=t=>new Date(t).toISOString().slice(0,10),md=t=>{const d=new Date(t);return(d.getUTCMonth()+1)+'/'+d.getUTCDate()},full=t=>iso(t)+' ('+'일월화수목금토'[new Date(t).getUTCDay()]+')';
+function isWork(t,week){if(week===7)return true;const w=new Date(t).getUTCDay();return w!==0&&!(week===5&&w===6)&&!HOL.has(iso(t))}
+function workDates(start,n,week){const a=[];for(let t=start;a.length<n;t+=DAY)if(isWork(t,week))a.push(t);return a}
+const moveMin=()=>{const e=typeof document!=='undefined'&&document.getElementById('move'),v=e?parseFloat(e.value):15;return v>=0?v:15};
+function sch(){
+ const b=BH[sel],load=parseFloat($('load').value),r=judge(b,$('urban').checked,load);
+ $('schName').textContent=b.id+' 기준';
+ const start=Date.parse($('start').value),week=+$('week').value,rigs=Math.max(1,Math.round(num('rigs',1))),move=moveMin();
+ const msg=r.hold?'자료가 부족해 일정을 계산하지 않습니다.':!Number.isFinite(start)?'착공일을 입력하세요.':'';
+ const E=msg?[]:M.map((_,i)=>est(i,r.sup,load));
+ if(msg||Math.max(...E.map(e=>e.days))>1500){$('gantt').innerHTML=txt(500,130,msg||'작업일이 1,500일을 넘습니다. 기둥 수나 장비 대수를 확인하세요.','text-anchor="middle" fill="#a45c00" font-size="16"');$('schT').innerHTML='';$('dayT').textContent='';$('day').disabled=true;return}
+ const W=E.map(e=>workDates(start,e.days,week)),end=Math.max(...W.map(w=>w[w.length-1])),span=Math.round((end-start)/DAY)+1;
+ $('day').disabled=false;$('day').max=span-1;const cur=start+Math.min(+$('day').value,span-1)*DAY;$('dayT').textContent=full(cur);
+ const x0=170,px=690/span,X=t=>x0+(t-start)/DAY*px;
+ let s='';
+ if(span<=200)for(let t=start;t<=end;t+=DAY)if(!isWork(t,week))s+=rect(X(t),24,px,235,'#eceae3');
+ for(let t=start;t<=end;t+=DAY){const d=new Date(t),f=d.getUTCDate();if(t===start||f===1)s+=`<line x1="${X(t)}" y1="18" x2="${X(t)}" y2="260" stroke="#c9c5ba"/>`+(t!==start||f<22?txt(X(t)+3,16,span>400?(d.getUTCMonth()+1):(d.getUTCMonth()+1)+'월','font-size="11" fill="#666f7a"'):'')}
+ M.forEach((m,i)=>{const y=32+i*46,e=E[i],w=W[i],last=w[w.length-1],bad=r.out[i],cycle=P[i][2]*60+move;
+  const worked=w.filter(t=>t<=cur).length,done=Math.min(e.n,Math.floor(worked*480*rigs/cycle+1e-9));
+  s+=txt(8,y+12,m,`font-size="13" font-weight="700" fill="${bad?'#8a8f96':COL[i]}"`)+txt(8,y+27,bad?'부적합 (참고용)':i===r.pick?'★ 추천':'적용 가능',`font-size="11" fill="${bad?'#b3261e':'#666f7a'}"`);
+  s+=rect(X(w[0]),y,X(last+DAY)-X(w[0]),18,bad?'#c9c9c9':COL[i],'opacity=".35" rx="3"');
+  if(worked)s+=rect(X(w[0]),y,X(w[worked-1]+DAY)-X(w[0]),18,bad?'#a9a9a9':COL[i],'rx="3"');
+  s+=txt(X(last+DAY)+6,y+13,md(last)+' 완료','font-size="12" font-weight="700"')+txt(x0+2,y+32,`${md(cur)} 누적 ${done} / ${e.n}본`,'font-size="11" fill="#444"')});
+ s+=`<line x1="${X(cur)+px/2}" y1="20" x2="${X(cur)+px/2}" y2="262" stroke="#b3261e" stroke-width="2"/>`;
+ $('gantt').innerHTML=s;
+ $('schT').innerHTML='<tr><th>공법</th><th>총 본수</th><th>1공 주기 (시공+이동)</th><th>하루 본수</th><th>작업일</th><th>첫 작업일</th><th>완료일</th><th>달력일</th></tr>'+M.map((m,i)=>{const e=E[i],w=W[i],last=w[w.length-1],cycle=P[i][2]*60+move;
+  return`<tr><td>${m}${r.out[i]?' <span class="no" style="font-size:12px">부적합</span>':i===r.pick?' <span class="ok">★</span>':''}</td><td>${e.n}본<br><span class="mut" style="font-size:12px">기둥 ${e.n/e.per} × ${e.per}본</span></td><td>${hm(cycle/60)}</td><td>약 ${(480*rigs/cycle).toFixed(1)}본</td><td><b>${e.days}일</b></td><td>${full(w[0])}</td><td><b>${full(last)}</b></td><td>${Math.round((last-start)/DAY)+1}일</td></tr>`}).join('')}
+function eco(){
+ const b=BH[sel],load=parseFloat($('load').value),r=judge(b,$('urban').checked,load);
+ $('ecoName').textContent=b.id+' 기준';
+ if(r.hold){$('eco').innerHTML='<tr><td class="wait">자료가 부족해 비교하지 않습니다.</td></tr>';return}
+ const E=M.map((_,i)=>est(i,r.sup,load)),max=Math.max(...E.map(e=>e.cost));
+ const inp=(i,k,w)=>`<input type="number" data-m="${i}" data-k="${k}" value="${P[i][k]}" min="0" step="any" aria-label="${M[i]} ${['지지력','비용계수','시공시간','반입계수'][k]}" style="width:${w}px;background:#e8f0fb;border:1px solid #9bb7dc">`;
+ $('eco').innerHTML='<tr><th>공법</th><th>본당 지지력(kN)</th><th>1본 시간(h)</th><th>총 본수×길이</th><th>비용지수 (추천=100)</th><th>공기</th></tr>'+M.map((m,i)=>{const e=E[i],bad=r.out[i],x=Math.round(e.cost/E[r.pick].cost*100);
+  return`<tr><td>${m}<br><span class="mut">${['PHC D500','PHC D500','PHC D500','강관 D508','D1000'][i]}</span><br><span class="${bad?'no':i===r.pick?'ok':'mut'}" style="font-size:12px">${bad?'부적합':i===r.pick?'★ 추천 (적용 가능 중 최저)':'적용 가능'}</span></td><td>${inp(i,0,70)}</td><td>${inp(i,2,55)}</td><td>${e.n}본×${e.L}m</td><td style="min-width:130px"><b>${x}</b><div style="height:8px;width:${e.cost/max*100}%;background:${bad?'#c9c9c9':COL[i]}"></div></td><td>${e.days}일</td></tr>`}).join('')}
+function draw(){
+ const urban=$('urban').checked,load=parseFloat($('load').value),R=BH.map(b=>judge(b,urban,load));
+ const sc=Math.min(18,420/Math.max(...BH.map(b=>b.L.reduce((a,l)=>a+l[1],0),1))),y0=80;let s='<line x1="20" y1="80" x2="940" y2="80" stroke="#444" stroke-width="2"/>'+txt(20,72,'GL±0','font-size="13"');
+ BH.forEach((b,i)=>{if(i===3)return;const x=40+(i>3?i-1:i)*240,r=R[i];let d=0;
+  s+=`<g class="bh" data-i="${i}" tabindex="0" role="button" aria-label="${b.id} 선택">`;
+  s+=`<rect x="${x-8}" y="8" width="216" height="505" rx="8" fill="${i===sel?'#1d5fa814':'#0000'}" stroke="${i===sel?'#1d5fa8':'none'}"/>`;
+  s+=txt(x+100,30,b.id,'text-anchor="middle" font-weight="700" font-size="16"');
+  s+=txt(x+100,52,r.hold?'판정 보류':M[r.pick],`text-anchor="middle" font-size="15" font-weight="700" fill="${r.hold?'#a45c00':COL[r.pick]}"`);
+  b.L.forEach(([n,t,N,k])=>{const y=y0+d*sc,h=t*sc;s+=`<rect x="${x}" y="${y}" width="200" height="${h}" fill="${FILL[k]}" stroke="#fff"/>`+(h>=32?txt(x+8,y+15,n,'font-size="12"')+txt(x+8,y+29,'N='+(N===null?'?':N>=50?'50 이상':N),'font-size="12"'):h>=12?txt(x+8,y+h/2+4,n+' N='+(N===null?'?':N),'font-size="11"'):'');d+=t});
+  if(Number.isFinite(b.gwl)){const y=y0+b.gwl*sc;s+=`<line x1="${x}" y1="${y}" x2="${x+200}" y2="${y}" stroke="#1565c0" stroke-width="2" stroke-dasharray="6 4"/>`+txt(x+196,y-4,'▽ GWL','text-anchor="end" font-size="11" fill="#0d47a1"')}
+  if(!r.hold){const h=(r.sup+1)*sc;[112,140].forEach(px=>s+=`<rect x="${x+px}" y="${y0}" width="14" height="${h}" fill="${COL[r.pick]}" stroke="#222"/>`);s+=txt(x+133,y0+h+16,'L≈'+(r.sup+1)+'m','text-anchor="middle" font-size="13" font-weight="700"')}
+  s+='</g>'});
+ $('sec').innerHTML=s;
+ const b=BH[sel],r=R[sel];
+ $('res').innerHTML=`<h2>${b.id} 판정 결과</h2>`+(r.hold
+  ?`<div class="big wait">판정 보류</div><p>아래 자료를 보완해야 합니다.</p><ul>${r.hold.map(v=>`<li>${v}</li>`).join('')}</ul>`
+  :`<div class="big">${M[r.pick]}</div><p>대안: ${r.alt===undefined?'없음':M[r.alt]}<br>지지층 GL-${r.sup}m, 근입 1m 가정<br>추가 확인: ${[...r.flags,'지지력 계산','시험시공'].join(', ')}</p><div class="mut">지반·현장 조건을 통과한 공법 중 비용지수가 가장 낮은 것을 추천합니다. 본당 지지력은 지층과 무관한 가정값이며 부주면마찰력, 군말뚝·기초판 배치는 반영하지 않았습니다. 지지층 최소 두께 3m와 하중 10,000kN 기준도 가정값입니다.</div>`);
+ $('lay').innerHTML=`<h2>입력 주상도</h2><table><tr><th>심도(m)</th><th>지층</th><th>N값</th></tr>${(()=>{let d=0;return b.L.map(([n,t,N])=>{const f=d;d+=t;return`<tr><td>${f}~${d}</td><td>${n}</td><td>${N===null?'누락':N}</td></tr>`}).join('')})()}</table>`;
+ $('tb').innerHTML='<tr><th>공법</th><th>판정</th><th>사유</th></tr>'+M.map((m,i)=>`<tr><td>${m}</td>`+(r.hold?'<td class="wait">보류</td><td>자료 부족</td>':r.out[i]?`<td class="no">제외</td><td>${r.out[i].join('<br>')}</td>`:`<td class="ok">${i===r.pick?'추천':'적용 가능'}</td><td>제외 규칙 해당 없음</td>`)+'</tr>').join('');
+ sim();eco();sch();if(typeof NAMES!=='undefined')draw3();
+ const c=judge(BH[4],urban,load);$('cres').textContent='직접 구성 결과: '+(c.hold?'판정 보류':c.pick===undefined?'적용 가능 공법 없음':M[c.pick]);
+}
+
+const STEP=[['말뚝 세우기','타격 관입','지지층 도달'],['오거 천공','시멘트풀 주입','말뚝 삽입·경타'],['케이싱+오거 천공','주입·말뚝 삽입','케이싱 인발'],['케이싱+해머 천공','강관 삽입·그라우팅','케이싱 인발'],['케이싱 굴착','철근망 삽입','콘크리트 타설·인발']];
+let T=0,raf=0;
+const rect=(x,y,w,h,f,a)=>`<rect x="${x}" y="${y}" width="${w}" height="${Math.max(0,h)}" fill="${f}" ${a||''}/>`;
+const colorAt=(b,d)=>{let s=0;for(const l of b.L){s+=l[1];if(d<s)return FILL[l[3]]}return FILL.sand};
+function hm(h){const m=Math.round(h*60);return m<60?m+'분':Math.floor(m/60)+'시간'+(m%60?' '+m%60+'분':'')}
+function sim(){if(typeof NAMES!=='undefined')sim3();
+ const b=BH[sel],r=judge(b,$('urban').checked,parseFloat($('load').value));
+ $('simName').textContent=b.id+' 지층 기준 (위에서 시추공을 바꿀 수 있습니다)';
+ $('play').disabled=$('tl').disabled=!!r.hold;
+ if(r.hold){stopSim();$('clock').textContent='';$('sim').innerHTML=txt(500,200,'자료가 부족해 시뮬레이션하지 않습니다: '+r.hold.join(', '),'text-anchor="middle" fill="#a45c00" font-size="16"');return}
+ const hmax=Math.max(...P.map(v=>v[2])),now=T*hmax;
+ $('clock').textContent='경과 '+hm(now);
+ const sc=Math.min(16,320/Math.max(b.L.reduce((a,l)=>a+l[1],0),r.sup+1)),y0=80,end=y0+(r.sup+1)*sc;
+ /* 문제 발생 심도 */
+ const bz=boulderZone(b,r.sup),bould=bz&&bz[0],loose=collapseZone(b,r.sup);
+ let s='';
+ M.forEach((m,i)=>{
+  const x=i*200+10,c=x+90,H=P[i][2],tt=Math.min(1,now/H),B=i===4?[0,.6,.7,1]:[0,1/3,2/3,1],p=[0,1,2].map(k=>Math.min(1,Math.max(0,(tt-B[k])/(B[k+1]-B[k]))));s+=txt(c,20,m,`text-anchor="middle" font-weight="700" font-size="14" fill="${COL[i]}"`);
+  let d=0;b.L.forEach(([n,t,N,k])=>{s+=rect(x,y0+d*sc,180,t*sc,FILL[k],'stroke="#fff"')+(t*sc>=12?txt(x+4,y0+d*sc+Math.min(14,t*sc-2),n,'font-size="10"'):'');d+=t});
+  s+=`<line x1="${x}" y1="${y0+b.gwl*sc}" x2="${x+180}" y2="${y0+b.gwl*sc}" stroke="#1565c0" stroke-dasharray="5 4"/>`;
+  const blocked=bould!==null&&i<3, collapse=i===1&&loose!==null&&!blocked;
+  const stop=blocked?y0+bould*sc+6:end;
+  const depth=Math.min(y0+(end-y0)*p[0],stop), stuck=blocked&&y0+(end-y0)*p[0]>=stop, fail=stuck||(collapse&&p[0]>=1);
+  const hole=(w,f)=>rect(c-w/2,y0,w,depth-y0,f);
+  const casing=yb=>rect(c-17,y0-10,4,yb-y0+10,'#333')+rect(c+13,y0-10,4,yb-y0+10,'#333');
+  const pile=(yb,w)=>rect(c-w/2,yb-(end-y0),w,end-y0,COL[i],'stroke="#222"');
+  if(i===0){const yb=depth, len=end-y0;
+   s+=`<svg x="${x}" y="68" width="180" height="382" viewBox="0 68 180 382" overflow="hidden">`+rect(83,yb-len,14,len,COL[0],'stroke="#222"')+'</svg>';
+   if(p[0]>0&&p[0]<1&&!stuck)s+=rect(c-14,yb-len-14-6*Math.abs(Math.sin(T*150)),28,12,'#222');
+   if($('urban').checked&&p[0]>0&&p[0]<1)[24,42,60].forEach(q=>s+=`<path d="M${c-q} ${y0-4}A${q} ${q*0.6} 0 0 1 ${c+q} ${y0-4}" fill="none" stroke="#b3261e" stroke-width="2"/>`);
+   if(stuck)s+=`<path d="M${c-7} ${depth-34}l12 9-10 8 12 10-8 9" fill="none" stroke="#b3261e" stroke-width="3"/>`;
+  }else{
+   s+=hole(34,'#5b4a3a');
+   if(i>=2&&p[2]<1)s+=p[2]>0?casing(y0+(depth-y0)*(1-p[2])):casing(depth);
+   if(p[0]<1&&p[0]>0&&!stuck)s+=rect(c-3,y0-30,6,depth-y0+30,'#ddd')+`<path d="M${c-14} ${depth-12}h28l-14 12z" fill="#eee"/>`;
+   if(collapse&&p[0]>=1){const a=y0+loose[0]*sc,z=Math.min(y0+loose[1]*sc,end),g=16*Math.min(1,p[1]*2+.4);
+    s+=`<path d="M${c-17} ${a}L${c-17+g} ${(a+z)/2}L${c-17} ${z}ZM${c+17} ${a}L${c+17-g} ${(a+z)/2}L${c+17} ${z}Z" fill="${colorAt(b,loose[0])}" stroke="#b3261e" stroke-width="2"/>`}
+   else if(!blocked){
+    if(i===1||i===2){const q=i===1?p[1]:Math.min(1,p[1]*2);s+=rect(c-13,end-(end-y0)*q,26,(end-y0)*q,'#b9c4cc');
+     const ins=i===1?p[2]:Math.max(0,p[1]*2-1);if(ins>0)s+=`<svg x="${x}" y="68" width="180" height="382" viewBox="0 68 180 382" overflow="hidden">`+rect(83,y0-(end-y0)*(1-ins),14,end-y0,COL[i],'stroke="#222"')+'</svg>'}
+    if(i===3&&p[1]>0)s+=rect(c-13,end-(end-y0)*Math.max(0,p[1]*2-1),26,(end-y0)*Math.max(0,p[1]*2-1),'#b9c4cc')+`<svg x="${x}" y="68" width="180" height="382" viewBox="0 68 180 382" overflow="hidden">`+rect(83,y0-(end-y0)*(1-Math.min(1,p[1]*2)),14,end-y0,COL[i],'stroke="#222"')+'</svg>';
+    if(i===4){if(p[2]>0)s+=rect(c-15,end-(end-y0)*p[2],30,(end-y0)*p[2],COL[4]);
+     if(p[1]>0){const yb=y0+(end-y0)*p[1];[-9,0,9].forEach(o=>s+=`<line x1="${c+o}" y1="${y0}" x2="${c+o}" y2="${yb}" stroke="#222"/>`)}}
+   }
+  }
+  const why=r.out[i], done=tt>=1;
+  const stage=fail?(stuck?'전석층에서 관입·천공 곤란':'공벽 붕괴 우려'):T===0?'대기':done?'시공 완료':STEP[i][tt<B[1]?0:tt<B[2]?1:2];
+  s+=txt(c,44,stage,`text-anchor="middle" font-size="12" fill="${fail?'#b3261e':'#444'}"`);
+  s+=txt(c,60,fail?'시공 중단':hm(Math.min(now,H))+' / 1본 '+hm(H),'text-anchor="middle" font-size="11" fill="#666f7a"');
+  if(fail||done){const v=why?'✕ 부적합':i===r.pick?'★ 추천':'○ 적용 가능';
+   s+=txt(c,420,v,`text-anchor="middle" font-size="15" font-weight="700" fill="${why?'#b3261e':'#1b7a3d'}"`);
+   if(why)s+=txt(c,438,why.map(w=>({R1:'소음·진동',R2:'전석층',R3:'공벽 붕괴',R4:'하중 초과'})[w.slice(0,2)]).join(', '),'text-anchor="middle" font-size="11" fill="#b3261e"')}
+ });
+ $('sim').innerHTML=s}
+function stopSim(){cancelAnimationFrame(raf);raf=0;$('play').textContent='▶ 재생'}
+$('play').onclick=()=>{if(raf)return stopSim();if(T>=1)T=0;let last=null;$('play').textContent='❚❚ 멈춤';
+ const f=now=>{if(last!==null)T=Math.min(1,T+(now-last)*$('spd').value/24000);last=now;$('tl').value=T*1000;sim();if(!raf)return;if(T<1)raf=requestAnimationFrame(f);else stopSim()};raf=requestAnimationFrame(f)};
+$('tl').oninput=e=>{stopSim();T=e.target.value/1000;sim()};
+function pick(i){sel=i;stopSim();T=0;$('tl').value=0;$('gwl').value=Number.isFinite(BH[i].gwl)?BH[i].gwl:'';draw()}
+$('sec').addEventListener('click',e=>{const g=e.target.closest('.bh');if(g)pick(+g.dataset.i)});
+$('sec').addEventListener('keydown',e=>{const g=e.target.closest('.bh');if(g&&e.key==='Enter')pick(+g.dataset.i)});
+$('cols').oninput=draw;$('rigs').oninput=draw;$('move').oninput=draw;$('start').oninput=draw;$('week').onchange=draw;$('day').oninput=sch;
+$('eco').addEventListener('change',e=>{const t=e.target,v=parseFloat(t.value);if(v>0||(t.dataset.k==='3'&&v===0))P[t.dataset.m][t.dataset.k]=v;draw()});
+$('urban').onchange=draw;$('load').oninput=draw;$('gwl').oninput=e=>{BH[sel].gwl=level(e.target.value);if(sel===4)$('cgwl').value=e.target.value;draw()};
+$('ed').addEventListener('input',e=>{const t=e.target,L=BH[4].L,i=+t.dataset.i,f=t.dataset.f,v=parseFloat(t.value);
+ if(f==='t'){if(!(v>0))return;L[i][1]=Math.min(30,Math.max(.5,v));let d=0;$('ed').querySelectorAll('.dp').forEach((c,j)=>{const a=d;d+=L[j][1];c.textContent=a+'~'+d})}
+ else if(f==='N')L[i][2]=v>=0?v:null;else return;custom()});
+$('ed').addEventListener('change',e=>{const t=e.target;if(t.dataset.f==='t'){t.value=BH[4].L[+t.dataset.i][1];return}if(t.dataset.f!=='type')return;const y=TYPES.find(y=>y[0]===t.value),L=BH[4].L,i=+t.dataset.i;L[i]=[y[0],L[i][1],y[1],y[2]];editor();custom()});
+$('ed').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const L=BH[4].L,i=+t.dataset.i,f=t.dataset.f;
+ if(f==='del')L.splice(i,1);else{const j=f==='up'?i-1:i+1;[L[i],L[j]]=[L[j],L[i]]}editor();custom()});
+$('addL').onclick=()=>{if(BH[4].L.length>=12)return;BH[4].L.push(['풍화암',3,50,'rock']);editor();custom()};
+$('copy').onchange=e=>{if(e.target.value==='')return;const s=BH[+e.target.value];BH[4].L=s.L.map(l=>[...l]);BH[4].gwl=s.gwl;e.target.value='';editor();custom()};
+$('cgwl').oninput=e=>{BH[4].gwl=level(e.target.value);sel=4;$('gwl').value=e.target.value;stopSim();T=0;$('tl').value=0;draw()};
+/* 3D: 시추공마다 제자리에서 회전하는 지층 기둥, 앞쪽 모서리 절개 */
+const NAMES={fill:'매립층',clay:'점토',sand:'모래',boulder:'전석 섞인 자갈',weathered:'풍화토',rock:'풍화암'};
+$('leg').innerHTML=Object.keys(NAMES).map(k=>`<span><i style="display:inline-block;width:12px;height:12px;background:${FILL[k]}"></i> ${NAMES[k]}</span>`).join('')+'<span style="color:#1565c0">┄ 지하수위</span>';
+const shade=(c,f)=>'rgb('+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*f)).join(',')+')';
+function soil(g,b,ox,oy,sc){
+ const a=$('yaw').value*Math.PI/180,ph=$('pit').value*Math.PI/180,S=Math.sin(a),C=Math.cos(a),sp=Math.sin(ph),cp=Math.cos(ph),W=72;
+  const P3=(x,d,z)=>[ox+x*C-z*S,oy+d*cp+(x*S+z*C)*sp];
+  const poly=(pts,f,st)=>{g.beginPath();pts.forEach((q,j)=>j?g.lineTo(...q):g.moveTo(...q));g.closePath();if(f){g.fillStyle=f;g.fill()}g.strokeStyle=st||f;g.lineWidth=1;g.stroke()};
+  const quad=[[-1,-1],[1,-1],[1,1],[-1,1]],dep=q=>q[0]*S+q[1]*C,cut=quad.reduce((m,q)=>dep(q)>dep(m)?q:m);
+  const boxes=quad.filter(q=>q!==cut).sort((p,q)=>dep(p)-dep(q));
+  const layers=[];let d=0;for(const l of b.L){layers.push([d*sc,(d+l[1])*sc,l]);d+=l[1]}
+  [...layers].reverse().forEach(([t,u,[n,,N,k]])=>boxes.forEach(([qx,qz])=>{
+   const x0=Math.min(0,qx*W),x1=x0+W,z0=Math.min(0,qz*W),z1=z0+W;
+   [[S,.82,[[x1,z0],[x1,z1]]],[-S,.68,[[x0,z1],[x0,z0]]],[C,.95,[[x1,z1],[x0,z1]]],[-C,.6,[[x0,z0],[x1,z0]]]].forEach(([nz,f,[m,o]])=>{
+    if(nz>0.001)poly([P3(m[0],t,m[1]),P3(o[0],t,o[1]),P3(o[0],u,o[1]),P3(m[0],u,m[1])],shade(FILL[k],f))});
+   poly([P3(x0,t,z0),P3(x1,t,z0),P3(x1,t,z1),P3(x0,t,z1)],shade(FILL[k],1.08))}));
+  if(Number.isFinite(b.gwl)&&b.gwl<=d){const y=b.gwl*sc,c=[cut[0]*W,cut[1]*W];
+   g.setLineDash([6,4]);g.strokeStyle='#0d47a1';g.lineWidth=2;g.beginPath();[[c[0],0],[0,0],[0,c[1]]].forEach((q,j)=>j?g.lineTo(...P3(q[0],y,q[1])):g.moveTo(...P3(q[0],y,q[1])));g.stroke();g.setLineDash([])}
+ return{P3,sp,cp,W}
+}
+function draw3(){
+ const g=$('c3').getContext('2d'),urban=$('urban').checked,load=parseFloat($('load').value);
+ const a=$('yaw').value*Math.PI/180,ph=$('pit').value*Math.PI/180,S=Math.sin(a),C=Math.cos(a),sp=Math.sin(ph),cp=Math.cos(ph),W=72;
+ const total=b=>b.L.reduce((s,l)=>s+l[1],0),sc=Math.min(20,370/Math.max(...BH.map(total)));
+ g.clearRect(0,0,976,600);
+ BH.forEach((b,i)=>{
+  if(i===3)return;const r=judge(b,urban,load),ox=128+(i>3?i-1:i)*240,oy=140;
+  if(i===sel){g.fillStyle='#1d5fa814';g.fillRect(ox-118,4,236,590);g.strokeStyle='#1d5fa8';g.strokeRect(ox-118,4,236,590)}
+  const {P3}=soil(g,b,ox,oy,sc);
+  if(!r.hold){const R=13,top=P3(0,-14,0),bot=P3(0,(r.sup+1)*sc,0),col=COL[r.pick],gr=g.createLinearGradient(ox-R,0,ox+R,0);
+   gr.addColorStop(0,col);gr.addColorStop(.4,'#e8eef5');gr.addColorStop(1,col);g.fillStyle=gr;g.strokeStyle='#222';g.lineWidth=1;
+   g.beginPath();g.moveTo(ox-R,top[1]);g.lineTo(ox-R,bot[1]);g.ellipse(ox,bot[1],R,R*sp,0,Math.PI,0,true);g.lineTo(ox+R,top[1]);g.closePath();g.fill();g.stroke();
+   g.beginPath();g.ellipse(ox,top[1],R,R*sp,0,0,Math.PI*2);g.fillStyle=col;g.fill();g.stroke()}
+  g.textAlign='center';g.fillStyle='#1f2328';g.font='bold 17px system-ui';g.fillText(b.id,ox,28);
+  g.fillStyle=r.hold?'#a45c00':COL[r.pick];g.font='bold 16px system-ui';g.fillText(r.hold?'판정 보류':M[r.pick],ox,50);
+  if(!r.hold){g.fillStyle='#1f2328';g.font='bold 14px system-ui';g.fillText('말뚝 길이 약 '+(r.sup+1)+'m',ox,70)}
+  g.font='12px system-ui';g.fillStyle='#666f7a';
+  g.fillText('심도 '+total(b)+'m',ox,oy+total(b)*sc*cp+W*1.42*sp+20);
+ })}
+let drag=null;const cv=$('c3');
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,a:+$('yaw').value,p:+$('pit').value,moved:false};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(!drag.moved)return;$('yaw').value=((drag.a+dx*.6+540)%360)-180;$('pit').value=drag.p+dy*.3;draw3();sim3()};
+cv.onpointerup=e=>{if(drag&&!drag.moved){const b=cv.getBoundingClientRect(),i=Math.floor(((e.clientX-b.left)*976/b.width-8)/240);if(i>=0&&i<BH.length-1)pick(i>=3?i+1:i)}drag=null};
+cv.onpointercancel=()=>drag=null;
+$('yaw').oninput=$('pit').oninput=()=>{draw3();sim3()};
+function sim3(){
+ const g=$('s3c').getContext('2d'),b=BH[sel],urban=$('urban').checked,r=judge(b,urban,parseFloat($('load').value));
+ g.clearRect(0,0,1216,600);g.textAlign='center';
+ const text=(s,x,y,c,f)=>{g.fillStyle=c;g.font=f||'12px system-ui';g.fillText(s,x,y)};
+ if(r.hold){text('자료가 부족해 시뮬레이션하지 않습니다: '+r.hold.join(', '),608,260,'#a45c00','17px system-ui');return}
+ const hmax=Math.max(...P.map(v=>v[2])),now=T*hmax,total=b.L.reduce((s,l)=>s+l[1],0),sc=Math.min(18,300/Math.max(total,r.sup+1)),oy=165,end=(r.sup+1)*sc;
+ const ph=$('pit').value*Math.PI/180,sp=Math.sin(ph),cp=Math.cos(ph);
+ const bz=boulderZone(b,r.sup),bould=bz&&bz[0],loose=collapseZone(b,r.sup);
+ M.forEach((m,i)=>{
+  const ox=128+i*240,H=P[i][2],tt=Math.min(1,now/H),B=i===4?[0,.6,.7,1]:[0,1/3,2/3,1],p=[0,1,2].map(k=>Math.min(1,Math.max(0,(tt-B[k])/(B[k+1]-B[k]))));
+  const Y=d=>oy+d*cp;
+  const cyl=(d0,d1,R,col,o={})=>{if(d1-d0<=0)return;g.save();g.globalAlpha=o.a||1;
+   const gr=g.createLinearGradient(ox-R,0,ox+R,0);gr.addColorStop(0,col);gr.addColorStop(.4,o.hi||'#e8eef5');gr.addColorStop(1,col);
+   g.fillStyle=o.flat?col:gr;g.strokeStyle='#222';g.lineWidth=1;g.beginPath();g.moveTo(ox-R,Y(d0));g.lineTo(ox-R,Y(d1));g.ellipse(ox,Y(d1),R,R*sp,0,Math.PI,0,true);g.lineTo(ox+R,Y(d0));g.closePath();g.fill();g.stroke();
+   g.beginPath();g.ellipse(ox,Y(d0),R,R*sp,0,0,Math.PI*2);g.fillStyle=o.cap||col;g.fill();g.stroke();g.restore()};
+  const line=(pts,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();pts.forEach((q,j)=>j?g.lineTo(...q):g.moveTo(...q));g.stroke()};
+  soil(g,b,ox,oy,sc);
+  const blocked=bould!==null&&i<3,collapse=i===1&&loose!==null&&!blocked,stop=blocked?bould*sc+6:end;
+  const depth=Math.min(end*p[0],stop),stuck=blocked&&end*p[0]>=stop,fail=stuck||(collapse&&p[0]>=1),drilling=p[0]>0&&p[0]<1&&!stuck;
+  g.save();g.beginPath();g.rect(ox-118,82,236,518);g.clip();
+  if(i===0){
+   cyl(depth-end,depth,11,COL[0]);
+   if(drilling)cyl(depth-end-22-9*Math.abs(Math.sin(T*150)),depth-end-6-9*Math.abs(Math.sin(T*150)),18,'#222',{hi:'#777'});
+   if(urban&&drilling)[34,54,74].forEach(q=>{g.strokeStyle='#b3261e';g.lineWidth=2;g.beginPath();g.ellipse(ox,Y(0),q,q*Math.max(sp,.25),0,0,Math.PI*2);g.stroke()});
+   if(stuck)line([[ox-8,Y(depth)-32],[ox+7,Y(depth)-23],[ox-6,Y(depth)-15],[ox+8,Y(depth)-6],[ox-4,Y(depth)+1]],'#e0241a',4);
+  }else{
+   cyl(0,depth,18,'#3d3025',{hi:'#6b5642',cap:'#241b14'});
+   if(drilling){cyl(-34,depth,4,'#999');const pts=[];for(let d=0;d<=depth;d+=2)pts.push([ox+14*Math.cos(d/5+T*260),Y(d)+14*sp*Math.sin(d/5+T*260)]);line(pts,'#eee',2.5);
+    g.fillStyle='#f4f4f4';g.beginPath();g.moveTo(ox-15,Y(depth)-10);g.lineTo(ox+15,Y(depth)-10);g.lineTo(ox,Y(depth)+5);g.fill()}
+   if(collapse&&p[0]>=1){const a=loose[0]*sc,z=Math.min(loose[1]*sc,end),mid=Y((a+z)/2),q=18*Math.min(1,p[1]*2+.45);
+    [-1,1].forEach(s=>{g.beginPath();g.moveTo(ox+s*18,Y(a));g.quadraticCurveTo(ox+s*(18-2*q),mid,ox+s*18,Y(z));g.closePath();g.fillStyle=colorAt(b,loose[0]);g.fill();g.strokeStyle='#b3261e';g.lineWidth=2.5;g.stroke()})}
+   else if(!blocked){
+    if(i===1||i===2){const q=i===1?p[1]:Math.min(1,p[1]*2),ins=i===1?p[2]:Math.max(0,p[1]*2-1);
+     cyl(end-end*q,end,15,'#9aa8b3',{a:.85});if(ins>0)cyl(end*ins-end,end*ins,10,COL[i])}
+    if(i===3&&p[1]>0){const q=Math.max(0,p[1]*2-1),y=end*Math.min(1,p[1]*2);cyl(end-end*q,end,15,'#9aa8b3',{a:.85});cyl(y-end,y,10,COL[3])}
+    if(i===4){if(p[1]>0){const yb=end*p[1],ring=k=>[ox+13*Math.cos(k*Math.PI/4),13*sp*Math.sin(k*Math.PI/4)];
+       for(let k=0;k<8;k++){const [x,dz]=ring(k);line([[x,Y(0)+dz],[x,Y(yb)+dz]],'#e6e6e6',1.5)}
+       for(let d=8;d<=yb;d+=22){g.strokeStyle='#e6e6e6';g.lineWidth=1.2;g.beginPath();g.ellipse(ox,Y(d),13,13*sp,0,0,Math.PI*2);g.stroke()}}
+     if(p[2]>0)cyl(end-end*p[2],end,17,COL[4],{a:.92})}
+   }
+   if(i>=2&&p[2]<1){const cd=p[2]>0?depth*(1-p[2]):depth;cyl(-18,cd,21,'#555',{a:.32,cap:'rgba(0,0,0,0)'});
+    [-21,21].forEach(dx=>line([[ox+dx,Y(-18)],[ox+dx,Y(cd)]],'#222',3))}
+  }
+  g.restore();
+  const why=r.out[i],done=tt>=1,stage=fail?(stuck?'전석층에서 관입·천공 곤란':'공벽 붕괴 우려'):T===0?'대기':done?'시공 완료':STEP[i][tt<B[1]?0:tt<B[2]?1:2];
+  text(m,ox,24,COL[i],'bold 17px system-ui');text(stage,ox,48,fail?'#b3261e':'#333','14px system-ui');
+  text(fail?'시공 중단':hm(Math.min(now,H))+' / 1본 '+hm(H),ox,68,'#666f7a');
+  if(fail||done){text(why?'✕ 부적합':i===r.pick?'★ 추천':'○ 적용 가능',ox,562,why?'#b3261e':'#1b7a3d','bold 17px system-ui');
+   if(why)text(why.map(w=>({R1:'소음·진동',R2:'전석층',R3:'공벽 붕괴',R4:'하중 초과'})[w.slice(0,2)]).join(', '),ox,584,'#b3261e')}
+ })}
+function simView(three){$('s3c').style.display=three?'':'none';$('simBox').style.display=three?'none':'';$('v3').setAttribute('aria-pressed',three);$('v2').setAttribute('aria-pressed',!three)}
+$('v3').onclick=()=>simView(true);$('v2').onclick=()=>simView(false);
+let sd=null;const s3=$('s3c');
+s3.onpointerdown=e=>{sd={x:e.clientX,y:e.clientY,a:+$('yaw').value,p:+$('pit').value};s3.setPointerCapture(e.pointerId)};
+s3.onpointermove=e=>{if(!sd)return;$('yaw').value=((sd.a+(e.clientX-sd.x)*.6+540)%360)-180;$('pit').value=sd.p+(e.clientY-sd.y)*.3;draw3();sim3()};
+s3.onpointerup=s3.onpointercancel=()=>sd=null;
+function view(three){$('box3').style.display=$('leg').style.display=$('rot').style.display=three?'':'none';$('sec').style.display=three?'none':'';$('b3').setAttribute('aria-pressed',three);$('b2').setAttribute('aria-pressed',!three);draw3()}
+$('b3').onclick=()=>view(true);$('b2').onclick=()=>view(false);
+editor();pick(0);
+function tab(d){$('dash').style.display=d?'none':'';$('demo').style.display=d?'':'none';$('t1').setAttribute('aria-selected',!d);$('t2').setAttribute('aria-selected',d);if(!d)stopSim()}
+$('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);
+</script><script>
+const HD=[{"id": "BH-1", "hold": false, "gwl": 8.0, "layers": [{"top": 0.0, "bot": 3.0, "cls": "매립", "N": 8.0}, {"top": 3.0, "bot": 7.0, "cls": "점토", "N": 6.0}, {"top": 7.0, "bot": 13.0, "cls": "풍화토", "N": 25.0}, {"top": 13.0, "bot": 18.0, "cls": "풍화암", "N": 50.0}], "assume": "01/01 착공 · 기둥 40개 · 장비 1대", "length": 14.0, "pick": 1, "out": {"0": [["R1", "도심지 소음·진동 제한"]]}, "est": [{"index": 60, "finish": "2027-01-19"}, {"index": 100, "finish": "2027-02-04"}, {"index": 137, "finish": "2027-02-17"}, {"index": 294, "finish": "2027-02-13"}, {"index": 326, "finish": "2027-02-23"}]}, {"id": "BH-2", "hold": false, "gwl": 2.5, "layers": [{"top": 0.0, "bot": 3.0, "cls": "매립", "N": 7.0}, {"top": 3.0, "bot": 10.0, "cls": "모래", "N": 12.0}, {"top": 10.0, "bot": 15.0, "cls": "풍화토", "N": 30.0}, {"top": 15.0, "bot": 20.0, "cls": "풍화암", "N": 50.0}], "assume": "01/01 착공 · 기둥 40개 · 장비 1대", "length": 16.0, "pick": 2, "out": {"1": [["R3", "GL-2.5~10m 지하수 아래 느슨·연약층: 공벽 붕괴 우려"]], "0": [["R1", "도심지 소음·진동 제한"]]}, "est": [{"index": 44, "finish": "2027-01-19"}, {"index": 73, "finish": "2027-02-04"}, {"index": 100, "finish": "2027-02-17"}, {"index": 215, "finish": "2027-02-13"}, {"index": 237, "finish": "2027-02-23"}]}, {"id": "BH-3", "hold": false, "gwl": 5.0, "layers": [{"top": 0.0, "bot": 4.0, "cls": "매립", "N": 10.0}, {"top": 4.0, "bot": 9.0, "cls": "전석", "N": 40.0}, {"top": 9.0, "bot": 12.0, "cls": "풍화토", "N": 32.0}, {"top": 12.0, "bot": 17.0, "cls": "풍화암", "N": 50.0}], "assume": "01/01 착공 · 기둥 40개 · 장비 1대", "length": 13.0, "pick": 3, "out": {"0": [["R2", "GL-4m부터 전석층 5m: 관입·천공 곤란"], ["R1", "도심지 소음·진동 제한"]], "1": [["R2", "GL-4m부터 전석층 5m: 관입·천공 곤란"]], "2": [["R2", "GL-4m부터 전석층 5m: 관입·천공 곤란"]]}, "est": [{"index": 21, "finish": "2027-01-19"}, {"index": 34, "finish": "2027-02-04"}, {"index": 47, "finish": "2027-02-17"}, {"index": 100, "finish": "2027-02-13"}, {"index": 111, "finish": "2027-02-23"}]}];
+/* 첫 화면 무대: 값은 Agent 판정 결과(HD)에서만 가져온다 */
+(()=>{
+const cv=document.getElementById('hero'),g=cv.getContext('2d');
+const COL=['#9aa7b5','#3b8cf0','#14b8a6','#b069e0','#f08a3c'],NAME=['직항타','SIP','SDA','PRD','현장타설'];
+const FILL={'매립':'#a8906a','점토':'#6f8f7a','모래':'#d9bd62','전석':'#8d735c','풍화토':'#c57f4c','풍화암':'#6c7280'};
+const WHY={R1:'소음·진동',R2:'전석에 막힘',R3:'공벽 붕괴',R4:'하중 초과'};
+const SCENES=['all','BH-2','BH-3','BH-1'],LEN={all:7,'BH-1':9,'BH-2':10,'BH-3':10};
+let si=0,t=0,last=null,playing=true,W=0,H=0;
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=v=>1-Math.pow(1-clamp(v),3),back=v=>{v=clamp(v)-1;return 1+2.7*v*v*v+1.7*v*v};
+const shade=(c,f)=>'rgb('+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(c.slice(i,i+2),16)*f))).join(',')+')';
+const text=(s,x,y,size,color,weight,align)=>{g.font=(weight||400)+' '+size+"px system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif";g.textAlign=align||'center';g.fillStyle=color;g.fillText(s,x,y)};
+const poly=(p,f)=>{g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fillStyle=f;g.fill()};
+const rnd=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)};
+const depthOf=b=>b.layers[b.layers.length-1].bot;
+/* 앞면·윗면·옆면이 있는 지층 블록 */
+function slab(b,x,y,w,sc,d,labels){
+ const o=d*.5;
+ b.layers.forEach((l,i)=>{const a=y+l.top*sc,z=y+l.bot*sc,c=FILL[l.cls];
+  poly([[x,a],[x+w,a],[x+w,z],[x,z]],c);poly([[x+w,a],[x+w+d,a-o],[x+w+d,z-o],[x+w,z]],shade(c,.68));
+  if(!i)poly([[x,a],[x+d,a-o],[x+w+d,a-o],[x+w,a]],shade(c,1.22));
+  const n=Math.floor(w*(z-a)/(l.cls==='전석'?220:700));
+  for(let k=0;k<n;k++){const px=x+4+rnd(k+i*31+l.top)*(w-8),py=a+4+rnd(k*7+i+w)*(z-a-8);g.beginPath();
+   if(l.cls==='전석'){g.ellipse(px,py,3+rnd(k)*4,2+rnd(k+3)*3,rnd(k+9)*3,0,7);g.fillStyle=shade(c,rnd(k)>.5?1.35:.62)}
+   else{g.arc(px,py,1,0,7);g.fillStyle='rgba(0,0,0,.18)'}g.fill()}
+  if(labels&&z-a>=13)text(l.cls+(l.N===null?' N ?':''),x+5,a+12,10,'rgba(255,255,255,.85)',600,'left')});
+ const wy=y+b.gwl*sc;if(b.gwl<depthOf(b)){g.beginPath();for(let px=0;px<=w;px+=4){const py=wy+Math.sin(px/13+t*3)*1.8;px?g.lineTo(x+px,py):g.moveTo(x+px,py)}g.strokeStyle='#59c2ff';g.lineWidth=2;g.stroke()}
+}
+function pile(cx,y,len,w,color){const gr=g.createLinearGradient(cx-w/2,0,cx+w/2,0);gr.addColorStop(0,shade(color,.65));gr.addColorStop(.4,'#f4f8ff');gr.addColorStop(1,shade(color,.8));
+ g.fillStyle=gr;g.fillRect(cx-w/2,y,w,len);g.beginPath();g.ellipse(cx,y+len,w/2,w/5,0,0,7);g.fill();g.beginPath();g.ellipse(cx,y,w/2,w/5,0,0,7);g.fillStyle=color;g.fill()}
+function rig(i,cx,y,depth,w,spin,working){
+ const top=y-34;g.strokeStyle='#c9d4e3';g.lineWidth=2;g.beginPath();g.moveTo(cx-w,y);g.lineTo(cx,top-8);g.lineTo(cx+w,y);g.stroke();
+ g.fillStyle=COL[i];g.fillRect(cx-w*.45,top,w*.9,7);
+ if(i===0){const hy=y+depth-12-(working?Math.abs(Math.sin(spin*9))*12:0);pile(cx,y,depth,w*.7,COL[0]);g.fillStyle='#e8edf5';g.fillRect(cx-w*.6,Math.max(top+8,hy-depth+4),w*1.2,9);return}
+ g.fillStyle='rgba(20,14,10,.72)';g.fillRect(cx-w/2,y,w,depth);
+ g.strokeStyle='#dbe4f0';g.lineWidth=2.5;g.beginPath();g.moveTo(cx,top+7);g.lineTo(cx,y+depth);g.stroke();
+ g.strokeStyle=COL[i];g.lineWidth=2;g.beginPath();for(let d=0;d<=depth;d+=2){const px=cx+Math.cos(d/4-spin*14)*w*.46;d?g.lineTo(px,y+d):g.moveTo(px,y+d)}g.stroke();
+ if(i>=2){g.fillStyle='#eef3fa';g.fillRect(cx-w/2-2,y-4,2.5,depth+4);g.fillRect(cx+w/2,y-4,2.5,depth+4)}
+ poly([[cx-w*.6,y+depth-6],[cx+w*.6,y+depth-6],[cx,y+depth+6]],'#fff')}
+function sparks(cx,cy,color,n,age){if(age<0||age>.9)return;g.globalAlpha=1-age/.9;for(let k=0;k<n;k++){const a=rnd(k)*6.28,r=8+age*(30+rnd(k+5)*45);g.fillStyle=color;g.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.7+age*age*40,3,3)}g.globalAlpha=1}
+function stamp(lines,cx,cy,color,p,size){if(p<=0)return;const k=2.4-1.4*back(p);g.save();g.translate(cx,cy);g.rotate(-.09);g.scale(k,k);g.globalAlpha=clamp(p*3);
+ g.font='800 '+size+'px system-ui';const w=Math.max(...lines.map(s=>g.measureText(s).width))+18,h=lines.length*(size+4)+10;
+ g.fillStyle='rgba(8,16,30,.9)';g.strokeStyle=color;g.lineWidth=3;g.beginPath();g.rect(-w/2,-h/2,w,h);g.fill();g.stroke();
+ lines.forEach((s,i)=>text(s,0,-h/2+size+4+i*(size+4),i?size-3:size,i?'#e6edf7':color,800));g.restore()}
+function intro(){
+ text('지층이 바뀌면, 말뚝 공법이 바뀝니다',W/2,30,W<600?19:26,'#fff',800);
+ text('판정이 끝난 가상 시추공 '+HD.length+'곳',W/2,52,13,'#9fb4d1');
+ const cw=W/HD.length,d=Math.min(18,cw*.16),w=Math.min(150,cw-d-14),deep=Math.max(...HD.map(depthOf)),y=128,sc=(H-y-70)/deep;
+ HD.forEach((b,i)=>{const x=i*cw+(cw-w-d)/2,cx=x+w/2+d/4,a=ease((t-.2-i*.15)/.8),rise=(1-a)*60;
+  g.globalAlpha=a;slab(b,x,y+rise,w,sc,d,false);g.globalAlpha=1;
+  const p=ease((t-1-i*.35)/2);
+  if(!b.hold){pile(cx,y-(1-p)*46,b.length*sc*p,Math.min(18,w*.2),COL[b.pick]);if(p>0&&p<1)sparks(cx,y,'#ffe7a8',8,(t*3)%.8);
+   if(p>=1){g.save();g.shadowColor=COL[b.pick];g.shadowBlur=18;g.strokeStyle=COL[b.pick];g.lineWidth=2;g.strokeRect(cx-Math.min(18,w*.2)/2-3,y,Math.min(18,w*.2)+6,b.length*sc);g.restore()}}
+  else if(t>1.6&&Math.sin(t*7)>-.3)text('?',cx,y+13.5*sc,30,'#ffc45c',800);
+  text(b.id,i*cw+cw/2,H-18,14,'#fff',700);
+  stamp(b.hold?['판정 보류']:[NAME[b.pick]+(b.pick===1||b.pick===2?' 매입':'')],i*cw+cw/2,y+(deep*sc)*.42+(i%2)*26,b.hold?'#ffc45c':COL[b.pick],clamp((t-3.4-i*.3)/.45),W<600?13:19)});
+}
+function survival(b){
+ const narrow=W<600,cw=W/5,d=14,x=8,w=W-16-d,y=150,sc=(H-y-104)/depthOf(b),pw=Math.min(22,cw*.3);
+ const title={'BH-1':'지하수위가 깊은 점토·풍화토','BH-2':'지하수위 아래 느슨한 모래','BH-3':'호박돌이 섞인 전석층','BH-4':'N값이 빠진 주상도'}[b.id];
+ text(b.id+' · '+title,W/2,28,narrow?17:23,'#fff',800);
+ slab(b,x,y,w,sc,d,true);
+ const stopAt=b.hold?b.layers.find(l=>l.N===null).top:null,goal=b.hold?stopAt:b.length;
+ const prog=ease((t-1.6)/4.4),boulder=b.layers.find(l=>l.cls==='전석');
+ let alive=5;const outNames=[];
+ for(let i=0;i<5;i++){
+  const cx=x+cw*.5+i*(w-cw)/4+(i===0&&narrow?6:0),why=b.hold?null:b.out[i];let depth=goal*prog,dead=null,at=0;
+  if(why){const r=why.some(v=>v[0]==='R1')?'R1':why[0][0];
+   if(r==='R1'){at=1.3;depth=0}else if(r==='R2'){const q=clamp(boulder.top/goal,0,.99);at=1.6+4.4*(1-Math.pow(1-q,1/3));depth=Math.min(depth,boulder.top+.3)}
+   else if(r==='R3'){at=3.6;depth=Math.min(depth,goal*ease(2/4.4))}else at=1.3;
+   if(t>=at)dead=r}
+  if(dead){alive--;outNames.push(NAME[i]+' '+WHY[dead])}
+  const age=t-at,shake=dead&&age<.7?Math.sin(age*60)*5*(1-age/.7):0;
+  g.save();g.globalAlpha=dead&&age>1.2?.45:1;
+  if(!dead&&!b.hold&&t>6&&i===b.pick){g.shadowColor=COL[i];g.shadowBlur=26+Math.sin(t*5)*8}
+  const done=!b.hold&&!dead&&prog>=1;
+  if(done)pile(cx+shake,y,b.length*sc*ease((t-5.9)/.7)+.1,pw,COL[i]);
+  if(!done||t<6.6){g.globalAlpha*=done?1-ease((t-5.9)/.7):1;rig(i,cx+shake,y,Math.max(0,depth*sc),pw,dead?at:t,!dead&&t>1.6&&prog<1)}
+  g.restore();
+  text(NAME[i],cx,y-52,narrow?12:15,dead?'#7e8ba0':COL[i],800);
+  if(dead){
+   const yy=dead==='R2'?y+depth*sc:dead==='R3'?y+((b.gwl+Math.min(b.length,10))/2)*sc:y;
+   if(dead==='R1')for(let k=0;k<3;k++){const q=(age*1.4+k/3)%1;if(age<1.4){g.beginPath();g.ellipse(cx,y,8+q*34,3+q*11,0,Math.PI,0);g.strokeStyle='rgba(255,90,80,'+(1-q)+')';g.lineWidth=2;g.stroke()}}
+   if(dead==='R3'){const s=ease(age/.6)*pw*.55,a=y+b.gwl*sc,z=y+10*sc;[-1,1].forEach(q=>{g.beginPath();g.moveTo(cx+q*pw/2,a);g.quadraticCurveTo(cx+q*(pw/2-s*1.8),(a+z)/2,cx+q*pw/2,z);g.fillStyle=FILL['모래'];g.fill();g.strokeStyle='#ff5a50';g.lineWidth=2;g.stroke()})}
+   sparks(cx,yy,dead==='R2'?'#ffd27a':'#ff7a6e',18,age);
+   const k=back(age/.35),r=(narrow?11:15)*k;if(r>0){g.strokeStyle='#ff4d42';g.lineWidth=5;g.beginPath();g.moveTo(cx-r,y-20-r);g.lineTo(cx+r,y-20+r);g.moveTo(cx+r,y-20-r);g.lineTo(cx-r,y-20+r);g.stroke()}
+   text(WHY[dead].replace('전석에 막힘','전석').replace('공벽 붕괴','붕괴').replace('소음·진동','소음'),cx,y-68,narrow?11:13,'#ff8a80',700)}
+  else if(!b.hold&&t>6.3){const rec=i===b.pick;text(rec?'★ 추천':'지수 '+b.est[i].index,cx,y-68,narrow?11:13,rec?'#ffe27a':'#b9c8de',rec?800:600)}
+  if(boulder&&!why&&!b.hold&&depth>boulder.top&&depth<boulder.bot)sparks(cx,y+depth*sc,'#ffe7a8',8,(t*4)%.7);
+ }
+ if(b.hold){
+  const l=b.layers.find(l=>l.N===null);
+  if(t>4.2){g.fillStyle='rgba(8,16,30,'+.45*ease((t-4.2)/.5)+')';g.fillRect(x,y+l.top*sc,w,(l.bot-l.top)*sc);
+   for(let i=0;i<5;i++)if(Math.sin(t*8+i)>-.4)text('?',x+w*(i+.5)/5,y+(l.top+l.bot)/2*sc+9,26,'#ffc45c',800)}
+  stamp(['판정 보류','모래층 N값이 없습니다'],W/2,y+6*sc,'#ffc45c',clamp((t-5.2)/.45),narrow?22:30);
+  text('남은 공법',W-62,H-30,12,'#9fb4d1',600);text('—',W-20,H-28,24,'#ffc45c',800);
+  text(t<4.2?'시공을 시작합니다':'자료가 없으면 추측하지 않고 멈춥니다',14,H-30,narrow?13:17,'#fff',700,'left');return}
+ stamp([NAME[b.pick]+(b.pick===1||b.pick===2?' 매입':'')+' 추천','길이 '+b.length+'m · '+b.est[b.pick].finish.slice(5).replace('-','/')+' 완료 예정'],W/2,y+depthOf(b)*sc*.55,COL[b.pick],clamp((t-6.8)/.45),narrow?20:28);
+ text('남은 공법',W-62,H-52,12,'#9fb4d1',600);text(String(alive),W-20,H-48,30,alive<5?'#ffe27a':'#fff',800);
+ const msg=t<1.3?'5개 공법이 동시에 출발':outNames.length?'탈락: '+outNames.slice(-(narrow?2:4)).join(' · '):'지층을 뚫고 내려갑니다';
+ text(msg,14,H-52,narrow?13:17,outNames.length?'#ff9d94':'#fff',700,'left');
+ if(t>6.8){text('남은 공법 중 비용지수(추천=100)가 가장 낮은 것을 추천',14,H-30,narrow?11:14,'#9fb4d1',400,'left');text('완료일 가정: '+b.assume,14,H-11,narrow?11:13,'#9fb4d1',400,'left')}
+}
+function draw(){
+ const cw=cv.clientWidth;if(!cw)return;const ch=cw<600?500:540,dpr=Math.min(2,window.devicePixelRatio||1);
+ if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);cv.style.height=ch+'px'}
+ W=cw;H=ch;g.setTransform(dpr,0,0,dpr,0,0);
+ const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#17294a');bg.addColorStop(1,'#0a1221');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ const s=SCENES[si];s==='all'?intro():survival(HD.find(b=>b.id===s));
+}
+const chips=[...document.querySelectorAll('[data-scene]')],play=document.getElementById('heroPlay');
+function mark(){chips.forEach(c=>c.setAttribute('aria-pressed',c.dataset.scene===SCENES[si]));play.textContent=playing?'❚❚ 멈춤':'▶ 재생'}
+chips.forEach(c=>c.onclick=()=>{si=SCENES.indexOf(c.dataset.scene);t=playing?0:LEN[SCENES[si]];mark();draw()});
+play.onclick=()=>{playing=!playing;if(playing&&t>=LEN[SCENES[si]])t=0;mark()};
+if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;t=LEN.all}
+function frame(now){const dt=last===null?0:Math.min(.1,(now-last)/1000);last=now;
+ if(playing&&cv.clientWidth){t+=dt;if(t>LEN[SCENES[si]]){si=(si+1)%SCENES.length;t=0;mark()}draw()}
+ requestAnimationFrame(frame)}
+window.addEventListener('resize',draw);
+window.heroSeek=(name,at)=>{si=SCENES.indexOf(name);t=at;playing=false;mark();draw()};
+mark();draw();requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
