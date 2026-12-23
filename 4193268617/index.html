@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>도면 변경 리스트</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"맑은 고딕",system-ui,sans-serif;font-size:14px;background:#f4f5f7;color:#1f2933}
+  header{background:#1f4e78;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  h1{font-size:19px;margin:0} h2{font-size:15px;margin:0 0 10px}
+  header small{display:block;opacity:.85;margin-top:3px}
+  button,.file{font:inherit;border:1px solid #cbd2d9;background:#fff;color:#1f2933;border-radius:6px;padding:6px 12px;cursor:pointer}
+  main{padding:16px 20px}
+  #cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-bottom:14px}
+  #cards button{text-align:left;padding:10px 14px} #cards b{display:block;font-size:24px}
+  #cards button[aria-pressed="true"]{border:2px solid #1f4e78;background:#ddebf7}
+  .layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:14px;align-items:start}
+  @media(max-width:1000px){.layout{grid-template-columns:1fr}}
+  .box{background:#fff;border:1px solid #dde1e6;border-radius:8px;padding:14px}
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse}
+  th,td{border-bottom:1px solid #e4e7eb;padding:8px 6px;text-align:left;vertical-align:top}
+  th{background:#f0f2f4;white-space:nowrap}
+  tbody tr{cursor:pointer} tbody tr:hover{background:#f7f9fb} tbody tr.on{background:#e8f1fa}
+  .tag{display:inline-block;border-radius:10px;padding:2px 8px;margin:0 3px 3px 0;font-size:12px;white-space:nowrap;background:#e4e7eb}
+  .s0{background:#d9d9d9}.s1{background:#f4b6b6}.s2{background:#f8cbad}.s3{background:#ffe699}.s4{background:#f4b6b6}.s5{background:#e4d4f4}.s6{background:#bdd7ee}.s7{background:#c6efce}
+  .bad{background:#c00000;color:#fff}.good{background:#c6efce}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  label{display:block;font-size:12px;color:#52606d}
+  input,select,textarea{font:inherit;width:100%;padding:5px 7px;border:1px solid #cbd2d9;border-radius:5px;background:#fffdf2;color:inherit}
+  textarea{min-height:64px;resize:vertical}
+  .wide{grid-column:1/-1}
+  .warn{background:#fdecea;border-left:4px solid #c00000;padding:8px 10px;margin:10px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chk{border:1px solid #dde1e6;border-radius:6px;padding:10px;margin-bottom:8px}
+  .chk ul{margin:6px 0 8px;padding-left:18px;color:#52606d;font-size:13px}
+  .chk .grid{grid-template-columns:1.2fr 1fr 1fr}
+  .gates{list-style:none;margin:8px 0 14px;padding:10px 12px;background:#f0f2f4;border-radius:6px}
+  .gates li{padding:2px 0}.gates .y{color:#1e7b34}.gates .n{color:#c00000}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}
+  .bar label{width:150px}
+  .late{background:#c00000;color:#fff}
+  details{margin-top:14px} summary{cursor:pointer;font-weight:bold}
+  .log{max-height:260px;overflow:auto;font-size:12px} .log td{padding:4px}
+  dialog{border:1px solid #cbd2d9;border-radius:8px;width:min(760px,94vw);padding:18px}
+  dialog input[type=checkbox]{width:auto;margin-right:6px} .pick{font-size:14px;color:inherit;padding:3px 0}
+  .rule td,.rule th{text-align:center} .rule td:first-child{text-align:left}
+  #report{display:none;background:#fff;padding:16px 20px}
+  body.rpt main,body.rpt header{display:none} body.rpt #report{display:block}
+  #report h1{font-size:20px} #report h2{margin:16px 0 6px} #report table{font-size:12px}
+  #report th,#report td{border:1px solid #9aa5b1;padding:4px 6px} #report tr{break-inside:avoid;cursor:default}
+  #report .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  #report .sign{width:300px;margin-left:auto} #report .sign td{height:44px}
+  @media print{.noprint{display:none!important} body{background:#fff} #report{padding:0} *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+  #msg{margin:0 0 10px;color:#c00000}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>도면 변경 리스트</h1><small><span id="site"></span> · 이 PC 안에서만 동작 · 승인 전 시공 전달 금지</small></div>
+  <div class="row" style="margin:0">
+    <button id="ask">질의서 만들기</button>
+    <button id="rpt">보고서</button>
+    <button id="fnd">시공 중 발견</button>
+    <button id="rul">영향규칙</button>
+    <button id="add">+ 항목 추가</button>
+    <label class="file" style="color:#1f2933;font-size:14px">파일 가져오기 (엑셀·CSV)<input id="imp" type="file" accept=".xlsx,.csv" hidden></label>
+    <button id="xls">엑셀 내보내기</button>
+    <button id="exp">CSV 내보내기</button>
+    <button id="reset">샘플로 되돌리기</button>
+  </div>
+</header>
+<main>
+  <p id="msg" role="status"></p>
+  <div class="bar">
+    <label>개정차수<select id="rev"></select></label>
+    <label>작성자(직책)<input id="who" placeholder="예: 설계관리자"></label>
+    <label>회신 기준(일)<input id="limit" type="number" min="0" title="질의 후 이 일수를 넘으면 지연으로 표시합니다 (달력일)"></label>
+  </div>
+  <div id="cards"></div>
+  <div class="layout">
+    <section class="box scroll">
+      <table>
+        <thead><tr><th>번호</th><th>도면 / 위치</th><th>변경 내용</th><th>표기</th><th>타공종 확인</th><th>질의회신</th><th>상태</th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+    </section>
+    <section class="box" id="detail"></section>
+  </div>
+</main>
+<dialog id="dlg"></dialog>
+<section id="report"></section>
+<script>
+const D=['구조','건축','기계','전기'];
+const BASE={'크기 변경':D,'위치·레벨 변경':D,'개구부·관통':D,'장비·용량 변경':['구조','건축','전기'],'재료·사양·주석':['구조','건축']};
+let RULES=BASE;
+const ST=['입력 필요','타공종 미확인','질의 필요','회신 대기','간섭 미해소','근거 부족','승인 대기','전달 가능'];
+const OK='이상 없음',NG='간섭 있음',DONE='해소 확인';
+// 공종별 확인 포인트 (초안: 설계팀장이 현장 기준에 맞게 고쳐 쓴다)
+const CHECK={
+ '크기 변경':{
+  '구조':['보·기둥·벽과의 여유','관통부·슬리브의 위치와 크기','하중 증가 여부'],
+  '건축':['천장고와 마감선 확보','점검구·문 개폐 간섭','방화구획 관통부'],
+  '기계':['덕트·배관 경로와 여유','보온 두께를 포함한 치수','점검·유지보수 공간'],
+  '전기':['트레이·조명과의 간섭','누수 영향 위치','분전반 앞 작업 공간']},
+ '위치·레벨 변경':{
+  '구조':['보 하부·슬래브와의 간섭','행거·앵커 지지 위치','기존 슬리브 사용 가능 여부'],
+  '건축':['천장 레벨과 마감선','벽체·문·창과의 위치 관계','통로 높이와 폭'],
+  '기계':['배관 구배 유지','교차 구간의 상하 순서','장비 연결부 위치'],
+  '전기':['트레이 교차와 이격','케이블 경로와 곡률','조명·감지기 위치']},
+ '개구부·관통':{
+  '구조':['개구부 보강 상세','보·기둥과의 인접 여부','타설 전 반영 가능 여부'],
+  '건축':['방화·방수 처리','마감과 점검구 크기','차음 성능'],
+  '기계':['통과 배관·덕트의 크기','보온을 포함한 여유','다른 공종과 공용 사용 여부'],
+  '전기':['통과 트레이·전선관의 크기','내화충전 여부','다른 공종과 공용 사용 여부']},
+ '장비·용량 변경':{
+  '구조':['운전 하중과 패드','반입 경로의 하중','앵커·방진 상세'],
+  '건축':['설치·점검 공간','반입구와 반입 경로','소음·방수 처리'],
+  '전기':['부하 용량과 차단기','케이블 규격','비상전원 연결 여부'],
+  '기계':['연결 배관·덕트의 크기','장비 점검 공간','연결 계통의 용량']},
+ '재료·사양·주석':{
+  '구조':['자중 증가 여부','바닥 레벨과 슬래브 단차','접합·매입 상세'],
+  '건축':['마감 두께와 레벨','방화·단열 성능','인접 마감과의 접합'],
+  '기계':['매립 배관 깊이','관통부 마감 처리','단열 연속성'],
+  '전기':['매입 박스 깊이','매립 전선관 위치','내화 성능 유지']}
+};
+const F=[['no','번호'],['rev','개정차수'],['dwg','도면번호'],['loc','위치'],['disc','변경공종'],['type','변경유형'],['before','변경 전'],['after','변경 후'],['mark','표기'],['note','공종별 결과(원문)'],['qno','질의번호'],['qd','질의일'],['ad','회신일'],['reply','회신 내용'],['memo','확인 메모'],['solved','간섭 해소'],['solveNote','해소 근거'],['ok','승인']];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const mk=(a,r={})=>({no:a[0],dwg:a[1],loc:a[2],disc:a[3],type:a[4],before:a[5],after:a[6],mark:a[7],note:a[8],qd:a[9],ad:a[10],reply:'',memo:a[11],id:uid(),rev:'',qno:'',solved:'',solveNote:'',ok:'',draft:null,res:r,ev:{}});
+const SAMPLE=()=>[
+ mk(['1','M-301','3층 X3-Y2','기계','크기 변경','덕트 600x300','덕트 600x500','없음','구조 간섭, 건축·전기 이상 없음','','','AI가 결과 글을 공종별로 나눔. 원문과 대조 필요.'],{'구조':NG,'건축':OK,'전기':OK}),
+ mk(['2','S-201','2층 X1-Y4','구조','크기 변경','보 춤 600','보 춤 750','없음','미입력','','','타공종 확인 후 결과 입력 필요.']),
+ mk(['3','E-102','1층 전기실','전기','위치·레벨 변경','트레이 FL+3200','트레이 FL+2900','있음','모두 이상 없음','','','"모두 이상 없음"을 3개 공종에 적용함. 실제 모두 확인했는지 확인 필요.'],{'구조':OK,'건축':OK,'기계':OK}),
+ mk(['4','A-401','4층 복도','건축','개구부·관통','점검구 450각','점검구 600각','없음','모두 이상 없음','12-21','','"모두 이상 없음"을 3개 공종에 적용함. 질의 내용은 미확인.'],{'구조':OK,'기계':OK,'전기':OK}),
+ mk(['5','M-501','옥상','기계','장비·용량 변경','냉각기 4.0t','냉각기 5.2t','없음','구조 간섭, 건축·전기 이상 없음','12-18','12-21','회신 원문이 없어 구조 간섭 해소 여부 미확인.'],{'구조':NG,'건축':OK,'전기':OK}),
+ mk(['6','A-105','1층 로비','건축','재료·사양·주석','바닥 마감 T30','바닥 마감 T50','있음','구조 미입력','','','구조 확인 후 결과 입력 필요.'])
+].map(r=>({...r,rev:'Rev.2'}));
+const KEY='drawing-change-list-v1';
+let rows,LOG,FOUND,cfg,sel=0,filter='',rev='';
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+rows=load(KEY);LOG=load(KEY+'-log');cfg=load(KEY+'-cfg');
+FOUND=load(KEY+'-found');
+if(!Array.isArray(LOG))LOG=[];
+if(!Array.isArray(FOUND))FOUND=[];
+// 회신 기준 1일: 진단 인터뷰의 '회신 대기 1일'을 기본값으로 둔다. 화면에서 바꿀 수 있다
+const SITE='가짜 샘플(A데이터센터)';
+cfg={who:'',limit:'1',site:SITE,paper:'A4',rules:null,...cfg};
+if(cfg.rules)RULES=cfg.rules;
+if(!Array.isArray(rows))rows=SAMPLE();
+// 이전 버전에서 저장한 자료에는 새 칸이 없다
+for(const r of rows){r.ev??={};r.solved??='';r.solveNote??='';r.rev??='';r.qno??='';r.id??=uid()}
+
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rows));localStorage.setItem(KEY+'-log',JSON.stringify(LOG));localStorage.setItem(KEY+'-found',JSON.stringify(FOUND));localStorage.setItem(KEY+'-cfg',JSON.stringify(cfg))}catch(e){$('msg').textContent='브라우저 저장에 실패했습니다. 엑셀이나 CSV로 내보내 보관하세요.'}};
+const p2=n=>String(n).padStart(2,'0');
+const today=()=>{const t=new Date();return `${t.getFullYear()}-${p2(t.getMonth()+1)}-${p2(t.getDate())}`};
+// ── 변경 이력: 고칠 때마다 자동으로 쌓인다
+function log(r,f,a,b){
+  a=a??'';b=b??'';if(a===b)return;
+  const t=new Date();
+  LOG.push({id:r.id,no:r.no,dwg:r.dwg,t:`${today()} ${p2(t.getHours())}:${p2(t.getMinutes())}`,who:cfg.who||'미입력',f,a,b});
+}
+const label=k=>F.find(f=>f[0]===k)[1];
+const put=(r,k,v,why='')=>{log(r,label(k)+why,r[k],v);r[k]=v};
+const putRes=(r,d,v)=>{log(r,d+' 결과',r.res[d],v);if(v)r.res[d]=v;else delete r.res[d]};
+// ── 질의회신 경과일 (달력일). 연도가 없으면 오늘 이전의 가장 가까운 날짜로 계산한다
+function dateOf(v){
+  const m=/^(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2})$/.exec(v||'');if(!m)return null;
+  const now=Date.parse(today()),at=y=>{const d=new Date(Date.UTC(y,m[2]-1,+m[3]));return d.getUTCMonth()===m[2]-1&&d.getUTCDate()===+m[3]?+d:null};
+  if(m[1])return at(+m[1]);
+  const y=+today().slice(0,4),d=at(y);return d!==null&&d>now?at(y-1):d;
+}
+function days(r){
+  const a=dateOf(r.qd),b=r.ad?dateOf(r.ad):Date.parse(today());
+  return a===null||b===null||b<a?null:Math.round((b-a)/864e5);
+}
+const waiting=r=>!!r.qd&&!r.ad;
+const late=r=>waiting(r)&&cfg.limit!==''&&days(r)!==null&&days(r)>+cfg.limit;
+const qText=r=>{if(!r.qd)return'';const n=days(r);return n===null?'날짜 확인 필요':r.ad?`회신까지 ${n}일`:`${n}일 경과${late(r)?' · 지연':''}`};
+const need=r=>D.includes(r.disc)&&Object.hasOwn(RULES,r.type)?RULES[r.type].filter(d=>d!==r.disc):[];
+const clash=r=>need(r).some(d=>r.res[d]===NG);
+const evOK=(r,d)=>{const e=r.ev[d];return !!(e&&e.ref&&e.who&&e.date)};
+const evText=(r,d)=>{const e=r.ev[d];return e&&(e.ref||e.who||e.date)?[e.ref,e.who,e.date].map(x=>x||'').join(' | '):''};
+const solvedOK=r=>!clash(r)||(r.solved===DONE&&!!r.solveNote);
+function status(r){
+  const n=need(r);
+  if(!n.length||!['있음','없음'].includes(r.mark))return ST[0];
+  if(n.some(d=>r.res[d]!==OK&&r.res[d]!==NG))return ST[1];
+  if((clash(r)||r.mark==='없음')&&!r.qd)return ST[2];
+  if(r.qd&&!r.ad)return ST[3];
+  if(!solvedOK(r))return ST[4];
+  if(!n.every(d=>evOK(r,d)))return ST[5];
+  if(!r.ok)return ST[6];
+  return ST[7];
+}
+// 시공 전달 조건: 모두 충족해야 '전달 가능'
+function gates(r){
+  const n=need(r),query=clash(r)||r.mark==='없음';
+  return [['타공종 확인',n.length>0&&n.every(d=>r.res[d]===OK||r.res[d]===NG)],
+    ['질의·회신',r.qd?!!r.ad:!query],['간섭 해소',n.length>0&&n.every(d=>r.res[d])&&solvedOK(r)],
+    ['공종별 확인 근거',n.length>0&&n.every(d=>evOK(r,d))],['설계팀장 승인',status(r)===ST[7]]];
+}
+// 승인 뒤에 내용이 바뀌면 승인을 취소한다
+function touch(r,content){
+  $('msg').textContent='';
+  if(content&&Object.keys(r.res).length){put(r,'solved','',' (자동 취소)');put(r,'solveNote','',' (자동 취소)');$('msg').textContent='변경 내용이 바뀌었습니다. 타공종 확인 결과와 근거를 다시 봐 주세요. ';}
+  if(r.ok){put(r,'ok','',' (자동 취소)');$('msg').textContent+='내용이 바뀌어 승인을 취소했습니다.'}
+}
+const autoDraft=r=>`[${r.dwg} / ${r.loc}] ${r.disc} ${r.type}: ${r.before} → ${r.after}. ${r.mark==='없음'?'변경 표기가 없습니다. ':''}${clash(r)?need(r).filter(d=>r.res[d]===NG).join('·')+'와 간섭이 확인됩니다. ':''}변경 사유와 적용 기준을 회신 바랍니다.`;
+
+const view=()=>rows.filter(r=>!rev||r.rev===rev);
+function cards(){
+  const rows=view();
+  const c=[['','전체',rows.length],['unmarked','표기 누락',rows.filter(r=>r.mark==='없음').length],
+    ...[1,2].map(i=>[ST[i],ST[i],rows.filter(r=>status(r)===ST[i]).length]),
+    ['noreply','미회신',rows.filter(waiting).length],['late','회신 지연',rows.filter(late).length],
+    ...[4,5,6,7,0].map(i=>[ST[i],ST[i],rows.filter(r=>status(r)===ST[i]).length])];
+  $('cards').replaceChildren(...c.map(([k,t,n])=>{
+    const b=el('button',{onclick:()=>{filter=k;render()}},t,el('b',{textContent:n}));
+    b.setAttribute('aria-pressed',filter===k);return b}));
+}
+const match=r=>!filter||(filter==='unmarked'?r.mark==='없음':filter==='noreply'?waiting(r):filter==='late'?late(r):status(r)===filter);
+function list(){
+  const out=rows.map((r,i)=>[r,i]).filter(([r])=>(!rev||r.rev===rev)&&match(r)).map(([r,i])=>{
+    const s=status(r);
+    const chips=need(r).map(d=>el('span',{className:'tag '+(r.res[d]===NG?'bad':r.res[d]===OK?'good':''),textContent:`${d} ${r.res[d]===NG?'간섭':r.res[d]===OK?'✓':'?'}`}));
+    const tr=el('tr',{className:i===sel?'on':'',tabIndex:0},
+      el('td',{},r.no,el('br'),el('small',{textContent:r.rev})),el('td',{},r.dwg,el('br'),r.loc),
+      el('td',{},`${r.disc} · ${r.type}`,el('br'),`${r.before} → ${r.after}`),
+      el('td',{textContent:r.mark}),el('td',{},...chips),
+      el('td',{},r.qno,r.qno?el('br'):'',qText(r)?el('span',{className:'tag '+(late(r)?'late':''),textContent:qText(r)}):''),
+      el('td',{},el('span',{className:'tag s'+ST.indexOf(s),textContent:s})));
+    tr.onclick=()=>{sel=i;render()};
+    tr.onkeydown=e=>{if(e.key==='Enter')tr.click()};
+    return tr});
+  if(!out.length)out.push(el('tr',{},el('td',{colSpan:7,textContent:'해당하는 항목이 없습니다.'})));
+  $('list').replaceChildren(...out);
+}
+function field(r,key,label,opts,wide){
+  let input;
+  if(opts){
+    const all=['',...opts];if(!all.includes(r[key]))all.push(r[key]);
+    input=el('select',{},...all.map(v=>el('option',{value:v,textContent:v||'선택'})));
+  }else input=el(wide?'textarea':'input');
+  input.value=r[key];input.dataset.k=key;
+  input.onchange=()=>{
+    const v=input.value.trim();if(v===r[key])return;
+    put(r,key,v);
+    if(!['no','memo','qno'].includes(key))touch(r,['disc','type','before','after'].includes(key));
+    if(['disc','type'].includes(key))for(const d of D)if(!need(r).includes(d)){putRes(r,d,'');log(r,d+' 근거',evText(r,d),'');delete r.ev[d]}
+    if(['dwg','loc','disc','type','before','after','mark'].includes(key))r.draft=null;
+    update(key);
+  };
+  return el('label',{className:wide?'wide':''},label,input);
+}
+function detail(){
+  const r=rows[sel],box=$('detail');
+  if(!r){box.replaceChildren('항목을 추가해 주세요.');return}
+  const s=status(r);
+  const results=need(r).map(d=>{
+    const q=el('select',{},...['',OK,NG].map(v=>el('option',{value:v,textContent:v||'미확인'})));
+    q.value=r.res[d]||'';q.dataset.k='res-'+d;
+    q.onchange=()=>{touch(r);put(r,'solved','',' (자동 취소)');put(r,'solveNote','',' (자동 취소)');putRes(r,d,q.value);r.draft=null;update('res-'+d)};
+    const ev=(k,label,ph)=>{
+      const i=el('input',{value:r.ev[d]?.[k]||'',placeholder:ph});i.dataset.k=`ev-${d}-${k}`;
+      i.onchange=()=>{touch(r);const old=evText(r,d);(r.ev[d]??={})[k]=i.value.replace(/\|/g,'/').trim();log(r,d+' 근거',old,evText(r,d));update()};
+      return el('label',{},label,i)};
+    return el('div',{className:'chk'},el('label',{},el('b',{textContent:d+(evOK(r,d)?' · 근거 있음':' · 근거 없음')}),q),
+      el('ul',{},...(CHECK[r.type]?.[d]||[]).map(t=>el('li',{textContent:t}))),
+      el('div',{className:'grid'},ev('ref','근거 도면·BIM','예: S-201'),ev('who','확인자(직책)','예: 구조 담당'),ev('date','확인일','예: 12-22')))});
+  const parts=[
+    el('h2',{},`${r.no}번 `,el('span',{className:'tag s'+ST.indexOf(s),textContent:s})),
+    el('ul',{className:'gates'},el('li',{},el('b',{textContent:'시공 전달 조건'})),
+      ...gates(r).map(([t,y])=>el('li',{className:y?'y':'n',textContent:(y?'✓ ':'✗ ')+t}))),
+    el('div',{className:'grid'},
+      field(r,'no','번호'),field(r,'rev','개정차수'),field(r,'dwg','도면번호'),field(r,'loc','위치'),field(r,'mark','표기',['있음','없음']),
+      field(r,'disc','변경공종',D),field(r,'type','변경유형',Object.keys(RULES)),
+      field(r,'before','변경 전'),field(r,'after','변경 후')),
+    el('h2',{textContent:'타공종 확인 (도면·BIM에서 확인 후 선택)',style:'margin-top:14px'}),
+    results.length?el('div',{},...results):el('p',{textContent:'변경공종과 변경유형을 먼저 선택하세요.'}),
+    el('div',{className:'grid',style:'margin-top:8px'},field(r,'note','공종별 결과(원문)',null,true),field(r,'memo','확인 메모',null,true),
+      field(r,'qno','질의번호'),el('label',{},'경과',el('div',{style:'padding:6px 0;color:#1f2933',textContent:qText(r)||'질의 전'})),field(r,'qd','질의일 (예: 2026-12-21)'),field(r,'ad','회신일'),field(r,'reply','회신 내용',null,true))];
+  if(clash(r)){
+    parts.splice(1,0,el('div',{className:'warn',textContent:'타공종 간섭이 있습니다. '+(solvedOK(r)?'해소 확인됨: '+r.solveNote:'해소를 확인하기 전에는 시공에 전달할 수 없습니다.')}));
+    parts.push(el('h2',{textContent:'간섭 해소 확인',style:'margin-top:14px'}),
+      el('div',{className:'grid'},field(r,'solved','회신 원문을 읽고 판단',[DONE]),field(r,'solveNote','해소 근거 (조정 도면, 회신 요지)',null,true)));
+  }
+  parts.push(el('h2',{textContent:'설계팀장 승인',style:'margin-top:14px'}),
+    r.ok?el('div',{className:'row',style:'margin-top:0'},el('span',{textContent:r.ok}),el('button',{textContent:'승인 취소',onclick:()=>{put(r,'ok','',' (직접 취소)');save();render()}}))
+        :el('button',{textContent:'승인 기록',disabled:s!==ST[6],title:s!==ST[6]?'위 조건을 먼저 채워야 합니다':'',onclick:()=>{
+          if(!confirm(`${r.no}번을 시공에 전달해도 되는지 원본과 대조했습니까? 설계팀장만 승인합니다.`))return;
+          put(r,'ok','승인 '+today());save();render()}}));
+  if(s===ST[2]){
+    const t=el('textarea',{value:r.draft??autoDraft(r),style:'min-height:110px'});
+    t.onchange=()=>{r.draft=t.value;save()};
+    parts.push(el('h2',{textContent:'질의 문안 초안 (발송은 직접)',style:'margin-top:14px'}),t,
+      el('div',{className:'row'},el('button',{textContent:'문안 복사',onclick:()=>{t.select();document.execCommand('copy');$('msg').textContent='문안을 복사했습니다.'}})));
+  }
+  const mine=LOG.filter(l=>l.id===r.id).reverse();
+  parts.push(el('details',{},el('summary',{textContent:`변경 이력 ${mine.length}건`}),el('div',{className:'log'},el('table',{},
+    ...mine.map(l=>el('tr',{},el('td',{},l.t,el('br'),l.who),el('td',{},el('b',{textContent:l.f}),el('br'),`${l.a||'(빈 값)'} → ${l.b||'(빈 값)'}`)))))));
+  parts.push(el('div',{className:'row'},el('button',{textContent:'이 항목 삭제',onclick:()=>{if(confirm(r.no+'번 항목을 삭제할까요?')){log(r,'항목 삭제',`${r.disc} ${r.type} ${r.before} → ${r.after}`,'삭제됨');rows.splice(sel,1);sel=0;save();render()}}})));
+  box.replaceChildren(...parts);
+}
+function render(){
+  const revs=[...new Set(rows.map(r=>r.rev).filter(Boolean))].sort();if(!revs.includes(rev))rev='';
+  $('rev').replaceChildren(...['',...revs].map(v=>el('option',{value:v,textContent:v||'전체'})));$('rev').value=rev;
+  $('site').textContent=cfg.site+(cfg.rules?' · 영향규칙 수정됨(기본과 다름)':'');
+  $('who').value=cfg.who;$('limit').value=cfg.limit;
+  cards();list();detail();
+}
+$('rev').onchange=()=>{rev=$('rev').value;const i=rows.findIndex(r=>!rev||r.rev===rev);if(i>=0)sel=i;render()};
+$('who').onchange=()=>{cfg.who=$('who').value.trim();save()};
+$('limit').onchange=()=>{cfg.limit=$('limit').value;save();render()};
+
+// ── 묶음 질의서: 신규 질의 또는 회신 독촉. 발송은 사람이 하고, 보낸 뒤 번호와 날짜만 기록한다
+function askDialog(mode){
+  const can=view().filter(mode==='new'?r=>status(r)===ST[2]:waiting);
+  const picked=new Set(can.filter(r=>mode==='new'||late(r)));
+  const box=$('dlg'),text=el('textarea',{style:'min-height:240px'}),no=el('input',{placeholder:'회사 양식의 번호'}),day=el('input',{value:today()});
+  const make=()=>{
+    const list=can.filter(r=>picked.has(r));
+    text.value=!list.length?'':(mode==='new'?'아래 도면 변경사항에 대해 회신 바랍니다.\n\n':'아래 질의의 회신이 아직 없어 다시 요청드립니다.\n\n')
+      +list.map((r,i)=>`${i+1}. `+(mode==='new'?r.draft??autoDraft(r):`${r.qno?r.qno+' ':''}[${r.dwg} / ${r.loc}] ${r.disc} ${r.type}: ${r.before} → ${r.after} (질의일 ${r.qd})`)).join('\n\n');
+  };
+  const tab=(m,t)=>el('button',{textContent:t,disabled:m===mode,onclick:()=>askDialog(m)});
+  const note=el('p',{style:'color:#c00000;margin:8px 0 0'});
+  const kids=[el('h2',{textContent:'질의서 만들기'+(rev?` (${rev})`:'')}),el('div',{className:'row',style:'margin:0 0 10px'},tab('new','신규 질의'),tab('again','회신 독촉')),
+    ...(can.length?can.map(r=>{const c=el('input',{type:'checkbox',checked:picked.has(r)});c.onchange=()=>{c.checked?picked.add(r):picked.delete(r);make()};
+      return el('label',{className:'pick'},c,`${r.no}번 ${r.dwg} ${r.loc} ${mode==='new'?'':'· '+qText(r)}`)}):[el('p',{textContent:mode==='new'?'질의가 필요한 항목이 없습니다.':'회신을 기다리는 항목이 없습니다.'})]),
+    text,el('div',{className:'row'},el('button',{textContent:'문안 복사',onclick:()=>{text.select();document.execCommand('copy');note.textContent='복사했습니다. 메일이나 공문에 붙여 직접 보내세요.'}}))];
+  if(mode==='new'&&can.length)kids.push(el('div',{className:'grid',style:'margin-top:12px'},el('label',{},'질의번호',no),el('label',{},'질의일 (실제로 보낸 날)',day)),
+    el('div',{className:'row'},el('button',{textContent:'보낸 것으로 기록',onclick:()=>{
+      if(!picked.size){note.textContent='항목을 선택해 주세요.';return}
+      if(dateOf(day.value.trim())===null){note.textContent='질의일 형식을 확인해 주세요. 예: 2026-12-21';return}
+      for(const r of picked){log(r,'보낸 질의 문안','',r.draft??autoDraft(r));if(no.value.trim())put(r,'qno',no.value.trim());put(r,'qd',day.value.trim())}
+      save();box.close();render();$('msg').textContent=picked.size+'건의 질의일을 기록했습니다.'}})));
+  kids.push(note,el('div',{className:'row'},el('button',{textContent:'닫기',onclick:()=>box.close()})));
+  box.replaceChildren(...kids);make();if(!box.open)box.showModal();
+}
+$('ask').onclick=()=>askDialog('new');
+
+// ── 영향규칙 편집
+const T=Object.keys(BASE);
+const sameRules=(a,b)=>T.every(t=>D.every(d=>a[t].includes(d)===b[t].includes(d)));
+const RID={id:'rule',no:'',dwg:'영향규칙'};
+function applyRules(next){
+  const old=RULES,before=rows.map(r=>need(r).join());
+  for(const t of T)log(RID,t,old[t].join('·'),next[t].join('·'));
+  RULES=next;cfg.rules=sameRules(next,BASE)?null:next;
+  // 확인할 공종이 달라진 항목은 승인을 다시 받는다
+  let n=0;rows.forEach((r,i)=>{if(r.ok&&need(r).join()!==before[i]){put(r,'ok','',' (규칙 변경으로 취소)');n++}});
+  save();render();return n;
+}
+function ruleDialog(info=''){
+  const box=$('dlg'),note=el('p',{style:'color:#c00000',textContent:info});
+  const row=t=>el('tr',{},el('td',{textContent:t}),...D.map(d=>{
+    const c=el('input',{type:'checkbox',checked:RULES[t].includes(d)});c.setAttribute('aria-label',t+' '+d);
+    c.onchange=()=>{
+      const list=D.filter(x=>x===d?c.checked:RULES[t].includes(x));
+      // 변경공종 자신은 빠지므로 2개는 있어야 확인할 공종이 남는다
+      if(list.length<2){c.checked=true;note.textContent='유형마다 공종을 2개 이상 켜 두어야 합니다.';return}
+      const n=applyRules({...RULES,[t]:list});ruleDialog(n?n+'건의 승인을 취소했습니다. 확인할 공종이 달라졌습니다.':'')};
+    return el('td',{},c)}));
+  box.replaceChildren(el('h2',{textContent:'영향규칙: 변경유형별로 확인할 공종'}),
+    el('table',{className:'rule'},el('thead',{},el('tr',{},...['변경유형',...D].map(h=>el('th',{textContent:h})))),el('tbody',{},...T.map(row))),
+    el('p',{textContent:'변경공종 자신은 자동으로 빠집니다. 고치면 모든 항목의 상태가 바로 다시 계산되고 이력에 남습니다.'}),
+    el('p',{textContent:cfg.rules?'기본 규칙과 다릅니다. 6건 합격 판정은 기본 규칙 기준이므로 다시 판정해야 합니다.':'지금은 기본 규칙입니다.'}),note,
+    el('div',{className:'row'},el('button',{textContent:'기본 규칙으로',disabled:!cfg.rules,onclick:()=>{applyRules(BASE);ruleDialog()}}),el('button',{textContent:'닫기',onclick:()=>box.close()})));
+  if(!box.open)box.showModal();
+}
+$('rul').onclick=()=>ruleDialog();
+
+// ── 시공 중 발견 기록: 효과를 재기 위해 놓친 변경을 남긴다
+const FH=['발견일','개정차수','도면번호','공종','내용','공정 영향'],FK=['date','rev','dwg','trade','desc','impact'];
+const foundView=()=>FOUND.filter(f=>!rev||f.rev===rev);
+function foundDialog(info=''){
+  const box=$('dlg'),i={};
+  const inp=(k,h,opts)=>{i[k]=opts?el('select',{},...['',...opts].map(v=>el('option',{value:v,textContent:v||'선택'}))):el('input');return el('label',{className:k==='desc'?'wide':''},h,i[k])};
+  const note=el('p',{style:'color:#c00000',textContent:info});
+  const form=el('div',{className:'grid'},inp('date','발견일 (예: 2026-12-21)'),inp('rev','개정차수'),inp('dwg','도면번호'),inp('trade','공종',D),inp('desc','놓친 내용'),inp('impact','공정 영향 (예: 지연 있음)'));
+  i.rev.value=rev;
+  box.replaceChildren(el('h2',{textContent:'시공 중 발견 기록'}),el('p',{textContent:'검토 때 놓치고 시공 중에 발견한 변경을 적습니다. 보고서의 효과 측정에 쓰입니다.'}),
+    ...(FOUND.length?[el('div',{className:'scroll'},el('table',{},el('tr',{},...[...FH,''].map(h=>el('th',{textContent:h}))),
+      ...FOUND.map((f,n)=>el('tr',{},...FK.map(k=>el('td',{textContent:f[k]})),el('td',{},el('button',{textContent:'삭제',onclick:()=>{if(confirm('이 기록을 삭제할까요?')){log({id:'found',no:'',dwg:f.dwg},'시공 중 발견 삭제',f.desc,'삭제됨');FOUND.splice(n,1);save();foundDialog()}}}))))))]:[el('p',{textContent:'기록이 없습니다.'})]),
+    form,note,el('div',{className:'row'},el('button',{textContent:'기록 추가',onclick:()=>{
+      const f=Object.fromEntries(FK.map(k=>[k,i[k].value.trim()]));
+      if(!f.rev||!f.desc||dateOf(f.date)===null){note.textContent='발견일(예: 2026-12-21), 개정차수, 놓친 내용은 꼭 적어 주세요.';return}
+      FOUND.push(f);log({id:'found',no:'',dwg:f.dwg},'시공 중 발견','',f.desc);save();foundDialog('추가했습니다.')}}),el('button',{textContent:'닫기',onclick:()=>box.close()})));
+  if(!box.open)box.showModal();
+}
+$('fnd').onclick=()=>foundDialog();
+
+// ── 보고서 (인쇄 또는 PDF 저장)
+const page=document.head.appendChild(el('style'));
+function report(){
+  const list=view(),fs=foundView(),cnt=f=>list.filter(f).length,big=cfg.paper==='A3';
+  page.textContent=`@page{size:${cfg.paper} landscape;margin:12mm}`;
+  const tbl=(head,body)=>el('table',{},el('thead',{},el('tr',{},...head.map(h=>el('th',{textContent:h})))),el('tbody',{},...body.map(r=>el('tr',{},...r.map(c=>el('td',{},c instanceof Node?c:String(c)))))));
+  const paper=el('select',{style:'width:auto'},...['A4','A3'].map(v=>el('option',{value:v,textContent:v+' 가로'})));paper.value=cfg.paper;
+  paper.onchange=()=>{cfg.paper=paper.value;save();report()};
+  const site=el('input',{value:cfg.site,style:'width:260px'});site.onchange=()=>{cfg.site=site.value.trim()||'현장명 미입력';save();render();report()};
+  const res=r=>need(r).map(d=>`${d} ${r.res[d]===NG?'간섭':r.res[d]===OK?'이상 없음':'미확인'}`).join(', ');
+  const revs=[...new Set([...list.map(r=>r.rev),...fs.map(f=>f.rev)].filter(Boolean))],hit=new Set(fs.map(f=>f.rev)).size;
+  const open=list.filter(r=>status(r)!==ST[7]);
+  const next={[ST[0]]:'공종·유형·표기 입력',[ST[1]]:'타공종 도면·BIM 확인',[ST[2]]:'원설계사 질의',[ST[3]]:'회신 독촉·접수',[ST[4]]:'회신 원문으로 해소 확인',[ST[5]]:'공종별 근거 입력',[ST[6]]:'설계팀장 승인'};
+  $('report').replaceChildren(
+    el('div',{className:'row noprint',style:'margin:0 0 14px;align-items:center'},'용지',paper,'현장 표시 이름',site,el('button',{textContent:'인쇄 / PDF 저장',onclick:()=>window.print()}),el('button',{textContent:'돌아가기',onclick:()=>{document.body.classList.remove('rpt');page.textContent=''}})),
+    el('h1',{textContent:'개정 도면 변경사항 검토 보고'}),
+    el('p',{textContent:`${cfg.site} · 개정차수: ${rev||'전체'} · 작성일: ${today()} · 작성: ${cfg.who||'미입력'}`+(cfg.rules?' · 영향규칙 수정됨':'')}),
+    el('table',{className:'sign'},el('tr',{},...['작성','검토','승인(설계팀장)'].map(h=>el('th',{textContent:h}))),el('tr',{},el('td'),el('td'),el('td'))),
+    el('h2',{textContent:'1. 요약'}),
+    tbl(['전체','표기 누락','회신 지연',...ST],[[list.length,cnt(r=>r.mark==='없음'),cnt(late),...ST.map(x=>cnt(r=>status(r)===x))]]),
+    el('div',{className:'two'},
+      el('div',{},el('h2',{textContent:'2. 변경공종별 현황'}),tbl(['변경공종','변경','표기 누락','간섭 있음','전달 가능'],D.map(d=>{const a=list.filter(r=>r.disc===d);return [d,a.length,a.filter(r=>r.mark==='없음').length,a.filter(clash).length,a.filter(r=>status(r)===ST[7]).length]}))),
+      el('div',{},el('h2',{textContent:'3. 확인공종별 현황'}),tbl(['확인공종','확인 대상','확인함','간섭 있음','근거 있음'],D.map(d=>{const a=list.filter(r=>need(r).includes(d));return [d,a.length,a.filter(r=>r.res[d]).length,a.filter(r=>r.res[d]===NG).length,a.filter(r=>evOK(r,d)).length]})))),
+    el('h2',{textContent:`4. 조치할 항목 (${open.length}건)`}),
+    open.length?tbl(['번호','도면 / 위치','상태','다음 할 일','질의회신'],open.map(r=>[r.no,`${r.dwg} / ${r.loc}`,status(r),next[status(r)],[r.qno,qText(r)].filter(Boolean).join(' ')||'-'])):el('p',{textContent:'없음'}),
+    el('h2',{textContent:'5. 전체 변경 리스트'}),
+    tbl(['번호','개정','도면 / 위치','변경 내용','표기','타공종 확인','질의일 / 회신일','상태',...(big?['확인 근거','회신 내용','해소 근거','승인']:[])],
+      list.map(r=>[r.no,r.rev||'-',`${r.dwg} / ${r.loc}`,`${r.disc} ${r.type}: ${r.before} → ${r.after}`,r.mark,res(r)||'-',`${r.qd||'-'} / ${r.ad||'-'}`,status(r),
+        ...(big?[need(r).map(d=>evText(r,d)&&d+': '+evText(r,d)).filter(Boolean).join(', ')||'-',r.reply||(r.ad?'미확인':'-'),r.solveNote||'-',status(r)===ST[7]?r.ok:'-']:[])])),
+    el('h2',{textContent:'6. 효과 측정: 시공 중 발견'}),
+    el('p',{textContent:`이 보고 범위의 개정 ${revs.length}건 중 ${hit}건에서 시공 중 발견, 발견 기록 ${fs.length}건. (도입 전: 개정 10번 중 1번꼴, 본인 기억이며 실측 아님)`}),
+    ...(fs.length?[tbl(FH,fs.map(f=>FK.map(k=>f[k]||'-')))]:[]),
+    el('p',{style:'font-size:12px',textContent:'"전달 가능"은 타공종 확인, 질의·회신, 간섭 해소, 확인 근거, 설계팀장 승인을 모두 채운 항목입니다.'}));
+  document.body.classList.add('rpt');scrollTo(0,0);
+}
+$('rpt').onclick=report;
+function update(key){
+  save();
+  // Tab으로 옮겨 간 칸을 유지한 채 다시 그린다
+  setTimeout(()=>{const k=document.activeElement?.dataset?.k;render();if(k)$('detail').querySelector(`[data-k="${k}"]`)?.focus()},0);
+}
+
+$('add').onclick=()=>{
+  const no=String(Math.max(0,...rows.map(r=>+r.no||0))+1);
+  rows.push({...mk([no,'','','','','','','','','','','']),rev});sel=rows.length-1;log(rows[sel],'항목 추가','','추가됨');filter='';save();render();
+};
+$('reset').onclick=()=>{if(confirm('입력한 내용, 변경 이력, 시공 중 발견 기록, 고친 영향규칙을 모두 지우고 샘플 6건으로 되돌릴까요? 필요하면 먼저 엑셀로 내보내세요.')){rows=SAMPLE();LOG=[];FOUND=[];RULES=BASE;cfg.rules=null;cfg.site=SITE;rev='';sel=0;filter='';save();render()}};
+// ── 엑셀(xlsx) 읽기·쓰기: 외부 라이브러리 없이 zip + XML 처리 ──
+const CRC=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
+const crc32=b=>{let c=~0;for(const x of b)c=CRC[(c^x)&255]^(c>>>8);return ~c>>>0};
+function zip(files){
+  const enc=new TextEncoder(),parts=[],dir=[];let off=0;
+  const u=(...a)=>{const out=[];for(const [v,n] of a)for(let i=0;i<n;i++)out.push((v>>>(8*i))&255);return new Uint8Array(out)};
+  for(const [name,text] of files){
+    const nm=enc.encode(name),data=enc.encode(text);
+    const common=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[crc32(data),4],[data.length,4],[data.length,4],[nm.length,2],[0,2]];
+    parts.push(u([0x04034b50,4],...common),nm,data);
+    dir.push(u([0x02014b50,4],[20,2],...common,[0,2],[0,2],[0,2],[0,4],[off,4]),nm);
+    off+=30+nm.length+data.length;
+  }
+  const size=dir.reduce((a,b)=>a+b.length,0);
+  return [...parts,...dir,u([0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[size,4],[off,4],[0,2])];
+}
+const esc=v=>String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const colName=i=>(i>25?colName(Math.floor(i/26)-1):'')+String.fromCharCode(65+i%26);
+function makeXlsx(...sheets){
+  const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const P='http://schemas.openxmlformats.org/package/2006/relationships',T='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const body=table=>{
+  const data=table.map((row,r)=>`<row r="${r+1}">`+row.map((v,c)=>`<c r="${colName(c)}${r+1}" t="inlineStr" s="${r?0:1}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')+'</row>').join('');
+  const cols=table[0].map((h,i)=>`<col min="${i+1}" max="${i+1}" width="${/원문|메모|내용|문안|근거/.test(h)?36:/유형|변경 |도면|위치|상태/.test(h)?16:11}" customWidth="1"/>`).join('');
+  return `${X}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${data}</sheetData></worksheet>`};
+  return zip([
+    ['[Content_Types].xml',`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${T}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/></Types>`],
+    ['_rels/.rels',`${X}<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${sheets.map(([n],i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${P}">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',`${X}<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs></styleSheet>`],
+    ...sheets.map(([,t],i)=>[`xl/worksheets/sheet${i+1}.xml`,body(t)])
+  ]);
+}
+async function unzip(buf){
+  const v=new DataView(buf),bytes=new Uint8Array(buf),dec=new TextDecoder();
+  let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('zip');
+  const files={};let p=v.getUint32(e+16,true);
+  for(let i=v.getUint16(e+10,true);i>0;i--){
+    const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),n=v.getUint16(p+28,true),local=v.getUint32(p+42,true);
+    const name=dec.decode(bytes.subarray(p+46,p+46+n));
+    const start=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true);
+    files[name]={method,data:bytes.subarray(start,start+size)};
+    p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  return async name=>{
+    const f=files[name];if(!f)return null;
+    const raw=f.method===0?f.data:await new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    return new DOMParser().parseFromString(dec.decode(raw),'application/xml');
+  };
+}
+async function readXlsx(buf){
+  const get=await unzip(buf),all=(n,t)=>[...n.getElementsByTagNameNS('*',t)];
+  const text=n=>all(n,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('');
+  const sst=await get('xl/sharedStrings.xml'),strings=sst?all(sst,'si').map(text):[];
+  const tabs=all(await get('xl/workbook.xml'),'sheet'),rels=all(await get('xl/_rels/workbook.xml.rels'),'Relationship');
+  const read=async tab=>{
+  const id=tab.getAttribute('r:id');
+  const target=rels.find(r=>r.getAttribute('Id')===id).getAttribute('Target');
+  const sheet=await get(target.startsWith('/')?target.slice(1):'xl/'+target);
+  return all(sheet,'row').map(row=>{
+    const line=[];
+    for(const c of all(row,'c')){
+      const col=[...c.getAttribute('r').replace(/\d/g,'')].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1;
+      const type=c.getAttribute('t'),val=all(c,'v')[0]?.textContent??'';
+      line[col]=type==='s'?strings[+val]:type==='inlineStr'?text(c):val;
+    }
+    return Array.from(line,x=>x??'');
+  })};
+  const extra={};
+  for(const t of tabs.slice(1))if(['변경이력','시공중발견','영향규칙'].includes(t.getAttribute('name')))extra[t.getAttribute('name')]=await read(t);
+  return [await read(tabs[0]),extra];
+}
+
+const LH=['일시','작성자','번호','도면번호','항목','바꾸기 전','바꾼 후','관리ID'],LK=['t','who','no','dwg','f','a','b','id'];
+const logTable=()=>[LH,...LOG.map(l=>LK.map(k=>l[k]))];
+const table=()=>[[...F.map(f=>f[1]),...D.map(d=>d+' 결과'),...D.map(d=>d+' 근거'),'상태','경과','질의 문안 초안','관리ID'],
+  ...rows.map(r=>[...F.map(f=>r[f[0]]),...D.map(d=>r.res[d]??''),...D.map(d=>evText(r,d)),status(r),qText(r),status(r)===ST[2]?r.draft??autoDraft(r):'',r.id])];
+function download(parts,type,name){
+  const a=el('a',{href:URL.createObjectURL(new Blob(parts,{type})),download:name});
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+$('xls').onclick=()=>download(makeXlsx(['변경리스트',table()],['변경이력',logTable()],['시공중발견',[FH,...FOUND.map(f=>FK.map(k=>f[k]))]],['영향규칙',[['변경유형',...D],...T.map(t=>[t,...D.map(d=>RULES[t].includes(d)?'O':'')])]]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','도면변경리스트.xlsx');
+$('exp').onclick=()=>download(['\ufeff'+table().map(x=>x.map(cell).join(',')).join('\r\n')],'text/csv','도면변경리스트.csv');
+function parseCSV(t){
+  const out=[];let row=[],v='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(v);v=''}
+    else if(c==='\n'){row.push(v.replace(/\r$/,''));out.push(row);row=[];v=''}else v+=c}
+  if(v||row.length){row.push(v.replace(/\r$/,''));out.push(row)}
+  return out.filter(r=>r.some(x=>x.trim()));
+}
+// 다른 양식의 열 이름도 받는다 (샘플_입력, 출력_변경리스트, 개정도면_변경검토)
+const ALIAS={'공종별 결과(원문)':['공종별 결과'],'표기':['표기 여부'],'확인 메모':['AI 판단 메모']};
+// 파일의 '영향규칙' 시트 읽기. 모양이 다르면 null
+function sheetRules(sheet){
+  const at=(sheet||[]).findIndex(l=>l.includes('변경유형'));if(at<0)return null;
+  const h=sheet[at],next={};
+  for(const t of T){const l=sheet.slice(at+1).find(x=>x[h.indexOf('변경유형')]===t);if(!l)return null;
+    next[t]=D.filter(d=>String(l[h.indexOf(d)]??'').trim().toUpperCase()==='O');if(next[t].length<2)return null}
+  return next;
+}
+function loadTable(data,extra={}){
+  const hist=extra['변경이력'];
+  const at=data.findIndex(l=>l.includes('번호')&&l.includes('도면번호'));
+  const head=at<0?[]:data[at].map(h=>String(h).trim());
+  const find=h=>[h,...(ALIAS[h]||[])].map(n=>head.indexOf(n)).find(i=>i>=0)??-1;
+  const miss=['번호','도면번호','변경공종','변경유형','표기'].filter(h=>find(h)<0);
+  if(miss.length){$('msg').textContent='가져오지 못했습니다. 없는 열: '+miss.join(', ');return}
+  const at2=(line,h)=>{const i=find(h);return i<0?'':String(line[i]??'').trim().replace(/^'(?=[=+\-@])/,'')};
+  const body=data.slice(at+1).filter(l=>['도면번호','변경공종','변경유형','위치'].some(h=>at2(l,h)));
+  if(!body.length){$('msg').textContent='가져오지 못했습니다. 데이터 행이 없습니다.';return}
+  if(!confirm(`현재 목록을 지우고 ${body.length}건을 가져올까요?`))return;
+  // 엑셀 날짜 칸은 일련번호로 들어오므로 날짜로 바꾼다
+  const day=v=>v==='없음'?'':/^\d{5}(\.\d+)?$/.test(v)?new Date(Date.UTC(1899,11,30)+Math.floor(+v)*864e5).toISOString().slice(0,10):v;
+  const fr=sheetRules(extra['영향규칙']);
+  if(fr&&!sameRules(fr,RULES)&&confirm('파일의 영향규칙이 지금 화면과 다릅니다. 파일의 규칙으로 바꿀까요?')){rows=[];applyRules(fr)}
+  const fs=extra['시공중발견'];
+  if(fs&&FH.every((h,i)=>fs[0]?.[i]===h)){
+    const have=new Set(FOUND.map(f=>JSON.stringify(FK.map(k=>f[k]))));
+    for(const l of fs.slice(1)){const v=FK.map((_,i)=>String(l[i]??''));if(v[4]&&!have.has(JSON.stringify(v)))FOUND.push(Object.fromEntries(FK.map((k,i)=>[k,v[i]])))}
+  }
+  if(cfg.site===SITE)cfg.site='가져온 자료';
+  const seen=new Set();
+  rows=body.map(line=>{
+    const g=h=>at2(line,h);
+    const r=mk(['','','','','','','','','','','','']);
+    for(const [k,h] of F)r[k]=g(h);
+    if(!r.before&&!r.after)[r.before='',r.after='']=g('변경 전 → 후').split(' → ');
+    r.qd=day(r.qd);r.ad=day(r.ad);
+    for(const d of need(r)){const v=g(d+' 결과');if(v===OK||v===NG)r.res[d]=v;
+      const [ref='',who='',date='']=g(d+' 근거').split('|').map(x=>x.trim());if(ref||who||date)r.ev[d]={ref,who,date}}
+    r.draft=g('질의 문안 초안')||null;
+    const id=g('관리ID');if(id&&!seen.has(id))r.id=id;seen.add(r.id);
+    return r});
+  if(hist&&LH.every((h,i)=>hist[0]?.[i]===h)){
+    const have=new Set(LOG.map(l=>JSON.stringify(LK.map(k=>l[k]))));
+    for(const line of hist.slice(1)){const v=LK.map((_,i)=>String(line[i]??''));if(!have.has(JSON.stringify(v)))LOG.push(Object.fromEntries(LK.map((k,i)=>[k,v[i]])))}
+    LOG.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
+  }
+  for(const r of rows)log(r,'파일에서 가져옴','','가져옴');
+  sel=0;filter='';rev='';save();render();$('msg').textContent=body.length+'건을 가져왔습니다. 공종별 결과가 비어 있으면 "타공종 미확인"으로 표시됩니다.';
+}
+$('imp').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{
+    const buf=await file.arrayBuffer();
+    if(/\.xlsx$/i.test(file.name))return loadTable(...await readXlsx(buf));
+    let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(x){text=new TextDecoder('euc-kr').decode(buf)}
+    loadTable(parseCSV(text.replace(/^\ufeff/,'')));
+  }catch(x){console.error(x);$('msg').textContent='파일을 읽지 못했습니다. 암호가 걸렸거나 .xlsx·.csv 형식이 아닐 수 있습니다.'}
+};
+render();
+</script>
+</body>
+</html>
