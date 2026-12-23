@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 외부 전송 차단: 이 페이지는 어떤 서버에도 연결하지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>주간보고 자료 점검기</title>
+<style>
+:root{--ink:#1d2730;--sub:#5a6772;--line:#d5dce1;--bg:#f3f5f6;--card:#fff;--main:#1f5673;--ok:#1d6b43;--okbg:#e3f3ea;--warn:#8a4b00;--warnbg:#fdeed6;--bad:#a3262a;--badbg:#fbe4e4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px 20px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+h1{font-size:21px;margin:0;margin-right:auto}
+h2{font-size:17px;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:16px}
+.sub{color:var(--sub);font-size:13px;margin:4px 0}
+label{font-size:14px}
+input,select,textarea,button{font:inherit;color:inherit}
+input[type=text],input[type=date],input[type=number],select,textarea{border:1px solid #aab5bd;border-radius:5px;padding:6px 8px;background:#fff}
+input[type=number]{width:64px}
+textarea{width:100%;resize:vertical;display:block}
+button{border:1px solid #aab5bd;border-radius:5px;background:#fff;padding:7px 13px;cursor:pointer}
+button:hover:not(:disabled){background:#eef2f4}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.main{background:var(--main);border-color:var(--main);color:#fff}
+button.main:hover{background:#17435a}
+:focus-visible{outline:3px solid #7ab3d1;outline-offset:1px}
+.field{display:block;margin:12px 0}
+.field input{width:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:860px;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{background:#eef2f4;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.k{white-space:nowrap;font-weight:bold}
+.tag{display:inline-block;border-radius:4px;padding:1px 8px;font-size:13px;font-weight:bold;white-space:nowrap}
+.완료{color:var(--ok);background:var(--okbg)}.보완{color:var(--warn);background:var(--warnbg)}.미제출{color:var(--bad);background:var(--badbg)}
+.need{color:var(--warn);font-weight:bold}
+summary{cursor:pointer;font-weight:bold;padding:6px 0}
+#kind{margin:0 0 4px}
+#msg{margin-top:10px;white-space:pre-line}
+#msg.err{color:var(--bad)}
+#sum{font-size:16px;margin:0 0 12px}
+#sum b{font-size:19px;margin-right:14px}
+.score{margin-top:12px}
+.nums{display:flex;flex-wrap:wrap;gap:10px 36px;margin-bottom:14px}
+.nums div{font-size:14px;color:var(--sub)}.nums b{display:block;font-size:28px;line-height:1.3;color:var(--ink)}
+.g{display:grid;grid-template-columns:110px 1fr 70px;gap:5px 10px;align-items:center;font-size:14px;max-width:760px;margin-bottom:18px}
+.g h3{grid-column:1/-1;font-size:15px;margin:0}
+.track{position:relative;height:20px}.track i{position:absolute;top:0;height:20px;border-radius:0 4px 4px 0}
+.track i.neg{border-radius:4px 0 0 4px}.track u{position:absolute;top:-3px;bottom:-3px;width:1px;background:#8a959d}
+.g .n{text-align:right}
+.item{border-top:1px solid var(--line);padding:12px 0}
+.item:first-child{border-top:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.src{background:#f6f8f9;border-radius:5px;padding:8px 10px;font-size:14px;white-space:pre-line}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2730;color:#fff;border-radius:6px;padding:9px 18px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <h1>주간보고 자료 점검기</h1>
+  <label>회의일 <input type="date" id="meet"></label>
+  <button id="copyReq">자료 요청 문구 복사</button>
+</div></header>
+
+<main class="wrap">
+<section>
+  <h2>① 자료</h2>
+  <p id="kind" class="tag"></p>
+  <p class="sub">자료는 이 PC 안에서만 처리하며 외부로 보내지 않습니다. 저장하지 않으므로 새로 고치면 처음의 가상 샘플로 돌아갑니다.</p>
+  <details><summary>다른 자료로 바꾸기</summary>
+  <label class="field">아래 내용을 지우고 엑셀 표(머리글 포함)나 카톡 제출 내용을 붙여 넣기
+    <textarea id="text" rows="7" spellcheck="false"></textarea></label>
+  <label class="field">이번 주 대상 공종 (쉼표로 구분, 자료에 없는 공종은 미제출로 표시)
+    <input type="text" id="targets" placeholder="예: 조적, 방수, 미장"></label>
+  <button class="main" id="run">점검하기</button>
+  </details>
+  <div class="bar" style="margin-top:12px">
+    <label><input type="checkbox" id="blind"> 팀장 판정을 먼저 하기 (모두 판정할 때까지 결과 가림)</label>
+  </div>
+  <div id="msg" role="status"></div>
+</section>
+
+<div id="out" hidden>
+<section>
+  <h2>② 점검 결과</h2>
+  <p id="sum"></p>
+  <div class="scroll"><table><thead><tr><th>공종</th><th class="n">계획(%)</th><th class="n">실적(%)</th><th class="n">차이</th><th>점검기 판정</th><th>이유</th><th>팀장 판정</th></tr></thead><tbody id="chk"></tbody></table></div>
+  <div class="bar score"><label>합격선 <input type="number" id="pass" min="1" value="6"> 건 이상 일치</label><strong id="score"></strong></div>
+</section>
+<section>
+  <h2>전체 공정율</h2>
+  <div id="rate"></div>
+  <p class="sub">공종별 비중을 곱해 더한 값입니다. 지연율 = 계획 공정율 - 실적 공정율 (계획보다 앞서면 0)</p>
+</section>
+<section>
+  <h2>날씨: 우천 작업 불가일</h2>
+  <p id="wsum"></p>
+  <div class="scroll"><table><thead><tr><th>날짜</th><th>오전</th><th>오후</th><th class="n">강수확률</th><th class="n">강수량</th><th>우천 작업 불가</th></tr></thead><tbody id="wx"></tbody></table></div>
+  <p class="sub">출처: 기상청 날씨누리 서울(중구) 예보. 2026-12-23 14시 발표 단기예보와 같은 날 확인한 중기예보입니다. 자동으로 갱신되지 않습니다.</p>
+</section>
+<div id="rest">
+<section>
+  <h2>③ 재요청 문구</h2>
+  <p class="sub">자동으로 발송하지 않습니다. 내용을 확인하고 직접 보내 주세요.</p>
+  <div id="ask"></div>
+</section>
+<section>
+  <h2>④ 보고서 초안</h2>
+  <p class="sub">계획(%)을 승인 공정표와 맞춰 본 뒤 "공정표 대조"에 표시하세요. 실적(%)은 대조할 원본이 정해지지 않아 미확인입니다.</p>
+  <div class="scroll"><table><thead><tr><th>공종</th><th class="n">계획(%)</th><th class="n">실적(%)<br>미확인</th><th class="n">차이</th><th>지연 원인</th><th>만회대책</th><th>품질·안전</th><th>공정표 대조</th><th>확인 상태</th></tr></thead><tbody id="draft"></tbody></table></div>
+  <div class="bar" style="margin:12px 0 20px">
+    <button class="main" id="copyTbl">PPT용 표 복사</button>
+    <button id="copyTxt">보고 문구 모두 복사</button>
+    <button id="copyAi">AI 다듬기 요청문 복사</button>
+    <span class="sub" id="aiNote"></span>
+  </div>
+  <h2>보고 문구 (수정 가능)</h2>
+  <div id="sent"></div>
+  <p class="sub">최종 순서: 팀장 원본 대조 → 소장 승인 → 기존 PPT에 붙여 넣기</p>
+</section>
+</div>
+</div>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const COLS=['공종','계획(%)','실적(%)','지연 원인','만회대책','투입 인원·장비','완료 예정일','품질·안전'];
+const norm=s=>String(s).replace(/[\s()%·ㆍ・,\/.]/g,'');
+const KEY=new Map(COLS.map(c=>[norm(c),c]));
+const NEED='확인 필요';
+const SAMPLE=[COLS,
+['철근콘크리트','62','62','없음','없음','철근공 12명, 펌프카 1대','12/25','슬래브 단부 난간 1개소 보완 완료'],
+['조적','45','38','벽돌 반입 2일 지연','벽돌 반입 완료, 조적공 5명 추가','조적공 20명에서 25명으로 증원','12/28','불합리 없음'],
+['방수','30','24','우천','방수공 4명에서 6명으로 증원, 우천 시 천막 설치','방수공 6명','12/30','바탕면 균열 2개소 보수 후 시공 예정'],
+['미장','20','15','선행 조적 작업 지연','미장공 5명에서 8명으로 증원','미장공 8명, 믹서 1대','1/1','이동식 비계 바퀴 고정 불량 1건 조치 완료'],
+['타일','10','9','선행 미장 작업 지연','작업 종료시간 5시에서 7시로 변경(2시간 추가)','타일공 4명','1/4','불합리 없음'],
+['도장','15','17','없음','없음','도장공 5명','1/6','불합리 없음'],
+['금속','25','21','자재 승인 지연','작업 종료시간 5시에서 7시로 연장(12/25~1/1)','용접공 3명, 용접기 2대','1/1','불합리 없음']];
+/* 기상청 예보 (가져온 시점의 값). 강수량 null = 중기예보라 수치 없음 */
+const RAIN_LIMIT=5;
+const WEATHER=[['12/24(목)','구름많음','구름많음',20,0],['12/25(금)','구름많음','맑음',20,0],['12/26(토)','맑음','맑음',0,0],
+['12/27(일)','맑음','구름많음',10,null],['12/28(월)','구름많음','맑음',30,null],['12/29(화)','맑음','맑음',10,null],
+['12/30(수)','맑음','맑음',10,null],['12/31(목)','맑음','맑음',10,null],['1/1(금)','맑음','맑음',10,null]];
+/* 전체 공정율 비중(%) */
+const WEIGHTS={'철근콘크리트':40,'조적':10,'방수':10,'미장':10,'타일':10,'도장':10,'금속':10};
+let rows=[],isSample=false,edited=false;
+
+/* ---------- 입력 읽기 ---------- */
+function parseTsv(t){
+  const out=[];let row=[],cell='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+    else if(c==='"'&&cell==='')q=true;
+    else if(c==='\t'){row.push(cell);cell=''}
+    else if(c==='\n'){row.push(cell);out.push(row);row=[];cell=''}
+    else if(c!=='\r')cell+=c}
+  row.push(cell);out.push(row);return out;
+}
+function fromGrid(g){
+  const h=g.findIndex(r=>r.some(c=>norm(c??'')==='공종'));
+  if(h<0)throw Error('"공종" 머리글을 찾지 못했습니다. 머리글 줄까지 함께 넣어 주세요.');
+  const at={};g[h].forEach((c,i)=>{const k=KEY.get(norm(c??''));if(k&&!(k in at))at[k]=i});
+  const miss=COLS.filter(c=>!(c in at));
+  if(miss.length)throw Error('빠진 머리글: '+miss.join(', '));
+  return g.slice(h+1).map(r=>Object.fromEntries(COLS.map(c=>[c,String(r[at[c]]??'').trim()]))).filter(r=>COLS.some(c=>r[c]));
+}
+function fromForm(t){
+  const out=[];let r=null,cur=null;
+  for(const line of t.split(/\r?\n/)){
+    if(/^\s*(\[|※|-{3})/.test(line)){cur=null;continue}
+    const m=line.match(/^\s*([^::]+)[::]\s*(.*)$/),k=m&&KEY.get(norm(m[1]));
+    if(k){if(k==='공종'){r=Object.fromEntries(COLS.map(c=>[c,'']));out.push(r)}
+      if(r){r[k]=m[2].trim();cur=k}}
+    else if(m&&norm(m[1])==='협력사')cur=null;
+    else if(r&&cur&&line.trim())r[cur]=(r[cur]+' '+line.trim()).trim();
+  }
+  return out;
+}
+function parseText(t){return /^\s*공종\s*[::]/m.test(t)?fromForm(t):fromGrid(parseTsv(t))}
+
+/* ---------- 점검 규칙 (기획서 2번) ---------- */
+const none=v=>/^(해당\s*)?없음\.?$|^-$/.test(v);
+const num=v=>/^\d+(\.\d+)?\s*%?$/.test(v)&&parseFloat(v)<=100?parseFloat(v):null;
+function check(r){
+  const x={r,why:[],bad:new Set(),mine:'',matched:false};
+  const add=(k,t,ask)=>{x.why.push(t);x.bad.add(k);(x.ask??=[]).push(ask)};
+  x.plan=num(r['계획(%)']);x.act=num(r['실적(%)']);
+  x.diff=x.plan===null||x.act===null?null:Math.round((x.act-x.plan)*10)/10;
+  x.late=x.diff!==null&&x.diff<0;
+  if(COLS.slice(1).every(c=>!r[c])){
+    x.v='미제출';x.why=['자료 전체 없음'];x.ask=COLS.slice(1);x.bad=new Set(COLS.slice(1));return x}
+  if(!r['공종'])add('공종','공종 없음','공종');
+  for(const [k,n] of [['계획(%)',x.plan],['실적(%)',x.act]])
+    if(!r[k])add(k,k+' 없음',k);
+    else if(n===null)add(k,k+' 값 확인 필요 ("'+r[k]+'")',k+': 0~100 사이 숫자');
+  if(!r['품질·안전'])add('품질·안전','품질·안전 없음','품질·안전: 문제가 없으면 "불합리 없음"');
+  if(x.late){
+    for(const k of ['지연 원인','만회대책','투입 인원·장비','완료 예정일'])
+      if(!r[k]||none(r[k]))add(k,'지연됐으나 '+k+' 없음',k);
+    const m=r['만회대책'];
+    if(m&&!none(m)&&!/\d/.test(m))add('만회대책','대책 모호함 ("'+m+'")','만회대책: "'+m+'"의 투입 인원, 추가 시간, 시행 기간 등 구체적인 수치');
+  }else if(x.diff!==null&&r['지연 원인']&&!none(r['지연 원인']))
+    add('지연 원인','수치와 원인 불일치 (지연이 아닌데 원인이 적힘)','실적(%)과 지연 원인 중 맞는 내용 확인');
+  x.v=x.why.length?'보완 필요':'완료';return x;
+}
+const signed=d=>d===null?'미확인':(d>0?'+':'')+d+'%p';
+const val=(x,k)=>{const v=x.r[k];return !v?(x.bad.has(k)?NEED:'미기재'):x.bad.has(k)?v+' ['+NEED+']':v};
+function sentence(x){
+  const n=x.r['공종']||'공종 미기재';
+  if(x.v==='미제출')return n+': 실적자료 미제출 ['+NEED+']';
+  if(x.diff===null)return n+': 계획 '+(x.plan===null?val(x,'계획(%)'):x.plan+'%')+', 실적 '+(x.act===null?val(x,'실적(%)'):x.act+'%')+'. 품질·안전: '+val(x,'품질·안전')+'.';
+  let s=n+': 계획 '+x.plan+'% 대비 실적 '+x.act+'%('+signed(x.diff)+')로 '+(x.late?'지연 중입니다.':x.diff?'계획보다 앞서 있습니다.':'계획대로 진행 중입니다.');
+  if(x.late)s+=' 지연 원인: '+val(x,'지연 원인')+'. 만회대책: '+val(x,'만회대책')+'. 완료 예정일: '+val(x,'완료 예정일')+'.';
+  else if(x.bad.has('지연 원인'))s+=' 지연 원인: '+val(x,'지연 원인')+'.';
+  return s+' 품질·안전: '+val(x,'품질·안전')+'.';
+}
+function askText(x){
+  const n=x.r['공종']||'(공종 미기재)',dl=meetText();
+  return (x.v==='미제출'?n+' 공종의 주간 실적자료가 아직 제출되지 않았습니다. 아래 내용을 보내 주시기 바랍니다.'
+    :n+' 공종 실적자료에서 아래 내용을 보완 부탁드립니다.')+(dl?' ('+dl+' 주간공정회의용)':'')
+    +'\n'+x.ask.map((a,i)=>(i+1)+'. '+a).join('\n');
+}
+function meetText(){const v=$('meet').value;if(!v)return'';const [y,m,d]=v.split('-').map(Number);
+  return m+'/'+d+'('+'일월화수목금토'[new Date(y,m-1,d).getDay()]+')'}
+
+/* ---------- 화면 ---------- */
+function el(t,p={},...kids){const e=Object.assign(document.createElement(t),p);e.append(...kids);return e}
+const td=(t,c='')=>el('td',{className:c},t);
+const tag=v=>el('span',{className:'tag '+v.split(' ')[0]},v);
+const status=x=>x.v!=='완료'?NEED:x.matched?'공정표 대조 완료':'공정표 대조 전';
+function say(t,err){if(err){$('out').hidden=true;$('kind').textContent=''}$('msg').textContent=t;$('msg').className=err?'err':''}
+
+function start(list,sample){
+  if(!list.length)throw Error('점검할 자료가 없습니다.');
+  if(edited&&!confirm('수정한 보고 문구가 새 점검 결과로 바뀝니다. 계속할까요?'))return;
+  const notes=[],names=list.map(r=>r['공종']);
+  const targets=[...new Set($('targets').value.split(/[,,\n]/).map(s=>s.trim()).filter(Boolean))];
+  const seen=new Set(names.map(norm));
+  const all=[...list];
+  for(const t of targets)if(!seen.has(norm(t)))all.push(Object.fromEntries(COLS.map((c,i)=>[c,i?'':t])));
+  const dup=[...new Set(names.filter((n,i)=>n&&names.findIndex(o=>norm(o)===norm(n))!==i))];
+  if(dup.length)notes.push('같은 공종이 두 번 이상 있습니다: '+dup.join(', '));
+  const ps=list.flatMap(r=>[num(r['계획(%)']),num(r['실적(%)'])]).filter(n=>n);
+  if(ps.length&&ps.every(n=>n<=1))notes.push('계획/실적이 모두 1 이하입니다. 백분율 서식 셀이라면 62처럼 숫자로 바꿔 다시 넣어 주세요.');
+  if(!targets.length)notes.push('대상 공종을 적지 않아, 자료에 아예 없는 공종은 찾지 못합니다.');
+  rows=all.map(check);rows.forEach(x=>x.text=sentence(x));
+  isSample=sample;edited=false;
+  $('kind').textContent=sample?'가상 샘플 표시 중':'붙여 넣은 자료 표시 중';$('kind').className='tag '+(sample?'완료':'보완');$('out').hidden=false;render();
+  say('자료 '+list.length+'건을 읽었습니다.'+(notes.length?'\n※ '+notes.join('\n※ '):''));
+}
+function render(){
+  const n=v=>rows.filter(x=>x.v===v).length;
+  $('chk').replaceChildren(...rows.map(x=>{
+    const sel=el('select',{ariaLabel:x.r['공종']+' 팀장 판정'},...['','완료','보완 필요','미제출'].map(v=>el('option',{value:v},v||'선택')));
+    sel.value=x.mine;sel.onchange=()=>{x.mine=sel.value;reveal()};
+    return el('tr',{},td(x.r['공종']||'(없음)','k'),td(x.r['계획(%)']||'-','n'),td(x.r['실적(%)']||'-','n'),td(signed(x.diff),'n'),
+      el('td',{className:'v'}),el('td',{className:'w'}),el('td',{},sel))}));
+  const todo=rows.filter(x=>x.v!=='완료');
+  $('ask').replaceChildren(...(todo.length?todo.map(x=>{
+    const ta=el('textarea',{rows:Math.min(x.ask.length+2,9),value:askText(x),ariaLabel:x.r['공종']+' 재요청 문구'});
+    return el('div',{className:'item'},el('div',{className:'bar',style:'margin-bottom:6px'},el('strong',{},x.r['공종']||'(없음)'),tag(x.v),el('button',{onclick:()=>copy(ta.value)},'복사')),ta)})
+    :[el('p',{},'재요청할 공종이 없습니다.')]));
+  $('draft').replaceChildren(...rows.map(x=>{
+    const cell=(k,c)=>{const t=val(x,k);return td(t,(c||'')+(x.bad.has(k)?' need':''))};
+    const st=td(status(x),x.v!=='완료'?'need':'');
+    const cb=el('input',{type:'checkbox',checked:x.matched,disabled:x.plan===null,ariaLabel:x.r['공종']+' 공정표 대조',onchange:e=>{x.matched=e.target.checked;st.textContent=status(x)}});
+    return el('tr',{},td(x.r['공종']||NEED,'k'),cell('계획(%)','n'),cell('실적(%)','n'),td(signed(x.diff),'n'),cell('지연 원인'),cell('만회대책'),cell('품질·안전'),el('td',{},cb),st)}));
+  $('sent').replaceChildren(...rows.map(x=>{
+    const ta=el('textarea',{rows:4,value:x.text,ariaLabel:x.r['공종']+' 보고 문구',oninput:e=>{x.text=e.target.value;edited=true}});
+    return el('div',{className:'item two'},ta,el('div',{className:'src'},'제출 원문\n'+COLS.map(c=>c+': '+(x.r[c]||'(빈칸)')).join(' / ')))}));
+  showRate();
+  $('copyAi').disabled=!isSample;
+  $('aiNote').textContent=isSample?'가상 샘플이라 시험용으로 복사할 수 있습니다.':'실제 업무자료는 외부 AI에 넣을 수 없어 잠겨 있습니다. 가상 샘플에서만 쓸 수 있습니다.';
+  reveal();
+}
+function overall(){
+  const by=new Map();for(const x of rows){const k=norm(x.r['공종']);by.set(k,by.has(k)?null:x)}
+  const names=Object.keys(WEIGHTS),miss=names.filter(k=>{const x=by.get(norm(k));return !x||x.diff===null});
+  const extra=rows.map(x=>x.r['공종']).filter(n=>!names.some(k=>norm(k)===norm(n)));
+  if(miss.length||extra.length)return{err:'계산할 수 없습니다.'+(miss.length?' 계획·실적을 확인할 공종: '+miss.join(', ')+'.':'')+(extra.length?' 비중이 없는 공종: '+[...new Set(extra)].join(', ')+'.':'')};
+  const it=names.map(k=>{const x=by.get(norm(k)),w=WEIGHTS[k];return{k,w,p:x.plan*w/100,a:x.act*w/100}});
+  const sum=f=>it.reduce((s,x)=>s+x[f],0),p=sum('p'),a=sum('a');
+  return{it,p,a,late:Math.max(0,p-a)};
+}
+function showRate(){
+  const o=overall(),box=$('rate');if(o.err){box.replaceChildren(el('p',{className:'need'},o.err));return}
+  const f=n=>{const v=n.toFixed(1);return v==='-0.0'?'0.0':v},sg=n=>(+f(n)>0?'+':'')+f(n);
+  const bar=(l,w,c,neg,t)=>{const i=el('i',{title:t,className:neg?'neg':''});i.style.cssText='left:'+l+'%;width:'+w+'%;background:'+c;return i};
+  const num=(t,v)=>el('div',{},t,el('b',{},v));
+  const g1=el('div',{className:'g'},el('h3',{},'계획과 실적 (0~100%)'));
+  for(const [t,v,c] of [['계획',o.p,'#aeb8be'],['실적',o.a,'#2f6b70']])g1.append(el('span',{},t),el('div',{className:'track'},bar(0,v,c,false,t+' '+f(v)+'%')),el('span',{className:'n'},f(v)+'%'));
+  const d=o.it.map(x=>({...x,d:x.a-x.p})).sort((x,y)=>x.d-y.d),lo=Math.max(0,-d[0].d),hi=Math.max(0,d.at(-1).d),span=lo+hi||1;
+  const g2=el('div',{className:'g'},el('h3',{},'공종별 전체 영향 (%p, 비중 × 차이)'));
+  for(const x of d){const z=lo/span*100,w=Math.abs(x.d)/span*100,u=el('u');u.style.left=z+'%';
+    g2.append(el('span',{},x.k),el('div',{className:'track'},bar(x.d<0?z-w:z,w,x.d<0?'#c2410c':'#2f6b70',x.d<0,x.k+' 비중 '+x.w+'%, 영향 '+sg(x.d)+'%p'),u),el('span',{className:'n'},sg(x.d)))}
+  box.replaceChildren(el('div',{className:'nums'},num('계획 공정율',f(o.p)+'%'),num('실적 공정율',f(o.a)+'%'),num('지연율',f(o.late)+'%p')),g1,g2);
+}
+function reveal(){
+  const done=rows.filter(x=>x.mine).length,hide=$('blind').checked&&done<rows.length;
+  [...$('chk').rows].forEach((tr,i)=>{const x=rows[i];
+    tr.querySelector('.v').replaceChildren(hide?'가려짐':tag(x.v));
+    tr.querySelector('.w').textContent=hide?'':x.why.join(', ')||'-'});
+  $('rest').hidden=hide;
+  const s=$('sum');s.replaceChildren('대상 ',el('b',{},String(rows.length)));
+  if(!hide)for(const v of ['완료','보완 필요','미제출'])s.append(v+' ',el('b',{},String(rows.filter(x=>x.v===v).length)));
+  const same=rows.filter(x=>x.mine===x.v).length,p=+$('pass').value;
+  $('score').textContent=done<rows.length?'팀장 판정 '+done+'/'+rows.length+'건 입력됨'
+    :!(p>=1&&p<=rows.length)?'합격선을 1~'+rows.length+' 사이로 적어 주세요'
+    :rows.length+'건 중 '+same+'건 일치: '+(same>=p?'합격':'불합격');
+}
+
+/* ---------- 복사 ---------- */
+let timer;
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2200)}
+function copy(text,html){
+  let ok=false;
+  const h=e=>{e.preventDefault();e.stopImmediatePropagation();e.clipboardData.setData('text/plain',text);if(html)e.clipboardData.setData('text/html',html);ok=true};
+  document.addEventListener('copy',h,true);
+  try{document.execCommand('copy')}finally{document.removeEventListener('copy',h,true)}
+  toast(ok?'복사했습니다':'복사하지 못했습니다. 문구를 직접 선택해 복사해 주세요.');
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function tableData(){
+  return [['공종','계획(%)','실적(%)','차이','지연 원인','만회대책','품질·안전','확인 상태'],
+   ...rows.map(x=>[x.r['공종']||NEED,val(x,'계획(%)'),val(x,'실적(%)'),signed(x.diff),val(x,'지연 원인'),val(x,'만회대책'),val(x,'품질·안전'),status(x)])];
+}
+const FOOT='※ 실적(%)은 대조 원본 미확인';
+$('copyTbl').onclick=()=>{const g=tableData();
+  copy(g.map(r=>r.map(c=>c.replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n')+'\n'+FOOT,
+   '<table border="1" style="border-collapse:collapse">'+g.map((r,i)=>'<tr>'+r.map(c=>(i?'<td>':'<th>')+esc(c)+(i?'</td>':'</th>')).join('')+'</tr>').join('')+'</table><p>'+FOOT+'</p>')};
+$('copyTxt').onclick=()=>copy(rows.map(x=>'- '+x.text).join('\n')+'\n'+FOOT);
+$('copyAi').onclick=()=>{if(isSample)copy('아래 주간공정 보고 문구를 발주처 보고용으로 간결하고 정중하게 다듬어 줘.\n- 숫자, 날짜, 지연 원인, 대책의 내용은 바꾸거나 추가하지 마.\n- "확인 필요"는 지우지 말고 그대로 둬.\n- 대책이 원인에 맞지 않아 보이면 문구는 고치지 말고 맨 아래에 의견으로 적어 줘.\n\n'+rows.map(x=>'- '+x.text).join('\n'))};
+$('copyReq').onclick=()=>{const m=meetText();
+  copy((m?m+' ':'')+'주간공정회의 실적자료를 회의 전일 오전까지 아래 양식으로 보내 주시기 바랍니다.\n\n[주간 실적 제출]\n'+COLS.map(c=>c+':').join('\n')+'\n※ 해당 사항이 없으면 "없음", 품질·안전 문제가 없으면 "불합리 없음"이라고 적어 주세요.\n※ 만회대책은 인원, 시간, 기간을 숫자로 적어 주세요.')};
+
+/* ---------- 버튼 연결 ---------- */
+$('run').onclick=()=>{try{const t=$('text').value;if(!t.trim())throw Error('자료를 붙여 넣어 주세요.');
+  start(parseText(t),isSampleText(t))}catch(e){say(e.message,true)}};
+const toTsv=g=>g.map(r=>r.map(c=>/[\t\n"]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c).join('\t')).join('\n');
+const isSampleText=t=>t.trim().replace(/\r/g,'')===toTsv(SAMPLE);
+$('blind').onchange=()=>rows.length&&reveal();
+$('pass').oninput=()=>rows.length&&reveal();
+$('meet').onchange=()=>rows.length&&!$('out').hidden&&rows.some(x=>x.v!=='완료')&&[...$('ask').querySelectorAll('textarea')].forEach((t,i)=>t.value=askText(rows.filter(x=>x.v!=='완료')[i]));
+
+/* 날씨: 강수량이 기준 이상이면 불가, 수치 없이 비·눈만 예보되면 확인 필요 */
+const wet=([,am,pm,,mm])=>mm!==null?(mm>=RAIN_LIMIT?'불가':'아님'):/비|눈|소나기/.test(am+pm)?NEED:'아님';
+$('wx').replaceChildren(...WEATHER.map(w=>el('tr',{},td(w[0],'k'),td(w[1]),td(w[2]),td(w[3]+'%','n'),td(w[4]===null?'수치 없음':w[4]+'mm','n'),td(wet(w),wet(w)==='아님'?'':'need'))));
+{const bad=WEATHER.filter(w=>wet(w)!=='아님').map(w=>w[0]+' '+wet(w));
+$('wsum').textContent=WEATHER[0][0]+'~'+WEATHER.at(-1)[0]+' 중 하루 '+RAIN_LIMIT+'mm 이상 비가 예보된 날: '+(bad.length?bad.join(', '):'없음')+'. 그 이후는 예보가 없어 미확인입니다.'}
+$('meet').value='2026-12-24';
+
+/* 열자마자 가상 샘플을 넣고 점검한다 */
+$('text').value=toTsv(SAMPLE);$('targets').value=SAMPLE.slice(1).map(r=>r[0]).join(', ');$('run').click();
+</script>
+</body>
+</html>
